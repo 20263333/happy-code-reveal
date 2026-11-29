@@ -14,7 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MessageCircle, Send, Settings, ScrollText, Paperclip, Trash2, Copy, Check, Link2, Key } from "lucide-react";
 import { toast } from "sonner";
 import { wappiWebhookUrl } from "@/lib/wappi-events";
-import { sendWhatsappMessage } from "@/lib/whatsapp.functions";
+import { sendWhatsappMessage, deleteWhatsappChat } from "@/lib/whatsapp.functions";
 import { backfillWhatsappAvatars } from "@/lib/whatsapp-avatars.functions";
 import {
   AlertDialog,
@@ -193,6 +193,23 @@ function WhatsappPage() {
     onError: (e: any) => toast.error(e?.message ?? "Фиристодан ноком шуд"),
   });
 
+  const deleteChatFn = useServerFn(deleteWhatsappChat);
+  const deleteChatMut = useMutation({
+    mutationFn: async (payload: { chatId: string; alsoDeleteCustomer?: boolean }) => {
+      await deleteChatFn({ data: payload });
+    },
+    onSuccess: () => {
+      toast.success("Чат бомуваффақият нест карда шуд");
+      setActiveId(null);
+      qc.invalidateQueries({ queryKey: ["wa-chats"] });
+      qc.invalidateQueries({ queryKey: ["wa-messages"] });
+      qc.invalidateQueries({ queryKey: ["crm-funnel"] });
+      qc.invalidateQueries({ queryKey: ["crm-customers"] });
+      qc.invalidateQueries({ queryKey: ["customers"] });
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Нест кардани чат ноком шуд"),
+  });
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -265,9 +282,43 @@ function WhatsappPage() {
                   </div>
                 ) : (
                   <>
-                    <div className="border-b border-border p-3">
-                      <div className="font-medium">{active.display_name || `+${active.phone}`}</div>
-                      <div className="text-xs text-muted-foreground">+{active.phone}</div>
+                    <div className="border-b border-border p-3 flex items-center justify-between">
+                      <div>
+                        <div className="font-medium">{active.display_name || `+${active.phone}`}</div>
+                        <div className="text-xs text-muted-foreground">+{active.phone}</div>
+                      </div>
+                      {isPrivileged && (
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="text-destructive hover:bg-destructive hover:text-destructive-foreground border-destructive/30 h-8 gap-1.5 text-xs"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              Нест кардани чат
+                            </Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent>
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>Чат нест карда шавад?</AlertDialogTitle>
+                              <AlertDialogDescription>
+                                Ин амал чат ва тамоми паёмҳои «{active.display_name || `+${active.phone}`}»-ро пурра нест мекунад. Агар ин муштарӣ шартнома надошта бошад, худи лид низ аз CRM пок мешавад.
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>Бекор кардан</AlertDialogCancel>
+                              <AlertDialogAction
+                                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                                onClick={() => deleteChatMut.mutate({ chatId: active.id, alsoDeleteCustomer: true })}
+                                disabled={deleteChatMut.isPending}
+                              >
+                                {deleteChatMut.isPending ? "Нест шуда истодааст..." : "Ҳа, нест кун"}
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
+                      )}
                     </div>
                     <div className="flex-1 overflow-y-auto p-3 space-y-2">
                       {messages.map((m: any) => (
