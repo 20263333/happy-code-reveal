@@ -219,3 +219,5 @@ DROP POLICY IF EXISTS worker_faces_insert_owner_admin ON storage.objects;
 CREATE POLICY worker_faces_insert_owner_admin ON storage.objects AS PERMISSIVE FOR INSERT TO authenticated WITH CHECK (((bucket_id = 'worker-faces'::text) AND (is_platform_admin(auth.uid()) OR ((split_part(name, '/'::text, 1))::uuid = user_company_id(auth.uid())))));
 DROP POLICY IF EXISTS worker_faces_select_owner_admin_kiosk ON storage.objects;
 CREATE POLICY worker_faces_select_owner_admin_kiosk ON storage.objects AS PERMISSIVE FOR SELECT TO authenticated USING (((bucket_id = 'worker-faces'::text) AND (is_platform_admin(auth.uid()) OR ((split_part(name, '/'::text, 1))::uuid = user_company_id(auth.uid())) OR has_kiosk_access(auth.uid(), (split_part(name, '/'::text, 1))::uuid))));
+
+INSERT INTO storage.buckets (id, name, public) VALUES ('cancelled-contracts', 'cancelled-contracts', true) ON CONFLICT (id) DO UPDATE SET public = true;

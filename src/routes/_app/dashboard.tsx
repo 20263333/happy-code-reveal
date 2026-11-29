@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Building2, Users, Wallet, HandCoins, Receipt, Boxes, TrendingUp, PieChart, Car, Plus, CalendarClock, RefreshCw, Landmark } from "lucide-react";
+import { Building2, Users, Wallet, HandCoins, Receipt, Boxes, TrendingUp, TrendingDown, PieChart, Car, Plus, CalendarClock, RefreshCw, Landmark, Eye } from "lucide-react";
 import { getCompanyDistributionSummary, payPartnerCompany, syncCompanyPartners } from "@/lib/distribution.functions";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -78,6 +78,8 @@ function DashboardPage() {
   const [syncing, setSyncing] = useState(false);
   const [payNote, setPayNote] = useState("");
   const [expenseOpen, setExpenseOpen] = useState(false);
+  const [carLossOpen, setCarLossOpen] = useState(false);
+  const [selectedCarDetail, setSelectedCarDetail] = useState<any | null>(null);
   const getStats = useServerFn(getDashboardStats);
   
 
@@ -138,24 +140,33 @@ function DashboardPage() {
   });
 
 
-  // Бартер: бо чанд мошин бартер кардаем
+  // Бартер: мошинҳои мавҷуда ва ҳисоби зарар
   const { data: barter } = useQuery({
     queryKey: ["dashboard-barter", companyId, scopeKey],
     enabled: !!companyId,
     queryFn: async () => {
       let q: any = supabase
         .from("barter_deals")
-        .select("id, asset_type, estimated_value, project_id")
+        .select("id, asset_type, estimated_value, project_id, status, sold_price, loss_amount, profit_amount, brand_model, state_number, car_vin, car_year, car_color, client_name, client_phone, sold_date, sold_notes, project:projects(id, name)")
         .eq("company_id", companyId!)
         .limit(5000);
       const { data } = await q;
       let rows = (data ?? []) as any[];
       if (projectIdsFilter) rows = rows.filter((r) => r.project_id && projectIdsFilter.has(r.project_id));
       const cars = rows.filter((r) => r.asset_type === "car");
+      const inStock = cars.filter((r) => r.status !== "sold");
+      const soldCars = cars.filter((r) => r.status === "sold");
+      const totalLoss = soldCars.reduce((s, r) => s + Number(r.loss_amount || 0), 0);
+      const lossCars = soldCars.filter((r) => Number(r.loss_amount || 0) > 0);
       return {
-        cars: cars.length,
+        cars: inStock.length, // Танҳо мошинҳои мавҷуда (ҳоло нафурӯхта)
+        allCarsCount: cars.length,
+        inStock,
+        soldCars,
+        lossCars,
+        totalLoss,
         total: rows.length,
-        value: cars.reduce((s, r) => s + Number(r.estimated_value || 0), 0),
+        value: inStock.reduce((s, r) => s + Number(r.estimated_value || 0), 0),
       };
     },
   });
@@ -179,12 +190,22 @@ function DashboardPage() {
     if (show.warehouse) list.push({ key: "warehouse", label: tr("Склад"), value: stats?.warehouse ?? "…", raw: stats?.warehouse, icon: Boxes, to: "/warehouse" });
     list.push({
       key: "barter",
-      label: tr("Бартер (мошинҳо)"),
+      label: tr("Мошинҳо дар тавозун (бартер)"),
       value: barter ? `${barter.cars}` : "…",
       raw: barter?.cars,
       icon: Car,
       accent: "accent",
-      to: "/projects",
+      to: "/barter",
+    });
+    list.push({
+      key: "barter-loss",
+      label: tr("Зарари мошинҳо (бартер)"),
+      value: barter ? (barter.totalLoss > 0 ? `−${formatMoney(barter.totalLoss)}` : "0") : "…",
+      raw: barter?.totalLoss,
+      money: true,
+      icon: TrendingDown,
+      accent: barter && barter.totalLoss > 0 ? "destructive" : "default",
+      onClick: () => setCarLossOpen(true),
     });
     if (show.customers) {
       list.push({
@@ -462,6 +483,99 @@ function DashboardPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Модали рӯйхати мошинҳои фурӯхташуда бо зарар */}
+      <Dialog open={carLossOpen} onOpenChange={setCarLossOpen}>
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <div className="flex items-center gap-2 text-destructive">
+              <TrendingDown className="h-5 w-5" />
+              <DialogTitle>Зарари мошинҳои бартерӣ</DialogTitle>
+            </div>
+          </DialogHeader>
+
+          <div className="space-y-3 py-2">
+            <div className="rounded-lg bg-destructive/10 border border-destructive/20 p-3 flex items-center justify-between">
+              <div>
+                <p className="text-xs text-muted-foreground">Ҷамъи умумии зарар аз фурӯши мошинҳо:</p>
+                <p className="text-xl font-bold text-destructive">−{formatMoney(barter?.totalLoss || 0)}</p>
+              </div>
+              <span className="text-xs text-muted-foreground">{barter?.lossCars?.length || 0} мошини бо зарар фурӯхташуда</span>
+            </div>
+
+            {(!barter?.lossCars || barter.lossCars.length === 0) ? (
+              <p className="text-center py-6 text-sm text-muted-foreground">
+                Ҳеҷ мошини бо зарар фурӯхташуда нест.
+              </p>
+            ) : (
+              <div className="divide-y divide-border rounded-lg border border-border">
+                {barter.lossCars.map((car: any) => (
+                  <div key={car.id} className="p-3 flex items-center justify-between gap-3 hover:bg-muted/30 transition text-xs">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold text-sm text-foreground">{car.brand_model || "Авто"}</span>
+                        {car.state_number && (
+                          <span className="font-mono px-1.5 py-0.5 rounded bg-muted border font-medium">{car.state_number}</span>
+                        )}
+                      </div>
+                      <p className="text-muted-foreground mt-0.5">
+                        Муштарӣ: {car.client_name || "—"} · {car.project?.name || "—"} {car.sold_date ? `· Сана: ${car.sold_date}` : ""}
+                      </p>
+                      {car.car_vin && <p className="font-mono text-[11px] text-muted-foreground">VIN: {car.car_vin}</p>}
+                    </div>
+
+                    <div className="text-right shrink-0">
+                      <p className="text-destructive font-bold text-sm">−{formatMoney(car.loss_amount)}</p>
+                      <p className="text-muted-foreground text-[11px]">
+                        Қабул: {formatMoney(car.estimated_value)} · Фурӯш: {formatMoney(car.sold_price)}
+                      </p>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-6 text-[11px] mt-1 px-1.5"
+                        onClick={() => setSelectedCarDetail(car)}
+                      >
+                        <Eye className="h-3 w-3 mr-1" />Таърих ва тафсилот
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Модали тафсилоти мошин */}
+      {selectedCarDetail && (
+        <Dialog open={!!selectedCarDetail} onOpenChange={() => setSelectedCarDetail(null)}>
+          <DialogContent className="max-w-md text-xs space-y-3">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-sm">
+                <Car className="h-4 w-4 text-primary" />
+                {selectedCarDetail.brand_model || "Авто"} {selectedCarDetail.state_number ? `(${selectedCarDetail.state_number})` : ""}
+              </DialogTitle>
+            </DialogHeader>
+            <div className="space-y-2 rounded-lg bg-muted/40 p-3">
+              {selectedCarDetail.car_vin && <div className="flex justify-between"><span className="text-muted-foreground">VIN:</span><span className="font-mono">{selectedCarDetail.car_vin}</span></div>}
+              {selectedCarDetail.car_year && <div className="flex justify-between"><span className="text-muted-foreground">Соли барориш:</span><span>{selectedCarDetail.car_year}</span></div>}
+              {selectedCarDetail.car_color && <div className="flex justify-between"><span className="text-muted-foreground">Ранг:</span><span>{selectedCarDetail.car_color}</span></div>}
+              <div className="flex justify-between"><span className="text-muted-foreground">Муштарӣ:</span><span>{selectedCarDetail.client_name || "—"}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Арзиши қабул:</span><span className="font-semibold">{formatMoney(selectedCarDetail.estimated_value)}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Нархи фурӯш:</span><span className="font-semibold">{formatMoney(selectedCarDetail.sold_price)}</span></div>
+              <div className="flex justify-between text-destructive font-bold pt-1 border-t">
+                <span>Зарари мошин:</span>
+                <span>−{formatMoney(selectedCarDetail.loss_amount)}</span>
+              </div>
+              {selectedCarDetail.sold_date && <div className="flex justify-between text-muted-foreground"><span>Санаи фурӯш:</span><span>{selectedCarDetail.sold_date}</span></div>}
+              {selectedCarDetail.sold_notes && <p className="text-muted-foreground pt-1 italic">Эзоҳ: {selectedCarDetail.sold_notes}</p>}
+            </div>
+            <div className="flex justify-end">
+              <Button size="sm" onClick={() => setSelectedCarDetail(null)}>Маҳкам кардан</Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 }

@@ -330,13 +330,26 @@ function ProjectDetail() {
 
 
         {tabOk(PROJECT_TAB_KEYS.sales) && <TabsContent value="sales" className="space-y-4 pt-4">
-          {canModify && <NewClientButton projectId={id} floors={orderedFloors} currency={currency} onAdded={() => {
-            qc.invalidateQueries({ queryKey: ["project-sales", id] });
-            qc.invalidateQueries({ queryKey: ["floors", id] });
-            qc.invalidateQueries({ queryKey: ["payments"] });
-            qc.invalidateQueries({ queryKey: ["upcoming-sales"] });
-            qc.invalidateQueries({ queryKey: ["dashboard-stats-v2"] });
-          }} />}
+          {canModify && (
+            <div className="flex flex-wrap items-center gap-2">
+              <NewClientButton projectId={id} floors={orderedFloors} currency={currency} onAdded={() => {
+                qc.invalidateQueries({ queryKey: ["project-sales", id] });
+                qc.invalidateQueries({ queryKey: ["floors", id] });
+                qc.invalidateQueries({ queryKey: ["payments"] });
+                qc.invalidateQueries({ queryKey: ["upcoming-sales"] });
+                qc.invalidateQueries({ queryKey: ["dashboard-stats-v2"] });
+              }} />
+              <NewBarterButton projectId={id} floors={orderedFloors} currency={currency} onAdded={() => {
+                qc.invalidateQueries({ queryKey: ["project-sales", id] });
+                qc.invalidateQueries({ queryKey: ["floors", id] });
+                qc.invalidateQueries({ queryKey: ["payments"] });
+                qc.invalidateQueries({ queryKey: ["upcoming-sales"] });
+                qc.invalidateQueries({ queryKey: ["dashboard-stats-v2"] });
+                qc.invalidateQueries({ queryKey: ["dashboard-barter"] });
+                qc.invalidateQueries({ queryKey: ["barter-deals"] });
+              }} />
+            </div>
+          )}
           {sales.length === 0 ? (
             <EmptyState icon={Users} title={t("project.noSales")} />
           ) : (

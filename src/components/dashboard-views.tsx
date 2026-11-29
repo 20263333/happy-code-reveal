@@ -16,6 +16,7 @@ export type DashboardMetric = {
   icon: React.ComponentType<{ className?: string }>;
   accent?: "default" | "success" | "warning" | "destructive" | "accent";
   to?: string;
+  onClick?: () => void;
   render?: (props: { metric: DashboardMetric }) => ReactNode;
 };
 
@@ -101,7 +102,7 @@ export function DashboardMetrics({ metrics, mode }: { metrics: DashboardMetric[]
           if (m.render) {
             return <m.render key={m.key} metric={m} />;
           }
-          return <StatCard key={m.key} label={m.label} value={m.value} icon={m.icon} accent={m.accent} to={m.to} />;
+          return <StatCard key={m.key} label={m.label} value={m.value} icon={m.icon} accent={m.accent} to={m.to} onClick={m.onClick} />;
         })}
       </div>
     );
@@ -141,6 +142,10 @@ export function DashboardMetrics({ metrics, mode }: { metrics: DashboardMetric[]
                         </Link>
                       </td>
                     </>
+                  ) : m.onClick ? (
+                    <td className="p-0 cursor-pointer" colSpan={2} onClick={m.onClick}>
+                      <table className="w-full"><tbody><tr>{row}</tr></tbody></table>
+                    </td>
                   ) : row}
                 </tr>
               );

@@ -18,7 +18,7 @@ export function PageHeader({
 }
 
 export function StatCard({
-  label, value, icon: Icon, trend, accent, to,
+  label, value, icon: Icon, trend, accent, to, onClick,
 }: {
   label: string;
   value: ReactNode;
@@ -26,6 +26,7 @@ export function StatCard({
   trend?: string;
   accent?: "default" | "success" | "warning" | "destructive" | "accent";
   to?: string;
+  onClick?: () => void;
 }) {
   const accentMap = {
     default: "bg-primary/10 text-primary",
@@ -54,6 +55,13 @@ export function StatCard({
       <Link to={to} className={cn(base, "cursor-pointer hover:border-primary/40")}>
         {inner}
       </Link>
+    );
+  }
+  if (onClick) {
+    return (
+      <div onClick={onClick} role="button" tabIndex={0} className={cn(base, "cursor-pointer hover:border-primary/40 text-left")}>
+        {inner}
+      </div>
     );
   }
   return <div className={base}>{inner}</div>;

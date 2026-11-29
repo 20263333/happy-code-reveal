@@ -458,6 +458,88 @@ export type Database = {
           },
         ]
       }
+            cancelled_contracts: {
+        Row: {
+          id: string
+          company_id: string | null
+          project_id: string | null
+          sale_id: string | null
+          customer_id: string | null
+          customer_name: string | null
+          customer_phone: string | null
+          apartment_id: string | null
+          apartment_number: string | null
+          full_price: number
+          paid_amount: number
+          penalty_amount: number
+          refund_amount: number
+          receipt_photo_url: string | null
+          reason: string | null
+          cancelled_by: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          company_id?: string | null
+          project_id?: string | null
+          sale_id?: string | null
+          customer_id?: string | null
+          customer_name?: string | null
+          customer_phone?: string | null
+          apartment_id?: string | null
+          apartment_number?: string | null
+          full_price?: number
+          paid_amount?: number
+          penalty_amount?: number
+          refund_amount?: number
+          receipt_photo_url?: string | null
+          reason?: string | null
+          cancelled_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          company_id?: string | null
+          project_id?: string | null
+          sale_id?: string | null
+          customer_id?: string | null
+          customer_name?: string | null
+          customer_phone?: string | null
+          apartment_id?: string | null
+          apartment_number?: string | null
+          full_price?: number
+          paid_amount?: number
+          penalty_amount?: number
+          refund_amount?: number
+          receipt_photo_url?: string | null
+          reason?: string | null
+          cancelled_by?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cancelled_contracts_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cancelled_contracts_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cancelled_contracts_sale_id_fkey"
+            columns: ["sale_id"]
+            isOneToOne: false
+            referencedRelation: "sales"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
       barter_deals: {
         Row: {
           apartment_id: string | null
@@ -484,6 +566,25 @@ export type Database = {
           state_number: string | null
           status: string
           updated_at: string
+          car_vin?: string | null
+          car_year?: number | null
+          car_color?: string | null
+          car_body_type?: string | null
+          car_engine_type?: string | null
+          car_owner_name?: string | null
+          car_address?: string | null
+          car_registration_reason?: string | null
+          car_issued_by?: string | null
+          car_issued_date?: string | null
+          car_photo_url?: string | null
+          tech_passport_photo_url?: string | null
+          sold_price?: number | null
+          loss_amount?: number | null
+          profit_amount?: number | null
+          sold_date?: string | null
+          sold_notes?: string | null
+          buyer_name?: string | null
+          buyer_phone?: string | null
         }
         Insert: {
           apartment_id?: string | null
@@ -510,6 +611,25 @@ export type Database = {
           state_number?: string | null
           status?: string
           updated_at?: string
+          car_vin?: string | null
+          car_year?: number | null
+          car_color?: string | null
+          car_body_type?: string | null
+          car_engine_type?: string | null
+          car_owner_name?: string | null
+          car_address?: string | null
+          car_registration_reason?: string | null
+          car_issued_by?: string | null
+          car_issued_date?: string | null
+          car_photo_url?: string | null
+          tech_passport_photo_url?: string | null
+          sold_price?: number | null
+          loss_amount?: number | null
+          profit_amount?: number | null
+          sold_date?: string | null
+          sold_notes?: string | null
+          buyer_name?: string | null
+          buyer_phone?: string | null
         }
         Update: {
           apartment_id?: string | null
@@ -536,6 +656,25 @@ export type Database = {
           state_number?: string | null
           status?: string
           updated_at?: string
+          car_vin?: string | null
+          car_year?: number | null
+          car_color?: string | null
+          car_body_type?: string | null
+          car_engine_type?: string | null
+          car_owner_name?: string | null
+          car_address?: string | null
+          car_registration_reason?: string | null
+          car_issued_by?: string | null
+          car_issued_date?: string | null
+          car_photo_url?: string | null
+          tech_passport_photo_url?: string | null
+          sold_price?: number | null
+          loss_amount?: number | null
+          profit_amount?: number | null
+          sold_date?: string | null
+          sold_notes?: string | null
+          buyer_name?: string | null
+          buyer_phone?: string | null
         }
         Relationships: [
           {

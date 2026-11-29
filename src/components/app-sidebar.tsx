@@ -37,6 +37,8 @@ import {
   UsersRound,
   Percent,
   MessageCircle,
+  Car,
+  FileX,
 } from "lucide-react";
 import { useAppLogo } from "@/lib/app-logos";
 import { cn } from "@/lib/utils";
@@ -204,6 +206,18 @@ export function AppSidebar() {
             url: "/debtors",
             icon: HandCoins,
             show: (isOwner || isAccountant || isDirector) && mod("debtors"),
+          },
+          {
+            title: tr("Бартер (мошинҳо)"),
+            url: "/barter",
+            icon: Car,
+            show: isOwner || isManager || isDirector,
+          },
+          {
+            title: tr("Шартномаҳои қатъшуда"),
+            url: "/cancelled-contracts",
+            icon: FileX,
+            show: isOwner || isManager || isDirector,
           },
         ],
       },

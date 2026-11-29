@@ -1878,3 +1878,44 @@ ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS scheme_pins jsonb DEFAULT '
 -- Шаблонҳои чек ва чеки расход
 ALTER TABLE public.contract_templates ADD COLUMN IF NOT EXISTS docx_receipt_path text;
 ALTER TABLE public.contract_templates ADD COLUMN IF NOT EXISTS docx_expense_receipt_path text;
+
+-- barter_deals tech passport & car sales fields
+ALTER TABLE public.barter_deals ADD COLUMN IF NOT EXISTS car_vin text;
+ALTER TABLE public.barter_deals ADD COLUMN IF NOT EXISTS car_year integer;
+ALTER TABLE public.barter_deals ADD COLUMN IF NOT EXISTS car_color text;
+ALTER TABLE public.barter_deals ADD COLUMN IF NOT EXISTS car_body_type text;
+ALTER TABLE public.barter_deals ADD COLUMN IF NOT EXISTS car_engine_type text;
+ALTER TABLE public.barter_deals ADD COLUMN IF NOT EXISTS car_owner_name text;
+ALTER TABLE public.barter_deals ADD COLUMN IF NOT EXISTS car_address text;
+ALTER TABLE public.barter_deals ADD COLUMN IF NOT EXISTS car_registration_reason text;
+ALTER TABLE public.barter_deals ADD COLUMN IF NOT EXISTS car_issued_by text;
+ALTER TABLE public.barter_deals ADD COLUMN IF NOT EXISTS car_issued_date text;
+ALTER TABLE public.barter_deals ADD COLUMN IF NOT EXISTS car_photo_url text;
+ALTER TABLE public.barter_deals ADD COLUMN IF NOT EXISTS tech_passport_photo_url text;
+ALTER TABLE public.barter_deals ADD COLUMN IF NOT EXISTS sold_price numeric DEFAULT 0;
+ALTER TABLE public.barter_deals ADD COLUMN IF NOT EXISTS loss_amount numeric DEFAULT 0;
+ALTER TABLE public.barter_deals ADD COLUMN IF NOT EXISTS profit_amount numeric DEFAULT 0;
+ALTER TABLE public.barter_deals ADD COLUMN IF NOT EXISTS sold_date date;
+ALTER TABLE public.barter_deals ADD COLUMN IF NOT EXISTS sold_notes text;
+ALTER TABLE public.barter_deals ADD COLUMN IF NOT EXISTS buyer_name text;
+ALTER TABLE public.barter_deals ADD COLUMN IF NOT EXISTS buyer_phone text;
+
+CREATE TABLE IF NOT EXISTS public.cancelled_contracts (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  company_id uuid REFERENCES public.companies(id) ON DELETE CASCADE,
+  project_id uuid REFERENCES public.projects(id) ON DELETE SET NULL,
+  sale_id uuid REFERENCES public.sales(id) ON DELETE SET NULL,
+  customer_id uuid REFERENCES public.customers(id) ON DELETE SET NULL,
+  customer_name text,
+  customer_phone text,
+  apartment_id uuid REFERENCES public.apartments(id) ON DELETE SET NULL,
+  apartment_number text,
+  full_price numeric DEFAULT 0,
+  paid_amount numeric DEFAULT 0,
+  penalty_amount numeric DEFAULT 0,
+  refund_amount numeric DEFAULT 0,
+  receipt_photo_url text,
+  reason text,
+  cancelled_by uuid,
+  created_at timestamp with time zone DEFAULT now()
+);

@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, useMemo } from "react";
-import { Users, Phone, FileText, Trash2, CalendarClock, Search, Download, Camera, ImagePlus, FileIcon, Printer, FileSignature, Pencil } from "lucide-react";
+import { Users, Phone, FileText, Trash2, CalendarClock, Search, Download, Camera, ImagePlus, FileIcon, Printer, FileSignature, Pencil, Ban } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader, EmptyState } from "@/components/page-header";
@@ -26,6 +26,7 @@ import { ZhkBlockFilter, useZhkBlockFilter, type ZhkBlockValue } from "@/compone
 import { contractTagsFromRecords, fillDocumentTags } from "@/lib/pdf-templates/template-tags";
 import { useUsdRate } from "@/lib/use-usd-rate";
 import { ContractGeneratorButtons } from "@/components/contract-generator-buttons";
+import { CancelContractDialog } from "@/components/cancel-contract-dialog";
 
 export const Route = createFileRoute("/_app/customers")({
   head: () => ({ meta: [{ title: "Муштариён — Binosoz.tj" }, { name: "description", content: "Муштариён ва шартномаҳои ширкати сохтмонӣ." }, { property: "og:title", content: "Муштариён — Binosoz.tj" }, { property: "og:description", content: "Муштариён ва шартномаҳои ширкати сохтмонӣ." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
@@ -94,7 +95,7 @@ function CustomersPage() {
       if (!companyId) return [];
       const { data, error } = await supabase
         .from("customers")
-        .select("*, sales(id, sale_number, full_price, area_snapshot, sale_price_per_m2, paid_amount, remaining_amount, payment_deadline, installment_months, sales_manager_id, created_at, apartment:apartments(apartment_number, area, rooms, plan_image_path, floor:floors(floor_number), project:projects(id, name, parent_id)))")
+        .select("*, sales(id, status, sale_number, full_price, area_snapshot, sale_price_per_m2, paid_amount, remaining_amount, payment_deadline, installment_months, sales_manager_id, created_at, apartment:apartments(apartment_number, area, rooms, plan_image_path, floor:floors(floor_number), project:projects(id, name, parent_id)))")
         .eq("company_id", companyId)
         .order("created_at", { ascending: false });
       if (error) throw error;
@@ -312,12 +313,14 @@ function CustomersPage() {
   const [groupView, setGroupView] = useState<null | "archive" | "active">(null);
 
   const fullPaidCustomers = useMemo(() => activeCustomers.filter((c: any) => {
-    const total = c.sales.reduce((s: number, x: any) => s + Number(x.full_price), 0);
+    const activeSales = (c.sales ?? []).filter((x: any) => x.status !== "cancelled");
+                    const total = activeSales.reduce((s: number, x: any) => s + Number(x.full_price), 0);
     const paid = c.sales.reduce((s: number, x: any) => s + Number(x.paid_amount), 0);
     return total > 0 && paid >= total - 0.01;
   }), [activeCustomers]);
   const installmentCustomers = useMemo(() => activeCustomers.filter((c: any) => {
-    const total = c.sales.reduce((s: number, x: any) => s + Number(x.full_price), 0);
+    const activeSales = (c.sales ?? []).filter((x: any) => x.status !== "cancelled");
+                    const total = activeSales.reduce((s: number, x: any) => s + Number(x.full_price), 0);
     const paid = c.sales.reduce((s: number, x: any) => s + Number(x.paid_amount), 0);
     return total > 0 && paid < total - 0.01;
   }), [activeCustomers]);
@@ -327,7 +330,8 @@ function CustomersPage() {
 
   const handlePrint = (c: any) => {
     const esc = (s: any) => String(s ?? "").replace(/[&<>]/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[m]!));
-    const total = c.sales.reduce((s: number, x: any) => s + Number(x.full_price), 0);
+    const activeSales = (c.sales ?? []).filter((x: any) => x.status !== "cancelled");
+                    const total = activeSales.reduce((s: number, x: any) => s + Number(x.full_price), 0);
     const paid = c.sales.reduce((s: number, x: any) => s + Number(x.paid_amount), 0);
 
     const salesHtml = c.sales.map((s: any) => {
@@ -613,7 +617,8 @@ function CustomersPage() {
                   ) : (
                     <div className="space-y-2">
                       {grp.list.map((c: any) => {
-                        const total = c.sales.reduce((s: number, x: any) => s + Number(x.full_price), 0);
+                        const activeSales = (c.sales ?? []).filter((x: any) => x.status !== "cancelled");
+                    const total = activeSales.reduce((s: number, x: any) => s + Number(x.full_price), 0);
                         const paid = c.sales.reduce((s: number, x: any) => s + Number(x.paid_amount), 0);
                         return (
                           <div key={c.id} className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card p-3 text-sm">
@@ -669,7 +674,8 @@ function CustomersPage() {
         <div className="grid gap-4 md:grid-cols-2">
           {listCustomers.map((c: any) => {
 
-            const total = c.sales.reduce((s: number, x: any) => s + Number(x.full_price), 0);
+            const activeSales = (c.sales ?? []).filter((x: any) => x.status !== "cancelled");
+                    const total = activeSales.reduce((s: number, x: any) => s + Number(x.full_price), 0);
             const paid = c.sales.reduce((s: number, x: any) => s + Number(x.paid_amount), 0);
             const pct = total ? Math.round((paid / total) * 100) : 0;
             const creatorName = creatorMap.get(c.created_by);
@@ -835,8 +841,20 @@ function CustomersPage() {
                               <b>{formatMoney(Math.round(monthly))}</b>
                             </div>
                           )}
-                          <div className="pt-1">
+                          <div className="pt-1 flex flex-wrap items-center gap-2">
                             <ContractGeneratorButtons saleId={s.id} hasInstallment={Number(s.installment_months) > 0} />
+                            {s.status === "cancelled" ? (
+                              <Badge variant="destructive" className="text-[10px]">Шартнома қатъ шуд</Badge>
+                            ) : canModify && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-7 text-xs text-destructive border-destructive/30 hover:bg-destructive/10"
+                                onClick={() => setCancellingContract({ sale: s, customer: c })}
+                              >
+                                <Ban className="h-3.5 w-3.5 mr-1" />Қатъи шартнома
+                              </Button>
+                            )}
                           </div>
                           {saleSchedule.length > 0 && (
                             <details className="pt-1">
@@ -902,6 +920,18 @@ function CustomersPage() {
           customer={editTarget}
           onClose={() => setEditTarget(null)}
           onSaved={() => qc.invalidateQueries({ queryKey: ["customers"] })}
+        />
+      )}
+      {cancellingContract && (
+        <CancelContractDialog
+          open={!!cancellingContract}
+          onOpenChange={(open) => !open && setCancellingContract(null)}
+          sale={cancellingContract.sale}
+          customer={cancellingContract.customer}
+          onCancelled={() => {
+            setCancellingContract(null);
+            refetch();
+          }}
         />
       )}
     </div>

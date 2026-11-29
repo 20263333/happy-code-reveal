@@ -236,7 +236,7 @@ function PaymentsPage() {
     queryKey: ["upcoming-schedule"],
     queryFn: async () => (await supabase
       .from("payment_schedule")
-      .select("id, due_date, amount, paid_amount, status, sale:sales(id, customer:customers(fullname, phone), apartment:apartments(apartment_number), project:projects(id, name))")
+      .select("id, due_date, amount, paid_amount, status, sale:sales(id, status, customer:customers(fullname, phone), apartment:apartments(apartment_number), project:projects(id, name))")
       .neq("status", "paid")
       .order("due_date", { ascending: true })).data ?? [],
   });
@@ -280,17 +280,88 @@ function PaymentsPage() {
   });
   const allowedIds = useZhkBlockFilter(projects as any, zhk);
 
-  // Танҳо мӯҳлатҳои наздик (то 30 рӯз) ё гузашта — бо фильтри ЖК/Блок
-  const reminders = useMemo(
-    () => upcoming.filter((s: any) => {
-      // Агар танҳо тафовути хурди мудаввар монда бошад — пардохтшуда ҳисоб мешавад
+  // Танҳо мӯҳлатҳои наздик (то 30 рӯз) ё гузашта — гурӯҳбандӣ аз рӯи як муштарӣ (як сатр барои ҳамаи взносҳо)
+  const reminders = useMemo(() => {
+    // 1. Филтри қаторҳои эътиборнок
+    const validRows = (upcoming as any[]).filter((s: any) => {
+      if (!s.sale || s.sale.status === "cancelled") return false;
       if (Number(s.amount) - Number(s.paid_amount ?? 0) <= 1) return false;
       if (daysDiff(s.due_date) > 30) return false;
       if (allowedIds && !allowedIds.has(s.sale?.project?.id)) return false;
       return true;
-    }),
-    [upcoming, allowedIds],
-  );
+    });
+
+    // 2. Гурӯҳбандӣ аз рӯи sale_id
+    const map = new Map<string, any>();
+    for (const r of validRows) {
+      const sid = r.sale?.id || r.id;
+      if (!map.has(sid)) {
+        map.set(sid, {
+          id: r.id,
+          saleId: sid,
+          sale: r.sale,
+          project: r.sale?.project,
+          items: [],
+          overdueItems: [],
+          soonItems: [],
+          totalRemaining: 0,
+          earliestDueDate: r.due_date,
+        });
+      }
+      const g = map.get(sid)!;
+      const rem = Math.max(Number(r.amount) - Number(r.paid_amount ?? 0), 0);
+      g.items.push(r);
+      g.totalRemaining += rem;
+
+      const d = daysDiff(r.due_date);
+      if (d < 0) {
+        g.overdueItems.push(r);
+      } else {
+        g.soonItems.push(r);
+      }
+      if (new Date(r.due_date) < new Date(g.earliestDueDate)) {
+        g.earliestDueDate = r.due_date;
+      }
+    }
+
+    // 3. Табдил ба массив
+    const list = Array.from(map.values()).map((g) => {
+      const overdueCount = g.overdueItems.length;
+      const soonCount = g.soonItems.length;
+      const totalCount = g.items.length;
+
+      let maxOverdueDays = 0;
+      for (const item of g.overdueItems) {
+        const od = Math.abs(daysDiff(item.due_date));
+        if (od > maxOverdueDays) maxOverdueDays = od;
+      }
+
+      const overdue = overdueCount > 0;
+      const soon = !overdue && soonCount > 0;
+      const d = overdue ? -maxOverdueDays : daysDiff(g.earliestDueDate);
+
+      return {
+        id: g.id,
+        saleId: g.saleId,
+        sale: g.sale,
+        project: g.project,
+        due_date: g.earliestDueDate,
+        amount: g.totalRemaining,
+        paid_amount: 0,
+        remaining: g.totalRemaining,
+        overdueCount,
+        soonCount,
+        totalCount,
+        maxOverdueDays,
+        overdue,
+        soon,
+        d,
+      };
+    });
+
+    // Аввал калонтарин просрочкаҳо
+    return list.sort((a, b) => a.d - b.d);
+  }, [upcoming, allowedIds]);
 
   const filteredPayments = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -346,9 +417,10 @@ function PaymentsPage() {
 
   const handlePrintUpcoming = () => {
     const rowsHtml = reminders.map((s: any, i: number) => {
-      const d = daysDiff(s.due_date);
-      const remaining = Math.max(Number(s.amount) - Number(s.paid_amount ?? 0), 0);
-      const statusText = d < 0 ? `${tr("Просрочка")} ${Math.abs(d)} ${tr("дн.")}` : d === 0 ? tr("Сегодня срок оплаты") : `${d} ${tr("дн.")}`;
+      const remaining = s.remaining ?? Math.max(Number(s.amount) - Number(s.paid_amount ?? 0), 0);
+      const statusText = s.overdue
+        ? `${s.overdueCount > 1 ? `${s.overdueCount} взнос · ` : ""}${tr("Просрочка")} ${s.maxOverdueDays} ${tr("дн.")}`
+        : `${s.d} ${tr("дн.")}`;
       return `<tr>
         <td>${i + 1}</td>
         <td>${esc(formatDate(s.due_date))}</td>
@@ -359,7 +431,7 @@ function PaymentsPage() {
         <td class="num">${esc(formatMoney(remaining))}</td>
       </tr>`;
     }).join("");
-    const total = reminders.reduce((s: number, r: any) => s + Math.max(Number(r.amount) - Number(r.paid_amount ?? 0), 0), 0);
+    const total = reminders.reduce((s: number, r: any) => s + Number(r.remaining ?? r.amount ?? 0), 0);
     const content = `
       <h1>${esc(t("payments.upcoming"))}</h1>
       <h2>${esc(formatDate(new Date()))}</h2>
@@ -408,10 +480,9 @@ function PaymentsPage() {
 
           <div className="divide-y divide-border">
             {reminders.map((s: any) => {
-              const d = daysDiff(s.due_date);
-              const overdue = d < 0;
-              const soon = d >= 0 && d <= 7;
-              const remaining = Math.max(Number(s.amount) - Number(s.paid_amount ?? 0), 0);
+              const overdue = s.overdue;
+              const soon = s.soon;
+              const remaining = s.remaining;
               const name = s.sale?.customer?.fullname ?? "";
               const wa = waNumber(s.sale?.customer?.phone);
               const waLink = wa
@@ -419,7 +490,7 @@ function PaymentsPage() {
                 : null;
               return (
                 <div
-                  key={s.id}
+                  key={s.saleId || s.id}
                   className={cn(
                     "flex items-center justify-between gap-3 px-5 py-3 transition hover:bg-muted/40",
                     overdue && "bg-destructive/10",
@@ -450,7 +521,7 @@ function PaymentsPage() {
                       "text-xs",
                       overdue ? "text-destructive font-semibold" : soon ? "text-warning-foreground" : "text-muted-foreground",
                     )}>
-                      {overdue ? `${t("payments.overdue")} ${Math.abs(d)} ${t("payments.days")}` : `${t("payments.dueIn")} ${d} ${t("payments.days")} · ${formatDate(s.due_date)}`}
+                      {overdue ? `${s.overdueCount > 1 ? `${s.overdueCount} взнос · ` : ""}${t("payments.overdue")} ${s.maxOverdueDays} ${t("payments.days")}` : `${t("payments.dueIn")} ${s.d} ${t("payments.days")} · ${formatDate(s.due_date)}`}
                     </p>
                   </div>
                   {!isDirector && <button
