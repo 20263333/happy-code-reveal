@@ -1,6 +1,8 @@
 import { ManagersManagementDialog } from "@/components/crm/managers-management-dialog";
 import { registerServiceWorker, getNotificationPermission, requestNotificationPermission, sendLeadDeviceNotification } from "@/lib/push-notifications";
 import { fetchAndCacheLeadAvatar } from "@/lib/crm-managers.functions";
+import { deleteCrmLead } from "@/lib/whatsapp.functions";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -129,7 +131,7 @@ function CrmFunnelPage() {
   const [managersOpen, setManagersOpen] = useState(false);
   const [permState, setPermState] = useState<string>("default");
   const seenIdsRef = useRef<Set<string> | null>(null);
-  const canModify = !isDirector;
+  const canModify = true; // Роҳбар, директор ва менеҷерҳо дар CRM метавонанд кор кунанд
 
 
 
@@ -491,7 +493,7 @@ function CrmFunnelPage() {
       {customersError && <div role="alert" className="text-destructive">Воронка бор нашуд: {customersError.message}</div>}
       {!customersError && customers.length === 0 && <EmptyState icon={Users} title="Лидҳо нест" description="Тугмаи «Сделкаи нав»-ро зер кунед ё аз саҳифаи Мизоҷҳо илова кунед" />}
 
-      {detail && <CustomerDrawer customer={detail} canEdit={canModify} onClose={() => setDetail(null)} />}
+      {detail && <CustomerDrawer customer={detail} canEdit={canModify} isPrivileged={isPrivileged} onClose={() => setDetail(null)} />}
       {newLeadOpen && <NewLeadDialog onClose={() => setNewLeadOpen(false)} />}
       <ManagersManagementDialog open={managersOpen} onClose={() => setManagersOpen(false)} />
     </div>
@@ -559,7 +561,7 @@ function NewLeadDialog({ onClose }: { onClose: () => void }) {
 }
 
 
-function CustomerDrawer({ customer, canEdit, onClose }: { customer: any; canEdit: boolean; onClose: () => void }) {
+function CustomerDrawer({ customer, canEdit, isPrivileged, onClose }: { customer: any; canEdit: boolean; isPrivileged?: boolean; onClose: () => void }) {
   const qc = useQueryClient();
   const { companyId } = useAuth();
   const [form, setForm] = useState({ kind: "call", direction: "out", subject: "", body: "", outcome: "" });
@@ -666,19 +668,10 @@ function CustomerDrawer({ customer, canEdit, onClose }: { customer: any; canEdit
   });
 
   
+  const deleteLeadServer = useServerFn(deleteCrmLead);
   const deleteMut = useMutation({
     mutationFn: async () => {
-      // 1. Алоқаҳо ва паёмҳои ин лидро нест мекунем
-      if (waChat?.id) {
-        await (supabase as any).from("whatsapp_messages").delete().eq("chat_id", waChat.id);
-        await (supabase as any).from("whatsapp_chats").delete().eq("id", waChat.id);
-      }
-      await (supabase as any).from("whatsapp_messages").delete().eq("customer_id", customer.id);
-      await (supabase as any).from("whatsapp_chats").delete().eq("customer_id", customer.id);
-      await (supabase as any).from("customer_interactions").delete().eq("customer_id", customer.id);
-      await (supabase as any).from("customer_tasks").delete().eq("customer_id", customer.id);
-      const { error } = await (supabase as any).from("customers").delete().eq("id", customer.id);
-      if (error) throw error;
+      await deleteLeadServer({ data: { customerId: customer.id } });
     },
     onSuccess: () => {
       toast.success("Лид бомуваффақият нест карда шуд");
@@ -686,6 +679,7 @@ function CustomerDrawer({ customer, canEdit, onClose }: { customer: any; canEdit
       qc.invalidateQueries({ queryKey: ["crm-customers"] });
       qc.invalidateQueries({ queryKey: ["customers"] });
       qc.invalidateQueries({ queryKey: ["crm-wa-chats"] });
+      qc.invalidateQueries({ queryKey: ["wa-chats"] });
       onClose();
     },
     onError: (err: any) => toast.error(err.message || "Хатогӣ ҳангоми нест кардани лид"),
@@ -773,6 +767,41 @@ function CustomerDrawer({ customer, canEdit, onClose }: { customer: any; canEdit
             <ManagerPicker customer={customer} canEdit={canEdit} />
 
             <DealFields customer={customer} canEdit={canEdit} />
+
+            {isPrivileged && (
+              <div className="mt-4 border-t border-border pt-3">
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full text-destructive hover:bg-destructive hover:text-destructive-foreground border-destructive/30 gap-1.5 text-xs"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Нест кардани ин лид
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>Лид нест карда шавад?</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        Ин амал муштарӣ «{customer.fullname}», таърихи алоқаҳо ва чатҳои WhatsApp-ро аз CRM пурра нест мекунад.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>Бекор кардан</AlertDialogCancel>
+                      <AlertDialogAction
+                        className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                        onClick={() => deleteMut.mutate()}
+                        disabled={deleteMut.isPending}
+                      >
+                        {deleteMut.isPending ? "Нест шуда истодааст..." : "Ҳа, нест кун"}
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+              </div>
+            )}
 
 
             {canEdit && <div className="mt-5 border-t border-border pt-4">
