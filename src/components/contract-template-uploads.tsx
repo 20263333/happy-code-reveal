@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { FileType2, CalendarDays, Receipt, Upload, Trash2, Loader2, CheckCircle2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { NewBadge } from "@/components/new-badge";
 import { toast } from "sonner";
 import { uploadContractTemplateDocx, deleteContractTemplateDocx } from "@/lib/contract.functions";
 
@@ -180,8 +181,13 @@ function Slot({ kind, companyId, canEdit }: { kind: Kind; companyId: string | nu
         ) : (
           <FileType2 className="mt-0.5 h-4 w-4 text-primary" />
         )}
-        <div className="min-w-0">
-          <p className="text-sm font-medium">{meta.title}</p>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <p className="text-sm font-medium">{meta.title}</p>
+            {(kind === "schedule" || kind === "receipt" || kind === "expense_receipt") && (
+              <NewBadge since="2026-11-29T14:00:00Z" durationHours={24} />
+            )}
+          </div>
           <p className="text-xs text-muted-foreground">{meta.hint}</p>
         </div>
       </div>
