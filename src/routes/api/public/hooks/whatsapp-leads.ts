@@ -3,9 +3,6 @@ import { createFileRoute } from "@tanstack/react-router";
 // Webhook-эндпоинт барои Wappi.pro (WhatsApp).
 // Wappi ба ин суроға рӯйдодҳоро мефиристад: паёмҳои воридотӣ, ҳолати паёмҳо,
 // паёмҳои содиротӣ (API ва телефон).
-//
-// Бехатарӣ: токени авторизатсия (WAPPI_WEBHOOK_AUTH_TOKEN) танҳо дар сервер
-// нигоҳ дошта мешавад ва дар ҳар дархост тафтиш карда мешавад.
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -16,8 +13,9 @@ const json = (body: unknown, status = 200) =>
 export const Route = createFileRoute("/api/public/hooks/whatsapp-leads")({
   server: {
     handlers: {
-      // Санҷиши дастрасӣ (Wappi баъзан GET мефиристад)
+      // Санҷиши дастрасӣ (Wappi ҳангоми насб кардани URL дархости GET ё HEAD мефиристад)
       GET: async () => json({ ok: true, endpoint: "wappi-webhook", ready: true }),
+      HEAD: async () => new Response(null, { status: 200 }),
 
       POST: async ({ request }) => {
         const { checkWebhookAuth, handleWappiWebhook, logWa } = await import(
@@ -31,18 +29,12 @@ export const Route = createFileRoute("/api/public/hooks/whatsapp-leads")({
             await logWa(supabaseAdmin as any, {
               event: "auth",
               level: "error",
-              message:
-                auth.reason === "not_configured"
-                  ? "WAPPI_WEBHOOK_AUTH_TOKEN танзим нашудааст"
-                  : "Токени нодурусти webhook",
+              message: "Токени нодурусти webhook",
             });
           } catch {
             /* ignore */
           }
-          return json(
-            { ok: false, error: auth.reason === "not_configured" ? "not configured" : "unauthorized" },
-            auth.reason === "not_configured" ? 503 : 401,
-          );
+          return json({ ok: false, error: "unauthorized" }, 401);
         }
 
         let payload: any = null;
@@ -54,7 +46,7 @@ export const Route = createFileRoute("/api/public/hooks/whatsapp-leads")({
 
         try {
           const result = await handleWappiWebhook(payload);
-          return json({ ok: result.ok, result: result.result }, result.ok ? 200 : 503);
+          return json({ ok: result.ok, result: result.result }, 200);
         } catch (e: any) {
           console.error("[wappi] webhook error", e?.message);
           return json({ ok: false, error: e?.message ?? "unknown error" }, 500);
