@@ -17,7 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Users, Phone, MessageCircle, ClipboardList, Plus, Search, Pencil, Send, Menu, BellRing, RefreshCw, Smartphone, Image } from "lucide-react";
+import { Users, Phone, MessageCircle, ClipboardList, Plus, Search, Pencil, Send, Menu, BellRing, RefreshCw, Smartphone, Image, Trash2 } from "lucide-react";
 
 import { useAuth } from "@/hooks/use-auth";
 import { toast } from "sonner";
@@ -663,6 +663,32 @@ function CustomerDrawer({ customer, canEdit, onClose }: { customer: any; canEdit
       qc.invalidateQueries({ queryKey: ["wa-chats"] });
     },
     onError: (e: any) => toast.error(e?.message ?? "Фиристодан ноком шуд"),
+  });
+
+  
+  const deleteMut = useMutation({
+    mutationFn: async () => {
+      // 1. Алоқаҳо ва паёмҳои ин лидро нест мекунем
+      if (waChat?.id) {
+        await (supabase as any).from("whatsapp_messages").delete().eq("chat_id", waChat.id);
+        await (supabase as any).from("whatsapp_chats").delete().eq("id", waChat.id);
+      }
+      await (supabase as any).from("whatsapp_messages").delete().eq("customer_id", customer.id);
+      await (supabase as any).from("whatsapp_chats").delete().eq("customer_id", customer.id);
+      await (supabase as any).from("customer_interactions").delete().eq("customer_id", customer.id);
+      await (supabase as any).from("customer_tasks").delete().eq("customer_id", customer.id);
+      const { error } = await (supabase as any).from("customers").delete().eq("id", customer.id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Лид бомуваффақият нест карда шуд");
+      qc.invalidateQueries({ queryKey: ["crm-funnel"] });
+      qc.invalidateQueries({ queryKey: ["crm-customers"] });
+      qc.invalidateQueries({ queryKey: ["customers"] });
+      qc.invalidateQueries({ queryKey: ["crm-wa-chats"] });
+      onClose();
+    },
+    onError: (err: any) => toast.error(err.message || "Хатогӣ ҳангоми нест кардани лид"),
   });
 
   const add = useMutation({
