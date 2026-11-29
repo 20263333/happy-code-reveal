@@ -12,13 +12,89 @@ GRANT ALL ON public.wappi_webhook_events TO service_role;
 ALTER TABLE public.wappi_webhook_events ENABLE ROW LEVEL SECURITY;
 CREATE INDEX IF NOT EXISTS wappi_events_pending ON public.wappi_webhook_events(retry_at) WHERE processed_at IS NULL;
 
--- Барои нигоҳдории API Token-и Wappi дар сатҳи ширкат
-ALTER TABLE public.whatsapp_accounts ADD COLUMN IF NOT EXISTS api_token text;
+-- Ҷадвалҳои CRM ва WhatsApp
+CREATE TABLE IF NOT EXISTS public.sales_team_members (
+  id uuid DEFAULT gen_random_uuid(),
+  company_id uuid,
+  owner_user_id uuid,
+  user_id uuid,
+  email text,
+  fullname text,
+  kind text DEFAULT 'manager'::text,
+  percent numeric DEFAULT 0,
+  is_active boolean DEFAULT true,
+  phone text,
+  created_at timestamp with time zone DEFAULT now(),
+  updated_at timestamp with time zone DEFAULT now()
+);
 
--- Сутунҳои акс ва менеҷер барои лидҳо ва дастаи фурӯш
+CREATE TABLE IF NOT EXISTS public.whatsapp_accounts (
+  id uuid DEFAULT gen_random_uuid(),
+  company_id uuid,
+  profile_id text,
+  label text,
+  phone text,
+  enabled boolean DEFAULT true,
+  api_token text,
+  created_at timestamp with time zone DEFAULT now(),
+  updated_at timestamp with time zone DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS public.whatsapp_chats (
+  id uuid DEFAULT gen_random_uuid(),
+  company_id uuid,
+  profile_id text,
+  chat_id text,
+  phone text,
+  display_name text,
+  customer_id uuid,
+  last_message_text text,
+  last_message_at timestamp with time zone,
+  last_direction text,
+  unread_count integer DEFAULT 0,
+  created_at timestamp with time zone DEFAULT now(),
+  updated_at timestamp with time zone DEFAULT now(),
+  avatar_url text
+);
+
+CREATE TABLE IF NOT EXISTS public.whatsapp_messages (
+  id uuid DEFAULT gen_random_uuid(),
+  company_id uuid,
+  chat_id uuid,
+  customer_id uuid,
+  direction text,
+  body text,
+  message_type text DEFAULT 'text'::text,
+  media_url text,
+  media_meta jsonb,
+  wappi_message_id text,
+  status text DEFAULT 'pending'::text,
+  sent_at timestamp with time zone DEFAULT now(),
+  error_text text,
+  raw jsonb,
+  created_by uuid,
+  created_at timestamp with time zone DEFAULT now(),
+  updated_at timestamp with time zone DEFAULT now()
+);
+
+-- Сутунҳои иловагӣ
+ALTER TABLE public.whatsapp_accounts ADD COLUMN IF NOT EXISTS api_token text;
 ALTER TABLE public.customers ADD COLUMN IF NOT EXISTS avatar_url text;
 ALTER TABLE public.customers ADD COLUMN IF NOT EXISTS assigned_manager_id uuid;
 ALTER TABLE public.sales_team_members ADD COLUMN IF NOT EXISTS phone text;
+
+-- Primary Keys барои ҷадвалҳо
+DO $$ BEGIN ALTER TABLE public.whatsapp_chats ADD CONSTRAINT whatsapp_chats_pkey PRIMARY KEY (id); EXCEPTION WHEN duplicate_object THEN NULL; WHEN others THEN NULL; END $$;
+DO $$ BEGIN ALTER TABLE public.whatsapp_messages ADD CONSTRAINT whatsapp_messages_pkey PRIMARY KEY (id); EXCEPTION WHEN duplicate_object THEN NULL; WHEN others THEN NULL; END $$;
+DO $$ BEGIN ALTER TABLE public.sales_team_members ADD CONSTRAINT sales_team_members_pkey PRIMARY KEY (id); EXCEPTION WHEN duplicate_object THEN NULL; WHEN others THEN NULL; END $$;
+DO $$ BEGIN ALTER TABLE public.whatsapp_accounts ADD CONSTRAINT whatsapp_accounts_pkey PRIMARY KEY (id); EXCEPTION WHEN duplicate_object THEN NULL; WHEN others THEN NULL; END $$;
+DO $$ BEGIN ALTER TABLE public.customers ADD CONSTRAINT customers_pkey PRIMARY KEY (id); EXCEPTION WHEN duplicate_object THEN NULL; WHEN others THEN NULL; END $$;
+
+-- REPLICA IDENTITY FULL барои Realtime то хатои 55000 ҳангоми UPDATE рух надиҳад
+ALTER TABLE public.whatsapp_chats REPLICA IDENTITY FULL;
+ALTER TABLE public.whatsapp_messages REPLICA IDENTITY FULL;
+ALTER TABLE public.sales_team_members REPLICA IDENTITY FULL;
+ALTER TABLE public.customers REPLICA IDENTITY FULL;
 
 CREATE OR REPLACE FUNCTION public.process_wappi_event(_delivery_id text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
 DECLARE
@@ -42,6 +118,13 @@ BEGIN
  IF inbox.processed_at IS NOT NULL THEN RETURN jsonb_build_object('ok',true,'result','duplicate_skipped'); END IF;
 
  e:=inbox.normalized_event;
+
+ -- Агар рӯйдод умуман incoming ё outgoing ё status набошад (масалан pings/unknown), сабт карда мегузарем
+ IF e->>'kind' NOT IN ('incoming', 'outgoing', 'status') THEN
+  UPDATE public.wappi_webhook_events SET processed_at=now(), processing_error=NULL WHERE delivery_id=_delivery_id;
+  RETURN jsonb_build_object('ok',true,'result','ignored');
+ END IF;
+
  profile:=nullif(trim(e->>'profileId'),'');
 
  -- 1) Муайян кардани ширкат (tenant) аз рӯи profile_id
@@ -180,8 +263,8 @@ BEGIN
  INSERT INTO public.whatsapp_webhook_logs(company_id,event,level,message) VALUES(tenant,e->>'kind','info',result);
  RETURN jsonb_build_object('ok',true,'result',result);
 EXCEPTION WHEN OTHERS THEN
- UPDATE public.wappi_webhook_events SET processing_error=SQLSTATE,retry_at=now()+interval '1 minute' WHERE delivery_id=_delivery_id;
- RETURN jsonb_build_object('ok',false,'result','processing_failed','code',SQLSTATE);
+ UPDATE public.wappi_webhook_events SET processing_error=SQLSTATE || ': ' || SQLERRM,retry_at=now()+interval '1 minute' WHERE delivery_id=_delivery_id;
+ RETURN jsonb_build_object('ok',false,'result','processing_failed','code',SQLSTATE,'error',SQLERRM);
 END;
 $$;
 
@@ -239,7 +322,7 @@ $$;
 CREATE OR REPLACE FUNCTION public.recover_wappi_events(_limit integer DEFAULT 10) RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
 DECLARE row record; recovered integer:=0; outcome jsonb;
 BEGIN
- FOR row IN SELECT delivery_id FROM public.wappi_webhook_events WHERE processed_at IS NULL AND retry_at<=now() ORDER BY retry_at,received_at LIMIT least(greatest(_limit,1),10) FOR UPDATE SKIP LOCKED LOOP
+ FOR row IN SELECT delivery_id FROM public.wappi_webhook_events WHERE processed_at IS NULL ORDER BY received_at ASC LIMIT least(greatest(_limit,1),100) FOR UPDATE SKIP LOCKED LOOP
   outcome:=public.process_wappi_event(row.delivery_id);
   IF outcome->>'ok'='true' AND outcome->>'result'<>'status_pending' THEN recovered:=recovered+1; END IF;
  END LOOP;
