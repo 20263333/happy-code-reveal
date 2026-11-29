@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { MessageCircle, Send, Settings, ScrollText, Paperclip, Trash2 } from "lucide-react";
+import { MessageCircle, Send, Settings, ScrollText, Paperclip, Trash2, Copy, Check, Link2, Key } from "lucide-react";
 import { toast } from "sonner";
 import { wappiWebhookUrl } from "@/lib/wappi-events";
 import { sendWhatsappMessage } from "@/lib/whatsapp.functions";
@@ -346,8 +346,10 @@ function WhatsappPage() {
 function WhatsappSettings({ companyId }: { companyId: string | null }) {
   const qc = useQueryClient();
   const [profileId, setProfileId] = useState("");
+  const [apiToken, setApiToken] = useState("");
   const [label, setLabel] = useState("");
   const [phone, setPhone] = useState("");
+  const [copied, setCopied] = useState(false);
 
   const { data: account } = useQuery({
     queryKey: ["wa-account", companyId],
@@ -366,6 +368,7 @@ function WhatsappSettings({ companyId }: { companyId: string | null }) {
   useEffect(() => {
     if (account) {
       setProfileId(account.profile_id ?? "");
+      setApiToken((account as any)?.api_token ?? "");
       setLabel(account.label ?? "");
       setPhone(account.phone ?? "");
     }
@@ -382,17 +385,18 @@ function WhatsappSettings({ companyId }: { companyId: string | null }) {
       const payload = {
         company_id: companyId!,
         profile_id: profileId.trim(),
+        api_token: apiToken.trim() || null,
         label: label.trim() || null,
         phone: phone.trim() || null,
         enabled: true,
       };
       const { error } = account
         ? await supabase.from("whatsapp_accounts").update(payload).eq("id", account.id)
-        : await supabase.from("whatsapp_accounts").insert(payload as any);
+        : await supabase.from("whatsapp_accounts").insert(payload);
       if (error) throw error;
     },
     onSuccess: () => {
-      toast.success("Нигоҳ дошта шуд");
+      toast.success("Танзимоти Wappi бомуваффақият нигоҳ дошта шуд");
       qc.invalidateQueries({ queryKey: ["wa-account", companyId] });
     },
     onError: (e: any) => toast.error(e.message),
@@ -406,6 +410,7 @@ function WhatsappSettings({ companyId }: { companyId: string | null }) {
     },
     onSuccess: () => {
       setProfileId("");
+      setApiToken("");
       setLabel("");
       setPhone("");
       qc.setQueryData(["wa-account", companyId], null);
@@ -425,30 +430,84 @@ function WhatsappSettings({ companyId }: { companyId: string | null }) {
     onError: (e: any) => toast.error(e.message),
   });
 
-
   const [webhookUrl, setWebhookUrl] = useState("");
   useEffect(() => setWebhookUrl(wappiWebhookUrl(window.location.origin)), []);
 
+  const handleCopyWebhook = () => {
+    if (!webhookUrl) return;
+    navigator.clipboard.writeText(webhookUrl);
+    setCopied(true);
+    toast.success("Webhook URL нусхабардорӣ шуд");
+    setTimeout(() => setCopied(false), 2000);
+  };
+
   return (
     <div className="max-w-xl space-y-4">
-      <div className="rounded-lg border border-dashed border-border bg-muted/30 p-3 text-xs text-muted-foreground break-all">
-        Webhook URL барои Wappi: <b>{webhookUrl}</b>
-        <br />
-        Токенҳо (WAPPI_API_TOKEN, WAPPI_WEBHOOK_AUTH_TOKEN) танҳо дар сервер нигоҳ дошта мешаванд.
+      <div className="rounded-lg border border-primary/20 bg-primary/5 p-4 space-y-3">
+        <div className="flex items-center gap-2 font-medium text-sm text-primary">
+          <Link2 className="h-4 w-4" />
+          Дастури пайвасткунӣ бо Wappi.pro:
+        </div>
+        <ol className="list-decimal list-inside text-xs space-y-1.5 text-muted-foreground">
+          <li>
+            Дар панели <b>Wappi.pro</b> дар рӯбарӯи <b>Webhook url</b> тугмаи таҳрирро (қалам) зер карда, ин суроғаро гузоред.
+          </li>
+          <li>
+            <b>ID профиля</b> ва <b>Токен API</b>-ро аз панели Wappi нусха карда, дар майдонҳои зер сабт намоед.
+          </li>
+          <li>
+            Ҳар касе ба рақами WhatsApp-и шумо нависад, ба таври худкор дар <b>Воронкаи фурӯш (Лиди нав)</b> ва ин саҳифа сабт мешавад!
+          </li>
+        </ol>
       </div>
-      <div>
-        <Label>Wappi Profile ID *</Label>
-        <Input value={profileId} onChange={(e) => setProfileId(e.target.value)} placeholder="xxxxxxxx-xxxx-..." />
+
+      <div className="space-y-1.5">
+        <Label className="text-xs font-semibold">1. Webhook URL барои Wappi (дар Wappi часпонед):</Label>
+        <div className="flex gap-2">
+          <Input readOnly value={webhookUrl} className="font-mono text-xs bg-muted/50 select-all" />
+          <Button variant="outline" size="sm" onClick={handleCopyWebhook} className="gap-1 shrink-0">
+            {copied ? <Check className="h-4 w-4 text-green-600" /> : <Copy className="h-4 w-4" />}
+            {copied ? "Нусха шуд" : "Нусха"}
+          </Button>
+        </div>
       </div>
-      <div>
-        <Label>Ном (ихтиёрӣ)</Label>
-        <Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="WhatsApp-и фурӯш" />
+
+      <div className="space-y-1.5">
+        <Label className="text-xs font-semibold">2. Wappi Profile ID (аз Wappi: «ID профиля») *</Label>
+        <Input
+          value={profileId}
+          onChange={(e) => setProfileId(e.target.value)}
+          placeholder="258d863b-b366-4c48-9a67-0e698380b27d"
+          className="font-mono text-xs"
+        />
       </div>
-      <div>
-        <Label>Рақами WhatsApp (ихтиёрӣ)</Label>
-        <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+992..." />
+
+      <div className="space-y-1.5">
+        <Label className="text-xs font-semibold">3. Wappi API Token (аз Wappi: «Токен API») *</Label>
+        <Input
+          type="text"
+          value={apiToken}
+          onChange={(e) => setApiToken(e.target.value)}
+          placeholder="e5c524e4d61296a801306c0e6e656e866ca7710a"
+          className="font-mono text-xs"
+        />
+        <p className="text-[11px] text-muted-foreground">
+          Барои фиристодани ҷавобҳо ба мизоҷони WhatsApp аз дохили CRM ва гирифтани расми профил истифода мешавад.
+        </p>
       </div>
-      <div className="flex flex-wrap gap-2">
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="space-y-1.5">
+          <Label className="text-xs">Ном ё тамға (ихтиёрӣ)</Label>
+          <Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="WhatsApp-и фурӯш" />
+        </div>
+        <div className="space-y-1.5">
+          <Label className="text-xs">Рақами WhatsApp (ихтиёрӣ)</Label>
+          <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+992..." />
+        </div>
+      </div>
+
+      <div className="flex flex-wrap gap-2 pt-2">
         <Button onClick={() => save.mutate()} disabled={save.isPending || remove.isPending}>
           Нигоҳ доштан
         </Button>
