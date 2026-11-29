@@ -58,6 +58,7 @@ import {
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { NewBadge } from "@/components/new-badge";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { ROLE_LABELS, companyModuleEnabled } from "@/lib/constants";
@@ -136,7 +137,7 @@ export function AppSidebar() {
     staleTime: 30 * 60 * 1000,
   });
 
-  type NavItem = { title: string; url: string; icon: any; show: boolean };
+  type NavItem = { title: string; url: string; icon: any; show: boolean; newSince?: string };
   type NavGroup = { label: string; icon: any; items: NavItem[] };
 
   let groups: NavGroup[];
@@ -212,12 +213,14 @@ export function AppSidebar() {
             url: "/barter",
             icon: Car,
             show: isOwner || isManager || isDirector,
+            newSince: "2026-11-29T15:00:00Z",
           },
           {
             title: tr("Шартномаҳои қатъшуда"),
             url: "/cancelled-contracts",
             icon: FileX,
             show: isOwner || isManager || isDirector,
+            newSince: "2026-11-29T15:00:00Z",
           },
         ],
       },
@@ -508,14 +511,17 @@ export function AppSidebar() {
                           key={group.label + item.url}
                           to={item.url}
                           onClick={closeMobile}
-                          className={`flex items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors ${
+                          className={`flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm transition-colors ${
                             isActive(item.url)
                               ? "bg-accent text-accent-foreground"
                               : "hover:bg-accent/50"
                           }`}
                         >
-                          <item.icon className="h-4 w-4" />
-                          <span>{item.title}</span>
+                          <div className="flex items-center gap-2 min-w-0">
+                            <item.icon className="h-4 w-4 shrink-0" />
+                            <span className="truncate">{item.title}</span>
+                          </div>
+                          {item.newSince && <NewBadge since={item.newSince} durationHours={24} />}
                         </Link>
                       ))}
                     </div>
@@ -536,9 +542,12 @@ export function AppSidebar() {
                 {visible.map((item) => (
                   <SidebarMenuItem key={group.label + item.url}>
                     <SidebarMenuButton asChild isActive={isActive(item.url)}>
-                      <Link to={item.url} onClick={closeMobile} className="flex items-center gap-3">
-                        <item.icon className="h-4 w-4" />
-                        <span>{item.title}</span>
+                      <Link to={item.url} onClick={closeMobile} className="flex items-center justify-between gap-2 w-full">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <item.icon className="h-4 w-4 shrink-0" />
+                          <span className="truncate">{item.title}</span>
+                        </div>
+                        {item.newSince && <NewBadge since={item.newSince} durationHours={24} />}
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
