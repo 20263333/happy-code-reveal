@@ -2034,6 +2034,8 @@ export type Database = {
           invoice_file: string | null
           project_id: string | null
           worker_id: string | null
+          payment_bank: string | null
+          payment_method: string | null
         }
         Insert: {
           amount: number
@@ -2050,6 +2052,8 @@ export type Database = {
           invoice_file?: string | null
           project_id?: string | null
           worker_id?: string | null
+          payment_bank?: string | null
+          payment_method?: string | null
         }
         Update: {
           amount?: number
@@ -2066,6 +2070,8 @@ export type Database = {
           invoice_file?: string | null
           project_id?: string | null
           worker_id?: string | null
+          payment_bank?: string | null
+          payment_method?: string | null
         }
         Relationships: [
           {

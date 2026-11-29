@@ -536,6 +536,8 @@ ALTER TABLE public.expenses ADD COLUMN IF NOT EXISTS employee_name text;
 ALTER TABLE public.expenses ADD COLUMN IF NOT EXISTS worker_id uuid;
 ALTER TABLE public.expenses ADD COLUMN IF NOT EXISTS floor_id uuid;
 ALTER TABLE public.expenses ADD COLUMN IF NOT EXISTS funding_source text;
+ALTER TABLE public.expenses ADD COLUMN IF NOT EXISTS payment_method text DEFAULT 'cash'::text;
+ALTER TABLE public.expenses ADD COLUMN IF NOT EXISTS payment_bank text;
 ALTER TABLE public.floors ADD COLUMN IF NOT EXISTS id uuid DEFAULT gen_random_uuid();
 ALTER TABLE public.floors ADD COLUMN IF NOT EXISTS project_id uuid;
 ALTER TABLE public.floors ADD COLUMN IF NOT EXISTS floor_number integer;

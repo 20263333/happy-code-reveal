@@ -76,12 +76,22 @@ function ExpensesPage() {
       const { data: companyProjects } = await supabase.from("projects").select("id").eq("company_id", companyId);
       const companyProjectIds = (companyProjects ?? []).map((project) => project.id);
       if (!companyProjectIds.length) return [];
-      const { data, error } = await supabase
+      let { data, error } = await supabase
         .from("expenses")
-        .select("id, amount, category, description, employee_name, expense_date, currency, project_id, created_at, funding_source")
+        .select("id, amount, category, description, employee_name, expense_date, currency, project_id, created_at, funding_source, invoice_file, payment_method, payment_bank")
         .in("project_id", companyProjectIds)
         .order("expense_date", { ascending: false })
         .order("created_at", { ascending: false });
+      if (error && (error.message?.includes("payment_method") || error.message?.includes("payment_bank"))) {
+        const fallback = await supabase
+          .from("expenses")
+          .select("id, amount, category, description, employee_name, expense_date, currency, project_id, created_at, funding_source, invoice_file")
+          .in("project_id", companyProjectIds)
+          .order("expense_date", { ascending: false })
+          .order("created_at", { ascending: false });
+        data = fallback.data as any;
+        error = fallback.error;
+      }
       if (error) throw error;
       const ids = Array.from(new Set((data ?? []).map((e: any) => e.project_id).filter(Boolean)));
       let projMap: Record<string, { id: string; name: string; parent_id: string | null }> = {};
@@ -106,6 +116,23 @@ function ExpensesPage() {
     },
     enabled: !!companyId,
   });
+
+  const openInvoice = async (path: string) => {
+    try {
+      const { data, error } = await supabase.storage.from("invoices").createSignedUrl(path, 3600);
+      if (error || !data?.signedUrl) {
+        const { data: pub } = supabase.storage.from("invoices").getPublicUrl(path);
+        if (pub?.publicUrl) {
+          window.open(pub.publicUrl, "_blank");
+          return;
+        }
+        throw error || new Error("URL ёфт нашуд");
+      }
+      window.open(data.signedUrl, "_blank");
+    } catch (err: any) {
+      toast.error(err?.message || tr("Хатогӣ ҳангоми кушодани чек"));
+    }
+  };
 
   const [delTarget, setDelTarget] = useState<any | null>(null);
   const rollbackExpenseFn = useServerFn(rollbackExpense);
@@ -253,6 +280,8 @@ function ExpensesPage() {
   };
 
   const handlePrintOne = (e: any) => {
+    const payStr = e.payment_bank ? `${e.payment_bank} (${tr("Бенақд")})` : (e.payment_method === "cashless" ? tr("Бенақд") : (e.payment_method === "cash" ? tr("Нақд") : ""));
+    const desc = [e.description, payStr ? `[${payStr}]` : ""].filter(Boolean).join(" ");
     const row = `
       <tr>
         <td>1</td>
@@ -260,7 +289,7 @@ function ExpensesPage() {
         <td>${esc(e.project?.fullName || e.project?.name || "—")}</td>
         <td>${esc(catLabel(e.category))}</td>
         <td>${esc(e.employee_name || "—")}</td>
-        <td>${esc(e.description || "—")}</td>
+        <td>${esc(desc || "—")}</td>
         <td style="text-align:right">${esc(formatMoney(Number(e.amount)))}</td>
       </tr>`;
     const content = `
@@ -411,10 +440,34 @@ function ExpensesPage() {
                     {e.employee_name && <span className="font-medium">👤 {e.employee_name}</span>}
                     {e.employee_name && e.description && <span className="text-muted-foreground"> · </span>}
                     {e.description}
+                    {(e.payment_method || e.payment_bank) && (
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                        {e.payment_method === "cashless" || e.payment_bank ? (
+                          <Badge variant="outline" className="border-sky-500/30 text-sky-400 bg-sky-500/10 text-[11px] font-normal py-0">
+                            💳 {e.payment_bank || tr("Бенақд")}
+                          </Badge>
+                        ) : e.payment_method === "cash" ? (
+                          <Badge variant="outline" className="border-emerald-500/30 text-emerald-400 bg-emerald-500/10 text-[11px] font-normal py-0">
+                            💵 {tr("Нақд")}
+                          </Badge>
+                        ) : null}
+                      </div>
+                    )}
                   </td>
                   <td className="px-4 py-3 text-right font-semibold">{formatMoney(e.amount)}</td>
                   <td className="px-4 py-3 text-right">
                     <div className="flex justify-end gap-1">
+                      {e.invoice_file && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          title={tr("Дидани чек / инвойс")}
+                          onClick={() => openInvoice(e.invoice_file)}
+                          className="text-primary hover:bg-primary/10"
+                        >
+                          <Receipt className="h-4 w-4" />
+                        </Button>
+                      )}
                       <Button variant="ghost" size="sm" onClick={() => handlePrintOne(e)}>
                         <Printer className="h-4 w-4" />
                       </Button>
@@ -433,7 +486,7 @@ function ExpensesPage() {
       )}
 
       <Dialog open={!!delTarget} onOpenChange={(o) => { if (!o) setDelTarget(null); }}>
-        <DialogContent>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
           <DialogHeader><DialogTitle>{tr("Нест кардани хароҷот")}</DialogTitle></DialogHeader>
           {delTarget && (
             <div className="space-y-2 text-sm">
@@ -462,6 +515,20 @@ function ExpensesPage() {
 
 // Псевдо-значение в выпадающем списке проектов: общий расход компании (без проекта).
 const GENERAL_EXPENSE = "__general__";
+
+const TAJIK_BANKS = [
+  { id: "dushanbe_city", name: "Душанбе Сити" },
+  { id: "alif", name: "Алиф" },
+  { id: "eskhata", name: "Эсхата" },
+  { id: "amonatbonk", name: "Амонатбонк" },
+];
+
+const RUSSIAN_BANKS = [
+  { id: "sberbank", name: "Сбербанк" },
+  { id: "tbank", name: "Т-Банк (Тинькофф)" },
+  { id: "vtb", name: "ВТБ" },
+  { id: "alfabank", name: "Альфа-Банк" },
+];
 
 export function NewExpenseDialog({ projects, onClose }: { projects: any[]; onClose: () => void }) {
   const { t, tr } = useT();
@@ -539,6 +606,8 @@ export function NewExpenseDialog({ projects, onClose }: { projects: any[]; onClo
   // ---- Floor-level cost centre + budget limit (only for a single target) ----
   const singleTarget = !isGeneral && targetIds.length === 1 ? (targetIds[0] as string) : null;
   const [floorId, setFloorId] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState<"cash" | "cashless">("cash");
+  const [selectedBank, setSelectedBank] = useState<string>("Душанбе Сити");
   useEffect(() => { setFloorId(""); }, [singleTarget]);
 
   const { data: floors = [] } = useQuery({
@@ -606,16 +675,47 @@ export function NewExpenseDialog({ projects, onClose }: { projects: any[]; onClo
       }
       const { data: { user } } = await supabase.auth.getUser();
       const parts = splitAmounts(amt, targetIds.length);
+      const chosenBank = paymentMethod === "cashless" ? (selectedBank || "Душанбе Сити") : null;
+      const methodLabel = paymentMethod === "cashless"
+        ? (chosenBank ? `Бенақд (${chosenBank})` : "Бенақд")
+        : "Нақд";
+
       const rows = targetIds.map((pid, i) => ({
-        project_id: pid, amount: parts[i], category, description: description || null, invoice_file,
+        project_id: pid,
+        amount: parts[i],
+        category,
+        description: description || null,
+        invoice_file,
         floor_id: singleTarget && floorId ? floorId : null,
         employee_name: category === "salary" ? (worker?.fullname ?? null) : null,
         worker_id: category === "salary" ? workerId : null,
-        expense_date: date, created_by: user?.id, currency,
+        expense_date: date,
+        created_by: user?.id,
+        currency,
         funding_source: fundingSource,
+        payment_method: paymentMethod,
+        payment_bank: chosenBank,
       }));
-      const { error } = await supabase.from("expenses").insert(rows);
-      if (error) throw error;
+
+      let insRes = await (supabase as any).from("expenses").insert(rows);
+      if (insRes.error && (insRes.error.message?.includes("payment_method") || insRes.error.message?.includes("payment_bank"))) {
+        const fallbackRows = targetIds.map((pid, i) => ({
+          project_id: pid,
+          amount: parts[i],
+          category,
+          description: description ? `${description} [${methodLabel}]` : `[${methodLabel}]`,
+          invoice_file,
+          floor_id: singleTarget && floorId ? floorId : null,
+          employee_name: category === "salary" ? (worker?.fullname ?? null) : null,
+          worker_id: category === "salary" ? workerId : null,
+          expense_date: date,
+          created_by: user?.id,
+          currency,
+          funding_source: fundingSource,
+        }));
+        insRes = await supabase.from("expenses").insert(fallbackRows as any);
+      }
+      if (insRes.error) throw insRes.error;
     },
     onSuccess: () => { toast.success(tr("Расход добавлен")); onClose(); },
     onError: (e: any) => { console.error("add expense error", e); toast.error(e.message || tr("Ошибка")); },
@@ -761,7 +861,111 @@ export function NewExpenseDialog({ projects, onClose }: { projects: any[]; onClo
         </div>
         <div className="space-y-1.5"><Label>{t("table.date")}</Label><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
         <div className="space-y-1.5"><Label>{t("table.description")}</Label><Input value={description} onChange={(e) => setDescription(e.target.value)} /></div>
-        <div className="space-y-1.5"><Label>{tr("Инвойс (PDF/фото)")}</Label><Input type="file" accept=".pdf,image/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></div>
+                {/* Тарзи пардохт / Способ оплаты */}
+        <div className="space-y-2 pt-1">
+          <Label className="text-sm font-medium">{tr("Способ оплаты")}</Label>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => setPaymentMethod("cash")}
+              className={cn(
+                "flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-lg text-xs sm:text-sm font-medium border transition-all text-center",
+                paymentMethod === "cash"
+                  ? "bg-[#0088cc] hover:bg-[#0077b5] text-white border-[#0088cc] shadow-sm font-semibold"
+                  : "bg-card/50 hover:bg-muted/60 text-foreground border-border/70"
+              )}
+            >
+              {tr("Нақд / Наличные")}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setPaymentMethod("cashless");
+                if (!selectedBank) setSelectedBank("Душанбе Сити");
+              }}
+              className={cn(
+                "flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-lg text-xs sm:text-sm font-medium border transition-all text-center",
+                paymentMethod === "cashless"
+                  ? "bg-[#0088cc] hover:bg-[#0077b5] text-white border-[#0088cc] shadow-sm font-semibold"
+                  : "bg-card/50 hover:bg-muted/60 text-foreground border-border/70"
+              )}
+            >
+              {tr("Бенақд / Безналичные")}
+            </button>
+          </div>
+
+          {paymentMethod === "cashless" && (
+            <div className="rounded-xl border border-border/60 bg-muted/20 p-3 space-y-3 mt-2 animate-in fade-in-50 duration-200">
+              <div>
+                <div className="text-xs text-muted-foreground font-medium mb-1.5">
+                  {tr("Кортҳои тоҷикӣ")}
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  {TAJIK_BANKS.map((b) => {
+                    const isSel = selectedBank === b.name;
+                    return (
+                      <button
+                        key={b.id}
+                        type="button"
+                        onClick={() => setSelectedBank(b.name)}
+                        className={cn(
+                          "py-2 px-3 text-xs sm:text-sm rounded-lg border text-center transition-all font-medium",
+                          isSel
+                            ? "bg-[#0088cc] text-white border-[#0088cc] font-semibold shadow-sm"
+                            : "bg-card/70 hover:bg-muted/70 text-foreground border-border/60"
+                        )}
+                      >
+                        {b.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <div className="text-xs text-muted-foreground font-medium mb-1.5">
+                  {tr("Кортҳои Русия")}
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  {RUSSIAN_BANKS.map((b) => {
+                    const isSel = selectedBank === b.name;
+                    return (
+                      <button
+                        key={b.id}
+                        type="button"
+                        onClick={() => setSelectedBank(b.name)}
+                        className={cn(
+                          "py-2 px-3 text-xs sm:text-sm rounded-lg border text-center transition-all font-medium",
+                          isSel
+                            ? "bg-[#0088cc] text-white border-[#0088cc] font-semibold shadow-sm"
+                            : "bg-card/70 hover:bg-muted/70 text-foreground border-border/60"
+                        )}
+                      >
+                        {b.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Чек (фото/PDF) — ихтиёрӣ */}
+        <div className="space-y-1.5 pt-1">
+          <div className="flex items-center justify-between">
+            <Label>{tr("Чек (фото/PDF)")}</Label>
+            <span className="text-xs text-muted-foreground">{tr("Ихтиёрӣ")}</span>
+          </div>
+          <Input
+            type="file"
+            accept=".pdf,image/*"
+            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+          />
+          <p className="text-xs text-muted-foreground">
+            {tr("Чек ихтиёрӣ аст (ҳатмӣ нест)")}
+          </p>
+        </div>
         {budgetInfo && (
           <p className={cn("rounded-lg border p-2.5 text-xs", overBudget ? "border-destructive/40 bg-destructive/10 text-destructive" : "border-border bg-muted/30")}>
             {tr("Буджет")}: {formatMoney(budgetInfo.planned)} · {tr("Бақия")}: {formatMoney(budgetInfo.remaining)}
