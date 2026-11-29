@@ -15,6 +15,7 @@ import { MessageCircle, Send, Settings, ScrollText, Paperclip, Trash2, Copy, Che
 import { toast } from "sonner";
 import { wappiWebhookUrl } from "@/lib/wappi-events";
 import { sendWhatsappMessage, deleteWhatsappChat } from "@/lib/whatsapp.functions";
+import { NewBadge } from "@/components/new-badge";
 import { backfillWhatsappAvatars } from "@/lib/whatsapp-avatars.functions";
 import {
   AlertDialog,
@@ -297,6 +298,7 @@ function WhatsappPage() {
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                               Нест кардани чат
+                              <NewBadge since="2026-11-29T15:00:00Z" durationHours={24} />
                             </Button>
                           </AlertDialogTrigger>
                           <AlertDialogContent>
