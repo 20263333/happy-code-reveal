@@ -1,7 +1,10 @@
+import { ManagersManagementDialog } from "@/components/crm/managers-management-dialog";
+import { registerServiceWorker, getNotificationPermission, requestNotificationPermission, sendLeadDeviceNotification } from "@/lib/push-notifications";
+import { fetchAndCacheLeadAvatar } from "@/lib/crm-managers.functions";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { loadCrmCustomers } from "@/lib/crm-data";
 import { sendWhatsappMessage } from "@/lib/whatsapp.functions";
 import { pushLeadChange } from "@/lib/funnel-sync.functions";
@@ -14,7 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Users, Phone, MessageCircle, ClipboardList, Plus, Search, Pencil, Send, Menu } from "lucide-react";
+import { Users, Phone, MessageCircle, ClipboardList, Plus, Search, Pencil, Send, Menu, BellRing, RefreshCw, Smartphone, Image } from "lucide-react";
 
 import { useAuth } from "@/hooks/use-auth";
 import { toast } from "sonner";
@@ -123,7 +126,80 @@ function CrmFunnelPage() {
   const [overStage, setOverStage] = useState<string | null>(null);
   const [newLeadOpen, setNewLeadOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const [managersOpen, setManagersOpen] = useState(false);
+  const [permState, setPermState] = useState<string>("default");
+  const seenIdsRef = useRef<Set<string> | null>(null);
   const canModify = !isDirector;
+
+  useEffect(() => {
+    registerServiceWorker();
+    setPermState(getNotificationPermission());
+  }, []);
+
+  // Огоҳинома дар телефони менеҷер ҳангоми омадани лиди нав
+  useEffect(() => {
+    if (!customers || customers.length === 0) return;
+    const currentIds = new Set<string>(customers.map((c: any) => c.id));
+    if (seenIdsRef.current === null) {
+      seenIdsRef.current = currentIds;
+      return;
+    }
+
+    for (const c of customers) {
+      if (!seenIdsRef.current.has(c.id)) {
+        seenIdsRef.current.add(c.id);
+        const isMyLead = isPrivileged || (myManager && c.assigned_manager_id === myManager.id);
+        if (isMyLead) {
+          sendLeadDeviceNotification({
+            title: "Лиди нав аз WhatsApp! 🔔",
+            body: `${c.fullname} (${c.phone || "Бе телефон"}) вобаста шуд`,
+            url: "/crm-funnel",
+          });
+          toast.success(`Лиди нав: ${c.fullname}`, {
+            description: c.phone || "Воридоти нав ба CRM",
+            action: { label: "Кушодан", onClick: () => setDetail(c) },
+          });
+        }
+      }
+    }
+  }, [customers, isPrivileged, myManager]);
+
+  // Supabase Realtime барои қабули фаврии лидҳо бе таъхир
+  useEffect(() => {
+    if (!companyId) return;
+    const channel = supabase
+      .channel(`crm-realtime-leads-${companyId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "customers",
+          filter: `company_id=eq.${companyId}`,
+        },
+        (payload) => {
+          const newLead = payload.new as any;
+          qc.invalidateQueries({ queryKey: ["crm-funnel", companyId] });
+          const isMyLead = isPrivileged || (myManager && newLead.assigned_manager_id === myManager.id);
+          if (isMyLead) {
+            sendLeadDeviceNotification({
+              title: "Лиди нав аз WhatsApp! 🔔",
+              body: `${newLead.fullname} (${newLead.phone || "Бе телефон"}) вобаста шуд`,
+              url: "/crm-funnel",
+            });
+            toast.success(`Лиди нав: ${newLead.fullname}`, {
+              description: newLead.phone,
+              action: { label: "Кушодан", onClick: () => setDetail(newLead) },
+            });
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [companyId, isPrivileged, myManager, qc]);
 
   const { data: customers = [], error: customersError } = useQuery({
     queryKey: ["crm-funnel", companyId],
@@ -194,6 +270,8 @@ function CrmFunnelPage() {
     refetchOnWindowFocus: false,
   });
   const avatarFor = (c: any): string | null => {
+    if (c.avatar_url) return c.avatar_url;
+    if (c.crm_fields?.avatar_url) return c.crm_fields.avatar_url;
     const byId = waChats.find((w: any) => w.customer_id && w.customer_id === c.id && w.avatar_url);
     if (byId) return byId.avatar_url;
     const d9 = String(c.phone ?? "").replace(/\D/g, "").slice(-9);
@@ -260,6 +338,33 @@ function CrmFunnelPage() {
 
   return (
     <div className="space-y-4">
+      {permState === "default" && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/20 bg-primary/5 px-4 py-2.5 text-xs">
+          <div className="flex items-center gap-2 text-foreground">
+            <BellRing className="h-4 w-4 flex-shrink-0 text-primary animate-pulse" />
+            <span>
+              <strong>Огоҳиномаҳо дар телефони менеҷер:</strong> Ҳангоми омадани паёми нав аз WhatsApp огоҳинома ба экрани телефон меравад.
+            </span>
+          </div>
+          <Button
+            size="sm"
+            className="h-7 text-xs gap-1.5"
+            onClick={async () => {
+              const ok = await requestNotificationPermission();
+              setPermState(ok ? "granted" : "denied");
+              if (ok) {
+                sendLeadDeviceNotification({
+                  title: "Огоҳиномаҳо фаъол шуданд! 🔔",
+                  body: "Лидҳои нави WhatsApp акнун фавран ба экрани телефони шумо меоянд.",
+                });
+                toast.success("Огоҳиномаҳои телефон бомуваффақият фаъол шуданд!");
+              }
+            }}
+          >
+            Фаъол кардан
+          </Button>
+        </div>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
         <div className="flex items-center gap-3">
           <h1 className="font-display text-2xl font-semibold tracking-tight">СДЕЛКАҲО</h1>
@@ -286,11 +391,22 @@ function CrmFunnelPage() {
             <Button
               size="sm"
               variant="outline"
-              disabled={distribute.isPending || managers.length === 0}
-              title={managers.length === 0 ? "Аввал дар «Дастаи фурӯш» менеҷерҳо илова кунед" : ""}
-              onClick={() => distribute.mutate()}
+              onClick={() => setManagersOpen(true)}
+              className="gap-1.5"
             >
-              <Users className="mr-1 h-4 w-4" />Тақсим кардан ({managers.length})
+              <Users className="h-4 w-4 text-primary" />Менеҷерон ({managers.length})
+            </Button>
+          )}
+          {canModify && isPrivileged && (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={distribute.isPending || managers.length === 0}
+              title={managers.length === 0 ? "Аввал менеҷерҳо илова кунед" : ""}
+              onClick={() => distribute.mutate()}
+              className="gap-1.5"
+            >
+              <RefreshCw className={`h-4 w-4 ${distribute.isPending ? "animate-spin" : ""}`} />Тақсим кардан ({managers.length})
             </Button>
           )}
         </div>
@@ -375,6 +491,7 @@ function CrmFunnelPage() {
 
       {detail && <CustomerDrawer customer={detail} canEdit={canModify} onClose={() => setDetail(null)} />}
       {newLeadOpen && <NewLeadDialog onClose={() => setNewLeadOpen(false)} />}
+      <ManagersManagementDialog open={managersOpen} onClose={() => setManagersOpen(false)} />
     </div>
   );
 }
@@ -451,6 +568,23 @@ function CustomerDrawer({ customer, canEdit, onClose }: { customer: any; canEdit
   const stage = STAGES.find((s) => s.v === (customer.funnel_stage || "lead"));
 
   const pushLead = useServerFn(pushLeadChange);
+
+  const fetchAvatarMut = useMutation({
+    mutationFn: async () => {
+      const res = await fetchAndCacheLeadAvatar({
+        data: { customerId: customer.id, phone: customer.phone },
+      });
+      if (!res.ok) throw new Error(res.message || "Акс дар WhatsApp ёфт нашуд");
+      return res.avatar_url;
+    },
+    onSuccess: () => {
+      toast.success("Акси корбар аз WhatsApp гирифта шуд");
+      qc.invalidateQueries({ queryKey: ["crm-funnel"] });
+      qc.invalidateQueries({ queryKey: ["cust-wa-chat"] });
+      qc.invalidateQueries({ queryKey: ["crm-wa-chats"] });
+    },
+    onError: (err: any) => toast.error(err.message),
+  });
 
   const renameMut = useMutation({
     mutationFn: async () => {
@@ -551,7 +685,14 @@ function CustomerDrawer({ customer, canEdit, onClose }: { customer: any; canEdit
       <DialogContent className="flex h-[92vh] max-w-5xl flex-col overflow-hidden p-0 md:h-[85vh]">
         <DialogHeader className="border-b border-border bg-muted/30 px-5 py-3">
           <DialogTitle className="flex items-center gap-3">
-            <LeadAvatar src={waChat?.avatar_url} id={customer.id} name={customer.fullname} size={36} />
+            <div className="relative group">
+              <LeadAvatar
+                src={customer.avatar_url || customer.crm_fields?.avatar_url || waChat?.avatar_url}
+                id={customer.id}
+                name={customer.fullname}
+                size={44}
+              />
+            </div>
 
             <div>
               {editName ? (

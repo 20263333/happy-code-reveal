@@ -1,3 +1,4 @@
+import { ManagersManagementDialog } from "@/components/crm/managers-management-dialog";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -41,6 +42,7 @@ function StaffPage() {
   const deleteEmpFn = useServerFn(deleteEmployee);
   const [addOpen, setAddOpen] = useState(false);
   const [empOpen, setEmpOpen] = useState(false);
+  const [crmManagersOpen, setCrmManagersOpen] = useState(false);
 
   const { data: allProjects = [] } = useQuery({
     queryKey: ["projects-min", companyId],
@@ -181,6 +183,10 @@ function StaffPage() {
             <h2 className="font-display text-lg font-semibold">{t("nav.staff")}</h2>
             <p className="text-sm text-muted-foreground">{tr("Роли, проекты и доступ.")}</p>
           </div>
+          <Button variant="outline" onClick={() => setCrmManagersOpen(true)}>
+            <UserCog className="mr-2 h-4 w-4 text-primary" />
+            Менеҷерони CRM (Дастаи фурӯш)
+          </Button>
           <Dialog open={empOpen} onOpenChange={setEmpOpen}>
             <DialogTrigger asChild>
               <Button><Plus className="mr-2 h-4 w-4" />{tr("Создать сотрудника")}</Button>
@@ -190,6 +196,7 @@ function StaffPage() {
               <CreateEmployeeForm onClose={() => { setEmpOpen(false); qc.invalidateQueries({ queryKey: ["staff-full"] }); }} />
             </DialogContent>
           </Dialog>
+          <ManagersManagementDialog open={crmManagersOpen} onClose={() => setCrmManagersOpen(false)} />
         </div>
         {staff.length === 0 ? (
           <EmptyState icon={UserCog} title={tr("Сотрудников нет")} />

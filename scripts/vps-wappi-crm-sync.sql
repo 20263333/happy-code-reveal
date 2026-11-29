@@ -15,6 +15,11 @@ CREATE INDEX IF NOT EXISTS wappi_events_pending ON public.wappi_webhook_events(r
 -- Барои нигоҳдории API Token-и Wappi дар сатҳи ширкат
 ALTER TABLE public.whatsapp_accounts ADD COLUMN IF NOT EXISTS api_token text;
 
+-- Сутунҳои акс ва менеҷер барои лидҳо ва дастаи фурӯш
+ALTER TABLE public.customers ADD COLUMN IF NOT EXISTS avatar_url text;
+ALTER TABLE public.customers ADD COLUMN IF NOT EXISTS assigned_manager_id uuid;
+ALTER TABLE public.sales_team_members ADD COLUMN IF NOT EXISTS phone text;
+
 CREATE OR REPLACE FUNCTION public.process_wappi_event(_delivery_id text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
 DECLARE
   inbox public.wappi_webhook_events%ROWTYPE;
@@ -30,6 +35,7 @@ DECLARE
   raw_phone text;
   clean_digits text;
   raw_chat_id text;
+  next_manager_id uuid;
 BEGIN
  SELECT * INTO inbox FROM public.wappi_webhook_events WHERE delivery_id=_delivery_id FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'missing_receipt'; END IF;
@@ -96,15 +102,31 @@ BEGIN
 
     -- Агар муштарӣ ёфт нашавад ва паём воридотӣ бошад, ба CRM Воронка фурӯш ҳамчун "Лиди нав" илова мекунем
     IF customer IS NULL AND e->>'kind'='incoming' THEN
-     INSERT INTO public.customers(company_id,fullname,phone,status,funnel_stage,source)
+     -- Тақсимоти баробар (Round-Robin): менеҷери фаъол бо камтарин лидҳои фаъол
+     SELECT id INTO next_manager_id
+     FROM public.sales_team_members
+     WHERE company_id = tenant AND is_active IS TRUE AND (kind = 'manager' OR kind IS NULL)
+     ORDER BY (
+       SELECT count(*) FROM public.customers c
+       WHERE c.company_id = tenant AND c.assigned_manager_id = sales_team_members.id AND c.status NOT IN ('closed', 'cancelled')
+     ) ASC, created_at ASC
+     LIMIT 1;
+
+     INSERT INTO public.customers(company_id,fullname,phone,status,funnel_stage,source,assigned_manager_id,avatar_url)
      VALUES(
       tenant,
       coalesce(nullif(trim(e->>'senderName'),''), 'WhatsApp ' || coalesce('+' || nullif(clean_digits,''), raw_chat_id, 'Номаълум')),
       coalesce('+' || nullif(clean_digits,''), raw_chat_id, '+992000000000'),
       'new',
       'lead',
-      'whatsapp'
+      'whatsapp',
+      next_manager_id,
+      nullif(trim(e->>'avatarUrl'),'')
      ) RETURNING id INTO customer;
+    ELSIF customer IS NOT NULL AND nullif(trim(e->>'avatarUrl'),'') IS NOT NULL THEN
+     UPDATE public.customers
+     SET avatar_url = coalesce(avatar_url, nullif(trim(e->>'avatarUrl'),''))
+     WHERE id = customer;
     END IF;
 
     -- Чат дар whatsapp_chats
@@ -163,6 +185,49 @@ EXCEPTION WHEN OTHERS THEN
 END;
 $$;
 
+-- Функсияи тақсимоти баробари лидҳои бесоҳиб (Round-Robin)
+CREATE OR REPLACE FUNCTION public.distribute_unassigned_leads(_company_id uuid)
+RETURNS integer
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  c_row record;
+  mgr_id uuid;
+  cnt integer := 0;
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.sales_team_members
+    WHERE company_id = _company_id AND is_active IS TRUE AND (kind = 'manager' OR kind IS NULL)
+  ) THEN
+    RETURN 0;
+  END IF;
+
+  FOR c_row IN
+    SELECT id FROM public.customers
+    WHERE company_id = _company_id AND assigned_manager_id IS NULL
+    ORDER BY created_at ASC
+  LOOP
+    SELECT id INTO mgr_id
+    FROM public.sales_team_members
+    WHERE company_id = _company_id AND is_active IS TRUE AND (kind = 'manager' OR kind IS NULL)
+    ORDER BY (
+      SELECT count(*) FROM public.customers c
+      WHERE c.company_id = _company_id AND c.assigned_manager_id = sales_team_members.id AND c.status NOT IN ('closed', 'cancelled')
+    ) ASC, created_at ASC
+    LIMIT 1;
+
+    IF mgr_id IS NOT NULL THEN
+      UPDATE public.customers SET assigned_manager_id = mgr_id WHERE id = c_row.id;
+      cnt := cnt + 1;
+    END IF;
+  END LOOP;
+
+  RETURN cnt;
+END;
+$$;
+
 CREATE OR REPLACE FUNCTION public.receive_wappi_event(_delivery_id text,_payload jsonb,_event jsonb) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
 BEGIN
  IF length(_delivery_id)<>64 OR jsonb_typeof(_payload)<>'object' OR jsonb_typeof(_event)<>'object' THEN RAISE EXCEPTION 'invalid_event'; END IF;
@@ -182,6 +247,31 @@ BEGIN
 END;
 $$;
 
+-- Фаъолсозии Supabase Realtime барои огоҳиномаҳои фаврӣ
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_publication WHERE pubname = 'supabase_realtime') THEN
+    BEGIN
+      ALTER PUBLICATION supabase_realtime ADD TABLE public.customers;
+    EXCEPTION WHEN duplicate_object THEN NULL;
+    END;
+    BEGIN
+      ALTER PUBLICATION supabase_realtime ADD TABLE public.whatsapp_messages;
+    EXCEPTION WHEN duplicate_object THEN NULL;
+    END;
+    BEGIN
+      ALTER PUBLICATION supabase_realtime ADD TABLE public.whatsapp_chats;
+    EXCEPTION WHEN duplicate_object THEN NULL;
+    END;
+    BEGIN
+      ALTER PUBLICATION supabase_realtime ADD TABLE public.sales_team_members;
+    EXCEPTION WHEN duplicate_object THEN NULL;
+    END;
+  END IF;
+END $$;
+
 REVOKE ALL ON FUNCTION public.process_wappi_event(text),public.receive_wappi_event(text,jsonb,jsonb),public.recover_wappi_events(integer) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.process_wappi_event(text),public.receive_wappi_event(text,jsonb,jsonb),public.recover_wappi_events(integer) TO service_role;
+GRANT EXECUTE ON FUNCTION public.distribute_unassigned_leads(uuid) TO authenticated, service_role;
+
 NOTIFY pgrst,'reload schema';

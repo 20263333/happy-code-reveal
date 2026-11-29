@@ -973,6 +973,8 @@ export type Database = {
           max_staff: number
           name: string
           owner_user_id: string
+          phone?: string | null
+          phone: string | null
           phone: string | null
           receipt_address: string | null
           receipt_bg: string | null
@@ -1029,6 +1031,7 @@ export type Database = {
           max_staff?: number
           name?: string
           owner_user_id?: string
+          phone?: string | null
           phone?: string | null
           receipt_address?: string | null
           receipt_bg?: string | null
@@ -1615,6 +1618,7 @@ export type Database = {
         Row: {
           address: string | null
           assigned_manager_id: string | null
+          avatar_url: string | null
           birth_date: string | null
           company_id: string | null
           created_at: string
@@ -1648,6 +1652,7 @@ export type Database = {
         Insert: {
           address?: string | null
           assigned_manager_id?: string | null
+          avatar_url?: string | null
           birth_date?: string | null
           company_id?: string | null
           created_at?: string
@@ -1681,6 +1686,7 @@ export type Database = {
         Update: {
           address?: string | null
           assigned_manager_id?: string | null
+          avatar_url?: string | null
           birth_date?: string | null
           company_id?: string | null
           created_at?: string

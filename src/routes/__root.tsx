@@ -1,3 +1,4 @@
+import { registerServiceWorker } from "@/lib/push-notifications";
 import { useEffect } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -113,7 +114,10 @@ function RootShell({ children }: { children: React.ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
-  useEffect(() => { setupQueryPersistence(queryClient); }, [queryClient]);
+  useEffect(() => {
+    setupQueryPersistence(queryClient);
+    registerServiceWorker();
+  }, [queryClient]);
   return (
     <QueryClientProvider client={queryClient}>
       <PreferencesProvider>
