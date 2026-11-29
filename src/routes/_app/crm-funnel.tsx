@@ -131,75 +131,7 @@ function CrmFunnelPage() {
   const seenIdsRef = useRef<Set<string> | null>(null);
   const canModify = !isDirector;
 
-  useEffect(() => {
-    registerServiceWorker();
-    setPermState(getNotificationPermission());
-  }, []);
 
-  // Огоҳинома дар телефони менеҷер ҳангоми омадани лиди нав
-  useEffect(() => {
-    if (!customers || customers.length === 0) return;
-    const currentIds = new Set<string>(customers.map((c: any) => c.id));
-    if (seenIdsRef.current === null) {
-      seenIdsRef.current = currentIds;
-      return;
-    }
-
-    for (const c of customers) {
-      if (!seenIdsRef.current.has(c.id)) {
-        seenIdsRef.current.add(c.id);
-        const isMyLead = isPrivileged || (myManager && c.assigned_manager_id === myManager.id);
-        if (isMyLead) {
-          sendLeadDeviceNotification({
-            title: "Лиди нав аз WhatsApp! 🔔",
-            body: `${c.fullname} (${c.phone || "Бе телефон"}) вобаста шуд`,
-            url: "/crm-funnel",
-          });
-          toast.success(`Лиди нав: ${c.fullname}`, {
-            description: c.phone || "Воридоти нав ба CRM",
-            action: { label: "Кушодан", onClick: () => setDetail(c) },
-          });
-        }
-      }
-    }
-  }, [customers, isPrivileged, myManager]);
-
-  // Supabase Realtime барои қабули фаврии лидҳо бе таъхир
-  useEffect(() => {
-    if (!companyId) return;
-    const channel = supabase
-      .channel(`crm-realtime-leads-${companyId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "customers",
-          filter: `company_id=eq.${companyId}`,
-        },
-        (payload) => {
-          const newLead = payload.new as any;
-          qc.invalidateQueries({ queryKey: ["crm-funnel", companyId] });
-          const isMyLead = isPrivileged || (myManager && newLead.assigned_manager_id === myManager.id);
-          if (isMyLead) {
-            sendLeadDeviceNotification({
-              title: "Лиди нав аз WhatsApp! 🔔",
-              body: `${newLead.fullname} (${newLead.phone || "Бе телефон"}) вобаста шуд`,
-              url: "/crm-funnel",
-            });
-            toast.success(`Лиди нав: ${newLead.fullname}`, {
-              description: newLead.phone,
-              action: { label: "Кушодан", onClick: () => setDetail(newLead) },
-            });
-          }
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [companyId, isPrivileged, myManager, qc]);
 
   const { data: customers = [], error: customersError } = useQuery({
     queryKey: ["crm-funnel", companyId],
@@ -307,6 +239,76 @@ function CrmFunnelPage() {
   });
 
   const pushLead = useServerFn(pushLeadChange);
+
+  useEffect(() => {
+    registerServiceWorker();
+    setPermState(getNotificationPermission());
+  }, []);
+
+  // Огоҳинома дар телефони менеҷер ҳангоми омадани лиди нав
+  useEffect(() => {
+    if (!customers || customers.length === 0) return;
+    const currentIds = new Set<string>(customers.map((c: any) => c.id));
+    if (seenIdsRef.current === null) {
+      seenIdsRef.current = currentIds;
+      return;
+    }
+
+    for (const c of customers) {
+      if (!seenIdsRef.current.has(c.id)) {
+        seenIdsRef.current.add(c.id);
+        const isMyLead = isPrivileged || (myManager && c.assigned_manager_id === myManager.id);
+        if (isMyLead) {
+          sendLeadDeviceNotification({
+            title: "Лиди нав аз WhatsApp! 🔔",
+            body: `${c.fullname} (${c.phone || "Бе телефон"}) вобаста шуд`,
+            url: "/crm-funnel",
+          });
+          toast.success(`Лиди нав: ${c.fullname}`, {
+            description: c.phone || "Воридоти нав ба CRM",
+            action: { label: "Кушодан", onClick: () => setDetail(c) },
+          });
+        }
+      }
+    }
+  }, [customers, isPrivileged, myManager]);
+
+  // Supabase Realtime барои қабули фаврии лидҳо бе таъхир
+  useEffect(() => {
+    if (!companyId) return;
+    const channel = supabase
+      .channel(`crm-realtime-leads-${companyId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "customers",
+          filter: `company_id=eq.${companyId}`,
+        },
+        (payload) => {
+          const newLead = payload.new as any;
+          qc.invalidateQueries({ queryKey: ["crm-funnel", companyId] });
+          const isMyLead = isPrivileged || (myManager && newLead.assigned_manager_id === myManager.id);
+          if (isMyLead) {
+            sendLeadDeviceNotification({
+              title: "Лиди нав аз WhatsApp! 🔔",
+              body: `${newLead.fullname} (${newLead.phone || "Бе телефон"}) вобаста шуд`,
+              url: "/crm-funnel",
+            });
+            toast.success(`Лиди нав: ${newLead.fullname}`, {
+              description: newLead.phone,
+              action: { label: "Кушодан", onClick: () => setDetail(newLead) },
+            });
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [companyId, isPrivileged, myManager, qc]);
 
   const moveStage = useMutation({
     mutationFn: async ({ id, stage }: { id: string; stage: string }) => {
@@ -568,10 +570,11 @@ function CustomerDrawer({ customer, canEdit, onClose }: { customer: any; canEdit
   const stage = STAGES.find((s) => s.v === (customer.funnel_stage || "lead"));
 
   const pushLead = useServerFn(pushLeadChange);
+  const fetchLeadAvatarFn = useServerFn(fetchAndCacheLeadAvatar);
 
   const fetchAvatarMut = useMutation({
     mutationFn: async () => {
-      const res = await fetchAndCacheLeadAvatar({
+      const res = await fetchLeadAvatarFn({
         data: { customerId: customer.id, phone: customer.phone },
       });
       if (!res.ok) throw new Error(res.message || "Акс дар WhatsApp ёфт нашуд");
