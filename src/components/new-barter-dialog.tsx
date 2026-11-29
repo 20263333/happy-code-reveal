@@ -753,11 +753,14 @@ export function NewBarterButton({
 
               {/* Рақами шартнома ва Менеҷер */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                <SaleNumberSelect
-                  projectId={projectId}
-                  value={saleNumber}
-                  onChange={setSaleNumber}
-                />
+                <div className="space-y-1">
+                  <Label>Рақами шартнома (ихтиёрӣ)</Label>
+                  <SaleNumberSelect
+                    projectId={projectId}
+                    value={saleNumber}
+                    onChange={setSaleNumber}
+                  />
+                </div>
                 <div className="space-y-1">
                   <Label>Менеҷери фурӯш</Label>
                   <Select value={salesManagerId} onValueChange={setSalesManagerId}>

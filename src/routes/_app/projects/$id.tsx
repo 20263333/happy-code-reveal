@@ -33,6 +33,7 @@ import { EstimatePanel } from "@/components/estimate-panel";
 import { ResettlementPanel } from "@/components/resettlement-panel";
 import { BarterPanel } from "@/components/barter-panel";
 import { NewBarterButton } from "@/components/new-barter-dialog";
+import { SaleNumberSelect } from "@/components/sale-number-select";
 import { CarDamagesPanel } from "@/components/car-damages-panel";
 import { StagesPanel } from "@/components/stages-panel";
 import { BudgetPanel } from "@/components/budget-panel";
@@ -2411,37 +2412,7 @@ function MaterialMovementDialog({ projectId, type, materials, formatMoney, onDon
   );
 }
 
-function SaleNumberSelect({ projectId, value, onChange }: { projectId: string; value: string; onChange: (v: string) => void }) {
-  const { data: used = [] } = useQuery({
-    queryKey: ["sale-numbers", projectId],
-    queryFn: async () => {
-      // Contract numbers are per project/block
-      const { data } = await (supabase as any)
-        .from("sales").select("sale_number").eq("project_id", projectId);
-      return (data ?? []).map((r: any) => Number(r.sale_number)).filter((n: number) => Number.isFinite(n));
-    },
-  });
 
-
-  const usedSet = new Set<number>(used as number[]);
-  const nums = Array.from({ length: 200 }, (_, i) => i + 1);
-
-  return (
-    <Select value={value} onValueChange={(v) => onChange(v === "auto" ? "" : v)}>
-      <SelectTrigger><SelectValue placeholder="Автоматӣ" /></SelectTrigger>
-      <SelectContent className="max-h-[60vh] w-[220px] overflow-y-auto">
-        <SelectItem value="auto" className="w-full">Автоматӣ</SelectItem>
-        <div className="flex flex-col">
-          {nums.map((n) => (
-            <SelectItem key={n} value={String(n)} disabled={usedSet.has(n)} className="w-full">
-              №{n}{usedSet.has(n) ? " — истифода шудааст" : ""}
-            </SelectItem>
-          ))}
-        </div>
-      </SelectContent>
-    </Select>
-  );
-}
 
 function CheckNumberSelect({ projectId, value, onChange }: { projectId: string; value: string; onChange: (v: string) => void }) {
   const { data: used = [] } = useQuery({
