@@ -22,20 +22,6 @@ import { useAuth } from "@/hooks/use-auth";
 
 export const Route = createFileRoute("/_app/reports")({
   head: () => ({ meta: [{ title: "Отчёт ОПУ — Binosoz.tj" }] }),
-  beforeLoad: async () => {
-    if (typeof window === "undefined") return;
-    const session = await getStableSession();
-    if (!session) {
-      if (!hasSavedSessionData()) throw redirect({ to: "/auth" });
-      return; // transient — let the parent _app layout handle it
-    }
-    const { data: roles } = await supabase
-      .from("user_roles").select("role").eq("user_id", session.user.id);
-    const list = (roles ?? []).map((r) => r.role as string);
-    if (!list.includes("owner") && !list.includes("accountant")) {
-      throw redirect({ to: "/projects" });
-    }
-  },
   component: ReportsPage,
 });
 
@@ -57,9 +43,11 @@ function toInput(d: Date) {
 
 
 function ReportsPage() {
-  const { companyId } = useAuth();
+  const { companyId, isOwner, isAccountant, isDirector, isPlatformAdmin, department, extraPages, profileLoaded } = useAuth();
   const { formatMoney } = usePrefs();
   const { t, tr } = useT();
+
+  const canAccess = isOwner || isAccountant || isDirector || isPlatformAdmin || department === "accounting" || (extraPages && extraPages.includes("reports"));
   const catLabel = (value: string) => {
     const c = EXPENSE_CATEGORIES.find((x) => x.value === value);
     return c ? t(c.labelKey) : tr(payableCategoryLabel(value));
@@ -169,6 +157,15 @@ function ReportsPage() {
       toast.error(tr("Разрешите всплывающие окна"));
     }
   };
+
+  if (profileLoaded && !canAccess) {
+    return (
+      <div className="space-y-6">
+        <PageHeader title={tr("Отчёт ОПУ")} subtitle={tr("Отчёт о прибылях и убытках — формируется автоматически")} />
+        <EmptyState icon={FileText} title={t("common.accessDenied") || "Дастрасӣ маҳдуд аст"} description="Ин саҳифа танҳо барои роҳбарият ва муҳосибон дастрас аст." />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

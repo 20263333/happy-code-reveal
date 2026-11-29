@@ -32,6 +32,7 @@ import { cn } from "@/lib/utils";
 import { EstimatePanel } from "@/components/estimate-panel";
 import { ResettlementPanel } from "@/components/resettlement-panel";
 import { BarterPanel } from "@/components/barter-panel";
+import { NewBarterButton } from "@/components/new-barter-dialog";
 import { CarDamagesPanel } from "@/components/car-damages-panel";
 import { StagesPanel } from "@/components/stages-panel";
 import { BudgetPanel } from "@/components/budget-panel";
