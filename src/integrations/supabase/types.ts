@@ -5384,6 +5384,7 @@ export type Database = {
       }
       whatsapp_accounts: {
         Row: {
+          api_token: string | null
           company_id: string
           created_at: string
           enabled: boolean
@@ -5394,6 +5395,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          api_token?: string | null
           company_id: string
           created_at?: string
           enabled?: boolean
@@ -5404,6 +5406,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          api_token?: string | null
           company_id?: string
           created_at?: string
           enabled?: boolean
