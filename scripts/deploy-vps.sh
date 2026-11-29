@@ -37,6 +37,16 @@ fi
 export SALES_PARTNER_WEBHOOK_URL="${SALES_PARTNER_WEBHOOK_URL:-https://fz.binosoz.tj/api/public/platform-sales-webhook}"
 export SALES_PARTNER_WEBHOOK_SECRET="${SALES_PARTNER_WEBHOOK_SECRET:-platform-tj-sales-partner-2026-8f3c1a94b7e24d6fa05c9b31e7d24f60}"
 
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+if [[ "$REPO_DIR" != "$APP_DIR" && -f "$REPO_DIR/package.json" ]]; then
+  echo "==> Syncing code from $REPO_DIR to $APP_DIR"
+  if command -v rsync &>/dev/null; then
+    rsync -av --exclude=".git" --exclude="node_modules" --exclude=".env" --exclude="dist" "$REPO_DIR/" "$APP_DIR/"
+  else
+    cp -r "$REPO_DIR"/* "$APP_DIR"/ 2>/dev/null || true
+  fi
+fi
+
 echo "==> 3/5 Install dependencies"
 cd "$APP_DIR"
 export PATH="$HOME/.bun/bin:$PATH"
