@@ -1296,7 +1296,9 @@ export type Database = {
           director_position: string | null
           docx_full_path: string | null
           docx_installment_path: string | null
+          docx_schedule_path: string | null
           docx_receipt_path: string | null
+          docx_expense_receipt_path: string | null
           docx_shop_full_path: string | null
           docx_shop_installment_path: string | null
           footer_text: string | null
@@ -1318,7 +1320,9 @@ export type Database = {
           director_position?: string | null
           docx_full_path?: string | null
           docx_installment_path?: string | null
+          docx_schedule_path?: string | null
           docx_receipt_path?: string | null
+          docx_expense_receipt_path?: string | null
           docx_shop_full_path?: string | null
           docx_shop_installment_path?: string | null
           footer_text?: string | null
@@ -1340,7 +1344,9 @@ export type Database = {
           director_position?: string | null
           docx_full_path?: string | null
           docx_installment_path?: string | null
+          docx_schedule_path?: string | null
           docx_receipt_path?: string | null
+          docx_expense_receipt_path?: string | null
           docx_shop_full_path?: string | null
           docx_shop_installment_path?: string | null
           footer_text?: string | null

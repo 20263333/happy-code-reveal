@@ -2,18 +2,24 @@ import { DocumentTemplateTags } from "@/components/document-template-tags";
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { FileType2, CalendarDays, Upload, Trash2, Loader2, CheckCircle2 } from "lucide-react";
+import { FileType2, CalendarDays, Receipt, Upload, Trash2, Loader2, CheckCircle2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { uploadContractTemplateDocx, deleteContractTemplateDocx } from "@/lib/contract.functions";
 
-type Kind = "full" | "installment" | "shop_full" | "shop_installment" | "schedule" | "receipt";
+type Kind = "full" | "installment" | "shop_full" | "shop_installment" | "schedule" | "receipt" | "expense_receipt";
 
-type Column = "docx_full_path" | "docx_installment_path" | "docx_shop_full_path" | "docx_shop_installment_path" | "docx_schedule_path" | "docx_receipt_path";
+type Column =
+  | "docx_full_path"
+  | "docx_installment_path"
+  | "docx_shop_full_path"
+  | "docx_shop_installment_path"
+  | "docx_schedule_path"
+  | "docx_receipt_path"
+  | "docx_expense_receipt_path";
 
 const META: Record<Kind, { column: Column; title: string; hint: string }> = {
-  receipt: { column: "docx_receipt_path", title: "Шаблони чек (DOCX)", hint: "Чек / квитансия" },
   full: {
     column: "docx_full_path",
     title: "Шартномаи 100% (пардохти пурра)",
@@ -28,6 +34,16 @@ const META: Record<Kind, { column: Column; title: string; hint: string }> = {
     column: "docx_schedule_path",
     title: "Шаблони график (ҷадвали пардохтҳо)",
     hint: "Файли Word (.docx) барои графики пардохт бо тегҳои {{client_full_name}}, {{#rows}} {{n}} {{date}} {{amount_line}} {{/rows}}.",
+  },
+  receipt: {
+    column: "docx_receipt_path",
+    title: "Шаблони чек (квитансияи пардохт)",
+    hint: "Файли Word (.docx) барои чеки пардохти муштарӣ бо тегҳои {{receipt_number}}, {{amount}}, {{client_full_name}}, {{block}} ва ғ.",
+  },
+  expense_receipt: {
+    column: "docx_expense_receipt_path",
+    title: "Шаблони чеки расход",
+    hint: "Файли Word (.docx) барои чеки хароҷот бо тегҳои {{expense_number}}, {{amount}}, {{category}}, {{description}} ва ғ.",
   },
   shop_full: {
     column: "docx_shop_full_path",
@@ -45,15 +61,17 @@ export function ContractTemplateUploads({ companyId, canEdit }: { companyId: str
   return (
     <div className="rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-card)] space-y-4">
       <div>
-        <h3 className="font-display text-base font-semibold">Шаблонҳои шартнома (DOCX)</h3>
+        <h3 className="font-display text-base font-semibold">Шаблонҳои шартнома ва чекҳо (DOCX)</h3>
         <p className="text-xs text-muted-foreground">
-          Ҳар як шаблонро як маротиба илова кунед — барнома маълумоти мизоҷро ба он мегузорад ва барои чоп мебарорад.
+          Ҳар як шаблонро як маротиба илова кунед — барнома маълумоти мизоҷ ё хароҷотро ба он мегузорад ва барои чоп мебарорад.
         </p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Slot kind="full" companyId={companyId} canEdit={canEdit} />
         <Slot kind="installment" companyId={companyId} canEdit={canEdit} />
         <Slot kind="schedule" companyId={companyId} canEdit={canEdit} />
+        <Slot kind="receipt" companyId={companyId} canEdit={canEdit} />
+        <Slot kind="expense_receipt" companyId={companyId} canEdit={canEdit} />
         <Slot kind="shop_full" companyId={companyId} canEdit={canEdit} />
         <Slot kind="shop_installment" companyId={companyId} canEdit={canEdit} />
       </div>
@@ -64,6 +82,10 @@ export function ContractTemplateUploads({ companyId, canEdit }: { companyId: str
 
 export function ReceiptTemplateUpload({ companyId, canEdit }: { companyId: string | null; canEdit: boolean }) {
   return <Slot kind="receipt" companyId={companyId} canEdit={canEdit} />;
+}
+
+export function ExpenseReceiptTemplateUpload({ companyId, canEdit }: { companyId: string | null; canEdit: boolean }) {
+  return <Slot kind="expense_receipt" companyId={companyId} canEdit={canEdit} />;
 }
 
 function Slot({ kind, companyId, canEdit }: { kind: Kind; companyId: string | null; canEdit: boolean }) {
@@ -151,7 +173,13 @@ function Slot({ kind, companyId, canEdit }: { kind: Kind; companyId: string | nu
   return (
     <div className="rounded-lg border border-border/70 bg-muted/20 p-4 space-y-3">
       <div className="flex items-start gap-2">
-        {kind === "schedule" ? <CalendarDays className="mt-0.5 h-4 w-4 text-primary" /> : <FileType2 className="mt-0.5 h-4 w-4 text-primary" />}
+        {kind === "schedule" ? (
+          <CalendarDays className="mt-0.5 h-4 w-4 text-primary" />
+        ) : kind === "receipt" || kind === "expense_receipt" ? (
+          <Receipt className="mt-0.5 h-4 w-4 text-primary" />
+        ) : (
+          <FileType2 className="mt-0.5 h-4 w-4 text-primary" />
+        )}
         <div className="min-w-0">
           <p className="text-sm font-medium">{meta.title}</p>
           <p className="text-xs text-muted-foreground">{meta.hint}</p>

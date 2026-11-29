@@ -16,6 +16,8 @@ export type ReceiptDocxData = {
   sale_id?: string;
   usd_rate?: number;
   qr_code?: string;
+  payment_method?: string;
+  bank_name?: string;
 };
 
 export async function downloadReceiptDocx(data: ReceiptDocxData) {

@@ -1,8 +1,9 @@
+import { downloadExpenseReceiptDocx } from "@/lib/pdf-templates/expense-receipt-docx";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, useMemo, useEffect } from "react";
-import { Plus, Receipt, Trash2, Search, Printer } from "lucide-react";
+import { Plus, Receipt, Trash2, Search, Printer, FileText } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader, EmptyState } from "@/components/page-header";
 import { ExcelImportExpenses } from "@/components/excel-import-expenses";
@@ -311,6 +312,27 @@ function ExpensesPage() {
     }
   };
 
+  const handleDocxReceipt = async (e: any) => {
+    try {
+      toast.info(tr("Дар ҳоли омода кардани чеки Word (DOCX)..."));
+      await downloadExpenseReceiptDocx({
+        expense_number: e.id ? e.id.slice(0, 8).toUpperCase() : "",
+        expense_date: e.expense_date ? formatDate(e.expense_date) : "",
+        project_name: e.project?.fullName || e.project?.name || "",
+        category: catLabel(e.category),
+        description: e.description || "",
+        amount: Number(e.amount || 0),
+        recipient: e.employee_name || e.paid_to || "",
+        payment_method: e.payment_method === "cash" ? tr("Нақд") : e.payment_method === "cashless" || e.payment_method === "card" ? tr("Бенақд") : "",
+        bank_name: e.payment_bank || "",
+        company_id: companyId || undefined,
+      });
+      toast.success(tr("Чеки DOCX бомуваффақият омода ва боргирӣ шуд"));
+    } catch (err: any) {
+      toast.error(err?.message || tr("Хатогӣ ҳангоми боргирии чеки DOCX"));
+    }
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -468,7 +490,16 @@ function ExpensesPage() {
                           <Receipt className="h-4 w-4" />
                         </Button>
                       )}
-                      <Button variant="ghost" size="sm" onClick={() => handlePrintOne(e)}>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        title={tr("Чеки хароҷот (Word / DOCX)")}
+                        onClick={() => handleDocxReceipt(e)}
+                        className="text-primary hover:bg-primary/10"
+                      >
+                        <FileText className="h-4 w-4" />
+                      </Button>
+                      <Button variant="ghost" size="sm" onClick={() => handlePrintOne(e)} title={tr("Чоп (HTML)")}>
                         <Printer className="h-4 w-4" />
                       </Button>
                       {canDelete && (

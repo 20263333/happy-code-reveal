@@ -1874,3 +1874,7 @@ GRANT SELECT ON public.showcase_companies_public TO anon, authenticated;
 -- Схемаи лоиҳа (расми нақша) барои нишон додан ба муштариён дар киоск
 ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS scheme_image_path text;
 ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS scheme_pins jsonb DEFAULT '[]'::jsonb;
+
+-- Шаблонҳои чек ва чеки расход
+ALTER TABLE public.contract_templates ADD COLUMN IF NOT EXISTS docx_receipt_path text;
+ALTER TABLE public.contract_templates ADD COLUMN IF NOT EXISTS docx_expense_receipt_path text;

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildContractTags, buildReceiptTags, contractTagsFromRecords, fillDocumentTags, type ContractTagSource } from "./template-tags";
+import { buildContractTags, buildReceiptTags, buildExpenseReceiptTags, parseBlockAndEntrance, contractTagsFromRecords, fillDocumentTags, type ContractTagSource } from "./template-tags";
 
 const ctx: ContractTagSource = { contract_number: "42", contract_date: "28.11.2026", client_full_name: "Муштарии санҷишӣ", client_birth_year: "1990", client_tin: "123456789", passport_series: "A 12345", passport_authority: "ШВКД", passport_issue_date: "01.01.2020", client_address: "Душанбе", client_phone: "+992900000001", apt_number: "12", floor_number: "0", rooms_number: "3", area: "80", total_price: 880000, usd_rate: 11, sale_price_per_m2: 11000 };
 const tags = buildContractTags(ctx);
@@ -22,4 +22,53 @@ test("bundled legacy receipt still prints the payment, not the whole sale", () =
 test("editing today's area cannot change the stored sale area and price in document tags", () => {
   const output = contractTagsFromRecords({ full_price: 880000, area_snapshot: 80, sale_price_per_m2: 11000 }, {}, { area: 90, rooms: 3 }, 11);
   assert.equal(output['area'], "80"); assert.equal(output['price_per_sqm_tjs'], "11 000,00");
+});
+
+test("parses block letter and entrance number from various naming styles", () => {
+  const p1 = parseBlockAndEntrance("Блоки А даромадгохи 2");
+  assert.equal(p1.block, "А");
+  assert.equal(p1.entrance_number, "2");
+  assert.equal(p1.block_entrance, "А-2");
+
+  const p2 = parseBlockAndEntrance("Блоки А даромадгохи 1");
+  assert.equal(p2.block, "А");
+  assert.equal(p2.entrance_number, "1");
+  assert.equal(p2.block_entrance, "А-1");
+
+  const p3 = parseBlockAndEntrance("Блок Б");
+  assert.equal(p3.block, "Б");
+  assert.equal(p3.entrance_number, "");
+  assert.equal(p3.block_entrance, "Б");
+
+  const p4 = parseBlockAndEntrance("А-1");
+  assert.equal(p4.block, "А");
+  assert.equal(p4.entrance_number, "1");
+  assert.equal(p4.block_entrance, "А-1");
+
+  const tagsWithBlock = buildContractTags({
+    ...ctx,
+    block: "А",
+    entrance_number: "2",
+  });
+  assert.equal(tagsWithBlock.block, "А");
+  assert.equal(tagsWithBlock.entrance_number, "2");
+  assert.equal(tagsWithBlock.block_entrance, "А-2");
+});
+
+test("buildExpenseReceiptTags formats expense amounts and fields", () => {
+  const expenseTags = buildExpenseReceiptTags({
+    expense_number: "EXP-101",
+    expense_date: "29.11.2026",
+    amount: 1500,
+    category: "Семент",
+    description: "Хариди 30 халта семент",
+    recipient: "Ширкати Семент",
+    payment_method: "Бенақд",
+    bank_name: "Алиф",
+  });
+  assert.equal(expenseTags.expense_number, "EXP-101");
+  assert.equal(expenseTags.amount, "1 500,00");
+  assert.equal(expenseTags.amount_words, "Як ҳазор панҷсад сомонӣ 00 дирам");
+  assert.equal(expenseTags.payment_method, "Бенақд");
+  assert.equal(expenseTags.bank_name, "Алиф");
 });

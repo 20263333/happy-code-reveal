@@ -1,3 +1,4 @@
+import { parseBlockAndEntrance } from "./template-tags";
 import { supabase } from "@/integrations/supabase/client";
 import { amountToTajikWords } from "@/lib/num-to-words";
 
@@ -14,6 +15,10 @@ export type ContractCtx = {
   client_phone: string;
   project_name: string;
   block_name: string;
+  block: string;
+  entrance_number: string;
+  block_entrance: string;
+  docx_expense_receipt_path: string;
   floor_number: string;
   apt_number: string;
   rooms_number: string;
@@ -156,6 +161,8 @@ export async function buildContractContext(saleId: string, opts?: { usdRate?: nu
   const passport = [c.passport_series, c.passport_number].filter(Boolean).join(" ");
   const birthYear = c.birth_date ? new Date(c.birth_date).getFullYear().toString() : "";
 
+  const parsedBlock = parseBlockAndEntrance(blockName || project?.name || "");
+
   return {
     contract_number: sale.sale_number || "",
     contract_date: fmtDate(sale.created_at) || fmtDate(new Date().toISOString()),
@@ -168,7 +175,10 @@ export async function buildContractContext(saleId: string, opts?: { usdRate?: nu
     client_address: c.address || "",
     client_phone: c.phone || "",
     project_name: parentName || project?.name || "",
-    block_name: blockName,
+    block_name: blockName || project?.name || "",
+    block: parsedBlock.block,
+    entrance_number: parsedBlock.entrance_number,
+    block_entrance: parsedBlock.block_entrance,
     floor_number: floor?.floor_number != null ? String(floor.floor_number) : "",
     apt_number: a?.apartment_number || "",
     rooms_number: a.rooms != null ? String(a.rooms) : "",
@@ -209,6 +219,7 @@ export async function buildContractContext(saleId: string, opts?: { usdRate?: nu
     docx_shop_full_path: tpl?.docx_shop_full_path || "",
     docx_shop_installment_path: tpl?.docx_shop_installment_path || "",
     docx_schedule_path: tpl?.docx_schedule_path || "",
+    docx_expense_receipt_path: tpl?.docx_expense_receipt_path || "",
     is_shop: isShopUnit(floorBlockName || blockName, floor?.floor_number),
   };
 }

@@ -546,6 +546,8 @@ function PaymentsPage() {
                             client_full_name: p.sale?.customer?.fullname || "",
                             amount: Number(p.amount),
                             sale_id: p.sale_id,
+                            payment_method: p.payment_method === "cash" ? "Нақд" : (p.payment_method === "card" || p.payment_method === "cashless" ? "Бенақд" : (p.payment_method || "")),
+                            bank_name: p.payment_bank || p.bank_name || "",
                             ...(usdRate ? { usd_rate: usdRate } : {}),
                           });
                         } catch (e: any) {

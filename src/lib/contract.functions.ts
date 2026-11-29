@@ -219,7 +219,7 @@ export const uploadContractTemplateDocx = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
     z.object({
       company_id: z.string().uuid(),
-      kind: z.enum(["full", "installment", "shop_full", "shop_installment", "schedule", "receipt"]),
+      kind: z.enum(["full", "installment", "shop_full", "shop_installment", "schedule", "receipt", "expense_receipt"]),
       file_base64: z.string().min(1).max(28_000_000),
       file_name: z.string().min(1).max(255).regex(/\.docx$/i),
     }).parse(d)
@@ -238,6 +238,7 @@ export const uploadContractTemplateDocx = createServerFn({ method: "POST" })
       shop_installment: "docx_shop_installment_path",
       schedule: "docx_schedule_path",
       receipt: "docx_receipt_path",
+      expense_receipt: "docx_expense_receipt_path",
     };
     const column = columnMap[data.kind];
     if (!column) throw new Error("Шаблон муайян нашуд");
@@ -288,7 +289,7 @@ export const deleteContractTemplateDocx = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
     z.object({
       company_id: z.string().uuid(),
-      kind: z.enum(["full", "installment", "shop_full", "shop_installment", "schedule", "receipt"]),
+      kind: z.enum(["full", "installment", "shop_full", "shop_installment", "schedule", "receipt", "expense_receipt"]),
     }).parse(d)
   )
   .handler(async ({ data, context }) => {
@@ -305,6 +306,7 @@ export const deleteContractTemplateDocx = createServerFn({ method: "POST" })
       shop_installment: "docx_shop_installment_path",
       schedule: "docx_schedule_path",
       receipt: "docx_receipt_path",
+      expense_receipt: "docx_expense_receipt_path",
     };
     const column = columnMap[data.kind];
     if (!column) throw new Error("Шаблон муайян нашуд");
