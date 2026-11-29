@@ -125,3 +125,136 @@ export const whatsappIntegrationStatus = createServerFn({ method: "GET" })
     apiTokenSet: Boolean(process.env["WAPPI_API_TOKEN"]),
     webhookTokenSet: Boolean(process.env["WAPPI_WEBHOOK_AUTH_TOKEN"]),
   }));
+
+
+/** Нест кардани чати WhatsApp ва паёмҳои он (барои роҳбар ва директор) */
+export const deleteWhatsappChat = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { chatId: string; alsoDeleteCustomer?: boolean }) =>
+    z.object({ chatId: z.string().uuid(), alsoDeleteCustomer: z.boolean().optional() }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+
+    const { data: userCompany } = await supabase.rpc("user_company_id", { _user_id: userId });
+    const [{ data: isOwner }, { data: isDirector }, { data: isAdmin }] = await Promise.all([
+      supabase.rpc("has_role", { _user_id: userId, _role: "owner" }),
+      supabase.rpc("is_director", { _user_id: userId }),
+      supabase.rpc("is_platform_admin", { _user_id: userId }),
+    ]);
+
+    if (!isOwner && !isDirector && !isAdmin) {
+      throw new Error("Иҷозат нест: танҳо роҳбар ё директор метавонад чатро нест кунад");
+    }
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const admin = supabaseAdmin as any;
+
+    const { data: chat, error: findErr } = await admin
+      .from("whatsapp_chats")
+      .select("id, company_id, customer_id, phone")
+      .eq("id", data.chatId)
+      .maybeSingle();
+
+    if (findErr || !chat) throw new Error("Чат ёфт нашуд");
+    if (!isAdmin && chat.company_id && userCompany && chat.company_id !== userCompany) {
+      throw new Error("Шумо ба ин ширкат дастрасӣ надоред");
+    }
+
+    // 1. Паёмҳои ин чатро нест мекунем
+    await admin.from("whatsapp_messages").delete().eq("chat_id", chat.id);
+
+    // 2. Худи чатро нест мекунем
+    await admin.from("whatsapp_chats").delete().eq("id", chat.id);
+
+    // 3. Агар дархости нест кардани худи лид низ бошад ва ӯ фурӯш надошта бошад
+    if (data.alsoDeleteCustomer && chat.customer_id) {
+      const { data: sales } = await admin
+        .from("sales")
+        .select("id")
+        .eq("customer_id", chat.customer_id)
+        .limit(1);
+
+      if (!sales || sales.length === 0) {
+        await admin.from("customer_interactions").delete().eq("customer_id", chat.customer_id);
+        await admin.from("customer_tasks").delete().eq("customer_id", chat.customer_id);
+        await admin.from("customer_documents").delete().eq("customer_id", chat.customer_id);
+        await admin.from("whatsapp_messages").delete().eq("customer_id", chat.customer_id);
+        await admin.from("whatsapp_chats").delete().eq("customer_id", chat.customer_id);
+        await admin.from("customers").delete().eq("id", chat.customer_id);
+      }
+    }
+
+    return { ok: true };
+  });
+
+/** Нест кардани лиди CRM аз ҷониби роҳбар ё директор */
+export const deleteCrmLead = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { customerId: string }) =>
+    z.object({ customerId: z.string().uuid() }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+
+    const { data: userCompany } = await supabase.rpc("user_company_id", { _user_id: userId });
+    const [{ data: isOwner }, { data: isDirector }, { data: isAdmin }] = await Promise.all([
+      supabase.rpc("has_role", { _user_id: userId, _role: "owner" }),
+      supabase.rpc("is_director", { _user_id: userId }),
+      supabase.rpc("is_platform_admin", { _user_id: userId }),
+    ]);
+
+    if (!isOwner && !isDirector && !isAdmin) {
+      throw new Error("Иҷозат нест: танҳо роҳбар ё директор метавонад лидро нест кунад");
+    }
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const admin = supabaseAdmin as any;
+
+    const { data: cust, error: findErr } = await admin
+      .from("customers")
+      .select("id, company_id, fullname, funnel_stage")
+      .eq("id", data.customerId)
+      .maybeSingle();
+
+    if (findErr || !cust) throw new Error("Лид ёфт нашуд");
+    if (!isAdmin && cust.company_id && userCompany && cust.company_id !== userCompany) {
+      throw new Error("Шумо ба ин ширкат дастрасӣ надоред");
+    }
+
+    // Санҷиши мавҷудияти шартномаҳо ва фурӯш
+    const { data: sales } = await admin
+      .from("sales")
+      .select("id")
+      .eq("customer_id", cust.id)
+      .limit(1);
+
+    if (sales && sales.length > 0) {
+      throw new Error("Ин муштарӣ шартнома ё фурӯш дорад, нест карда намешавад! Танҳо лидҳоро нест кардан мумкин аст.");
+    }
+
+    // 1. Паёмҳо ва чатҳои марбут ба ин муштарӣ
+    const { data: chats } = await admin
+      .from("whatsapp_chats")
+      .select("id")
+      .eq("customer_id", cust.id);
+
+    if (chats && chats.length > 0) {
+      const chatIds = chats.map((c: any) => c.id);
+      await admin.from("whatsapp_messages").delete().in("chat_id", chatIds);
+      await admin.from("whatsapp_chats").delete().in("id", chatIds);
+    }
+    await admin.from("whatsapp_messages").delete().eq("customer_id", cust.id);
+    await admin.from("whatsapp_chats").delete().eq("customer_id", cust.id);
+
+    // 2. Алоқаҳо, вазифаҳо, ҳуҷҷатҳо
+    await admin.from("customer_interactions").delete().eq("customer_id", cust.id);
+    await admin.from("customer_tasks").delete().eq("customer_id", cust.id);
+    await admin.from("customer_documents").delete().eq("customer_id", cust.id);
+
+    // 3. Сабти худи муштарӣ
+    const { error: delErr } = await admin.from("customers").delete().eq("id", cust.id);
+    if (delErr) throw new Error(delErr.message);
+
+    return { ok: true };
+  });
