@@ -12,6 +12,7 @@ import { SuccessSplash } from "@/components/success-splash";
 import { PassportCapture } from "@/components/passport-capture";
 import { SaleNumberSelect } from "@/components/sale-number-select";
 import { formatMoney } from "@/lib/constants";
+import { NewBadge } from "@/components/new-badge";
 import { useAuth } from "@/hooks/use-auth";
 import { useT } from "@/lib/i18n";
 import { toast } from "sonner";
@@ -346,9 +347,10 @@ export function NewBarterButton({
       <SuccessSplash open={splash} onDone={() => setSplash(false)} title="Муомилоти бартерӣ бо муваффақият сабт шуд!" />
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogTrigger asChild>
-          <Button variant="outline" className="border-primary/40 text-primary hover:bg-primary/10">
+          <Button variant="outline" className="relative border-primary/40 text-primary hover:bg-primary/10">
             <ArrowLeftRight className="mr-2 h-4 w-4" />
             Муомилоти бартерӣ
+            <NewBadge since="2026-11-29T14:00:00Z" durationHours={24} />
           </Button>
         </DialogTrigger>
         <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
