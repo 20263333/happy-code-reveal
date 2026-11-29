@@ -10,7 +10,7 @@ export function normalizePhone(input: string | null | undefined): string | null 
   if (digits.length === 9) digits = "992" + digits;
   else if (digits.length === 10 && digits.startsWith("0")) digits = "992" + digits.slice(1);
   else if (digits.length === 11 && digits.startsWith("8")) digits = "992" + digits.slice(1);
-  return digits.length >= 10 && digits.length <= 15 ? digits : null;
+  return digits.length >= 7 && digits.length <= 15 ? digits : null;
 }
 
 const object = z.record(z.unknown());
@@ -70,16 +70,30 @@ export function parseWappiEvents(payload: unknown, receivedAt = new Date().toISO
       : message['body'] !== undefined || message['text'] !== undefined || message['type'] ? fromMe ? "outgoing" : "incoming" : "unknown";
     const chatId = text(message['chatId'] ?? message['chat_id'] ?? message['chat'] ?? key['remoteJid']
       ?? (fromMe ? message['to'] ?? message['from'] : message['from'] ?? message['to']));
-    // Group IDs and privacy-preserving LIDs are not customer phone numbers.
-    const direct = !chatId || !/@(g\.us|lid|broadcast)$/.test(chatId);
-    const phone = direct ? normalizePhone(chatId?.split("@")[0]?.split(":")[0])
-      ?? normalizePhone(text(message['senderId'] ?? message['author'] ?? message['phone'])) : null;
+    // Group IDs and broadcasts cannot become personal customer phone numbers.
+    const isGroupOrBroadcast = !!chatId && /@(g\.us|broadcast)$/.test(chatId);
+    let phone: string | null = null;
+    if (!isGroupOrBroadcast) {
+      phone = normalizePhone(chatId?.split("@")[0]?.split(":")[0])
+        ?? normalizePhone(text(message['phone'] ?? message['contact_phone'] ?? message['sender_phone'] ?? message['from'] ?? message['senderId'] ?? message['author']));
+      if (!phone && chatId?.includes("@lid")) {
+        const lidDigits = chatId.split("@")[0]?.replace(/\D/g, "");
+        if (lidDigits && lidDigits.length >= 7) {
+          phone = lidDigits;
+        }
+      }
+    }
     const media = record(message['media']);
     const mediaUrl = text(message['file_link'] ?? message['fileLink'] ?? media['url'] ?? message['url'] ?? message['link']);
+    const senderName = text(
+      message['senderName'] ?? message['sender_name'] ?? message['chatName'] ??
+      message['notifyName'] ?? message['contact_name'] ?? message['name'] ??
+      message['pushName'] ?? message['push_name'] ?? root['senderName'] ?? data['senderName']
+    );
     return {
       kind, profileId: text(message['profile_id'] ?? message['profileId'] ?? root['profile_id'] ?? root['profileId'] ?? data['profile_id'] ?? data['profileId']),
       messageId: text(message['id'] ?? message['message_id'] ?? key['id']), chatId, phone,
-      senderName: text(message['senderName'] ?? message['chatName'] ?? message['notifyName'] ?? message['name']),
+      senderName,
       text: text(typeof message['body'] === "string" ? message['body'] : message['caption'] ?? message['text'] ?? record(message['body'])['text']),
       messageType: String(message['type'] ?? (mediaUrl ? "media" : "text")), mediaUrl,
       mediaMeta: message['media'] ?? (message['fileName'] ? { fileName: message['fileName'] } : null),
