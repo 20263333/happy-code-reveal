@@ -2,6 +2,7 @@ import { ManagersManagementDialog } from "@/components/crm/managers-management-d
 import { registerServiceWorker, getNotificationPermission, requestNotificationPermission, sendLeadDeviceNotification } from "@/lib/push-notifications";
 import { fetchAndCacheLeadAvatar } from "@/lib/crm-managers.functions";
 import { deleteCrmLead } from "@/lib/whatsapp.functions";
+import { NewBadge } from "@/components/new-badge";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -779,6 +780,7 @@ function CustomerDrawer({ customer, canEdit, isPrivileged, onClose }: { customer
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                       Нест кардани ин лид
+                      <NewBadge since="2026-11-29T15:00:00Z" durationHours={24} />
                     </Button>
                   </AlertDialogTrigger>
                   <AlertDialogContent>
