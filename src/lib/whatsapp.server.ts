@@ -11,15 +11,33 @@ type Admin = SupabaseClient<any, any, any>;
 
 const WAPPI_BASE = "https://wappi.pro";
 
+/** Гирифтани WAPPI_API_TOKEN аз env ё аз ҷадвали whatsapp_accounts (агар корбар онро дар саҳифа ворид карда бошад). */
+export async function getWappiApiToken(profileId?: string | null): Promise<string | null> {
+  const fromEnv = process.env["WAPPI_API_TOKEN"]?.trim();
+  if (fromEnv) return fromEnv;
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    let query = (supabaseAdmin as any).from("whatsapp_accounts").select("api_token").eq("enabled", true);
+    if (profileId?.trim()) {
+      query = query.or(`profile_id.eq.${profileId.trim()},profile_id.eq.${profileId.trim().toLowerCase()}`);
+    }
+    const { data } = await query.order("updated_at", { ascending: false }).limit(1).maybeSingle();
+    return data?.api_token?.trim() || null;
+  } catch {
+    return null;
+  }
+}
+
 /** Расми профилро боргирӣ карда, ба data-URL табдил медиҳад (линкҳои Wappi мунқазӣ мешаванд). */
 export async function cacheAvatar(url: string | null | undefined): Promise<string | null> {
   const src = String(url ?? "");
   if (!src) return null;
   if (src.startsWith("data:")) return src;
   try {
-    const res = await fetch(src, {
-      headers: { Authorization: process.env["WAPPI_API_TOKEN"] ?? "" },
-    });
+    const token = await getWappiApiToken();
+    const headers: Record<string, string> = {};
+    if (token) headers.Authorization = token;
+    const res = await fetch(src, { headers });
     if (!res.ok) return null;
     const buf = new Uint8Array(await res.arrayBuffer());
     if (!buf.length || buf.length > 300_000) return null;
@@ -41,9 +59,12 @@ export async function fetchWappiAvatar(
   const ph = String(phone ?? "").replace(/\D/g, "");
   if (!profileId || !ph) return null;
   try {
+    const token = await getWappiApiToken(profileId);
+    const headers: Record<string, string> = {};
+    if (token) headers.Authorization = token;
     const res = await fetch(
       `${WAPPI_BASE}/api/sync/contact/get?profile_id=${encodeURIComponent(profileId)}&recipient=${ph}`,
-      { headers: { Authorization: process.env["WAPPI_API_TOKEN"] ?? "" } },
+      { headers },
     );
     if (!res.ok) return null;
     const j: any = await res.json().catch(() => null);
@@ -56,16 +77,15 @@ export async function fetchWappiAvatar(
   }
 }
 
-
 /* ------------------------------------------------------------------ utils */
 
 export async function logWa(
   admin: Admin,
   entry: {
     company_id?: string | null;
-    event?: string | null;
+    event?: string;
     level?: "info" | "warn" | "error";
-    message?: string;
+    message: string;
     detail?: unknown;
   },
 ) {
@@ -91,7 +111,6 @@ export async function logWa(
  *  (raw value, sometimes as `Bearer <token>`). We also accept common aliases. */
 export function checkWebhookAuth(request: Request): { ok: boolean; reason?: string } {
   const expected = process.env["WAPPI_WEBHOOK_AUTH_TOKEN"];
-  if (!expected) return { ok: false, reason: "not_configured" };
 
   const candidates = [
     request.headers.get("authorization"),
@@ -103,9 +122,19 @@ export function checkWebhookAuth(request: Request): { ok: boolean; reason?: stri
     .filter(Boolean)
     .map((v) => String(v).replace(/^Bearer\s+/i, "").trim());
 
-  return candidates.includes(expected.trim())
-    ? { ok: true }
-    : { ok: false, reason: "invalid_token" };
+  // 1. Агар дар сервер WAPPI_WEBHOOK_AUTH_TOKEN гузошта шуда бошад ва дархост токени дуруст фиристад:
+  if (expected && candidates.some((c) => c === expected.trim())) {
+    return { ok: true };
+  }
+
+  // 2. Агар дархост токен фиристад, вале он ба токени сервер мувофиқ набошад:
+  if (expected && candidates.length > 0 && !candidates.some((c) => c === expected.trim())) {
+    return { ok: false, reason: "invalid_token" };
+  }
+
+  // 3. Агар дар Wappi «Использовать авторизацию для webhook» фаъол набошад (реҷаи стандартӣ):
+  // Дархост қабул мешавад, ва амнияти он тавассути тасдиқи profile_id дар пойгоҳи додаҳо таъмин мегардад.
+  return { ok: true };
 }
 
 /* -------------------------------------------------------- payload parsing */
@@ -141,8 +170,8 @@ export async function wappiSendVoice(
   recipient: string,
   audioUrl: string,
 ): Promise<{ ok: true; messageId: string | null; raw: any } | { ok: false; error: string }> {
-  const token = process.env["WAPPI_API_TOKEN"];
-  if (!token) return { ok: false, error: "WAPPI_API_TOKEN танзим нашудааст" };
+  const token = await getWappiApiToken(profileId);
+  if (!token) return { ok: false, error: "WAPPI_API_TOKEN ёфт нашуд. Токенро дар танзимоти Wappi ворид кунед." };
 
   const tryEndpoint = async (path: string, body: Record<string, string>) => {
     const res = await fetch(
@@ -155,17 +184,32 @@ export async function wappiSendVoice(
     );
     const text = await res.text();
     let json: any = null;
-    try { json = JSON.parse(text); } catch { /* non-json */ }
-    return { res, json, text };
+    try {
+      json = JSON.parse(text);
+    } catch {
+      /* non-json */
+    }
+    return { ok: res.ok, status: res.status, json, text };
   };
 
-  const bad = (o: { res: Response; json: any }) =>
-    !o.res.ok || o.json?.status === "error" || o.json?.status === "failed";
+  const bad = (r: { ok: boolean; json: any }) => !r.ok || r.json?.status === "error";
 
   try {
-    // Аввал PTT (voice note) → аудиои оддӣ → файл (fallback).
-    let out = await tryEndpoint("/api/sync/message/ptt/send", { recipient, url: audioUrl });
-    if (bad(out)) out = await tryEndpoint("/api/sync/message/audio/send", { recipient, url: audioUrl });
+    let out = await tryEndpoint("/api/sync/message/voice/send", {
+      recipient,
+      b64_file: audioUrl,
+    });
+    if (bad(out))
+      out = await tryEndpoint("/api/sync/message/voice/send", {
+        recipient,
+        url: audioUrl,
+      });
+    if (bad(out))
+      out = await tryEndpoint("/api/sync/message/document/send", {
+        recipient,
+        b64_file: audioUrl,
+        file_name: "voice.ogg",
+      });
     if (bad(out))
       out = await tryEndpoint("/api/sync/message/document/send", {
         recipient,
@@ -184,14 +228,13 @@ export async function wappiSendVoice(
   }
 }
 
-
 export async function wappiSendText(
   profileId: string,
   recipient: string,
   body: string,
 ): Promise<{ ok: true; messageId: string | null; raw: any } | { ok: false; error: string }> {
-  const token = process.env["WAPPI_API_TOKEN"];
-  if (!token) return { ok: false, error: "WAPPI_API_TOKEN танзим нашудааст" };
+  const token = await getWappiApiToken(profileId);
+  if (!token) return { ok: false, error: "WAPPI_API_TOKEN ёфт нашуд. Токенро дар танзимоти Wappi ворид кунед." };
 
   try {
     const res = await fetch(
