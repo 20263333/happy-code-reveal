@@ -65,3 +65,61 @@ test("verified Wappi receipts atomically create a lead/chat/message, deduplicate
     assert.equal((await db.query<{ count: number }>("select count(*)::int as count from wappi_webhook_events where delivery_id=$1 and processed_at is null", ["c".repeat(64)])).rows[0]?.count, 1);
   } finally { await db.close(); }
 });
+test("checkWebhookAuth allows requests without auth headers when Wappi has authorization checkbox unchecked", async () => {
+  const { checkWebhookAuth } = await import("./whatsapp.server");
+  const reqNoAuth = new Request("https://binosoz.tj/api/public/hooks/whatsapp-leads", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+  });
+  const res = checkWebhookAuth(reqNoAuth);
+  assert.equal(res.ok, true);
+});
+
+test("checkWebhookAuth approves valid token and rejects invalid token when token is passed", async () => {
+  const { checkWebhookAuth } = await import("./whatsapp.server");
+  process.env["WAPPI_WEBHOOK_AUTH_TOKEN"] = "secret123";
+  try {
+    const validReq = new Request("https://binosoz.tj/api/public/hooks/whatsapp-leads", {
+      method: "POST",
+      headers: { authorization: "Bearer secret123" },
+    });
+    assert.equal(checkWebhookAuth(validReq).ok, true);
+
+    const invalidReq = new Request("https://binosoz.tj/api/public/hooks/whatsapp-leads", {
+      method: "POST",
+      headers: { authorization: "Bearer wrong" },
+    });
+    assert.equal(checkWebhookAuth(invalidReq).ok, false);
+  } finally {
+    delete process.env["WAPPI_WEBHOOK_AUTH_TOKEN"];
+  }
+});
+
+test("incoming message creates a customer with funnel_stage 'lead' and status 'new'", async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
+      CREATE TABLE whatsapp_accounts(id uuid default gen_random_uuid(),company_id uuid,profile_id text,api_token text,enabled boolean default true);
+      CREATE TABLE customers(id uuid default gen_random_uuid(),company_id uuid,fullname text,phone text,status text,funnel_stage text,source text,created_at timestamptz default now());
+      CREATE TABLE whatsapp_chats(id uuid default gen_random_uuid(),company_id uuid,profile_id text,chat_id text,phone text,display_name text,customer_id uuid,avatar_url text,last_message_text text,last_direction text,last_message_at timestamptz,unread_count int default 0,created_at timestamptz default now());
+      CREATE TABLE whatsapp_messages(id uuid default gen_random_uuid(),company_id uuid,chat_id uuid,customer_id uuid,direction text,body text,message_type text,media_url text,media_meta jsonb,wappi_message_id text,status text,sent_at timestamptz,raw jsonb,created_at timestamptz default now());
+      CREATE TABLE whatsapp_webhook_logs(company_id uuid,event text,level text,message text);
+      INSERT INTO whatsapp_accounts(company_id,profile_id,api_token) VALUES('${tenant}','profile-test','token123');`);
+    await db.exec(await readFile(new URL("../../scripts/vps-wappi-crm-sync.sql", import.meta.url), "utf8"));
+    const event = parseWappiEvents({ profile_id: "profile-test", messages: [{ id: "m1", from: "992921234567@c.us", senderName: "Алишер", body: "Салом, ман мехоҳам нархи хонаро донам", time: 1795860000 }] })[0];
+    assert.ok(event);
+    const res = await db.query<{ outcome: { ok: boolean; result: string } }>("select receive_wappi_event($1,$2::jsonb,$3::jsonb) as outcome", ["d".repeat(64), JSON.stringify({ fixture: true }), JSON.stringify(event)]);
+    assert.equal(res.rows[0]?.outcome.ok, true);
+    assert.equal(res.rows[0]?.outcome.result, "message_saved");
+
+    const customers = await db.query<{ fullname: string; phone: string; status: string; funnel_stage: string; source: string }>("select * from customers where company_id=$1", [tenant]);
+    assert.equal(customers.rows.length, 1);
+    assert.equal(customers.rows[0]?.fullname, "Алишер");
+    assert.equal(customers.rows[0]?.phone, "+992921234567");
+    assert.equal(customers.rows[0]?.status, "new");
+    assert.equal(customers.rows[0]?.funnel_stage, "lead");
+    assert.equal(customers.rows[0]?.source, "whatsapp");
+  } finally {
+    await db.close();
+  }
+});
