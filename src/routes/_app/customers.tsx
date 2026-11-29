@@ -55,6 +55,7 @@ function CustomersPage() {
   const [uploadTarget, setUploadTarget] = useState<any>(null);
   const [viewTarget, setViewTarget] = useState<any>(null);
   const [editTarget, setEditTarget] = useState<any>(null);
+  const [cancellingContract, setCancellingContract] = useState<{ sale: any; customer: any } | null>(null);
   
 
   const delCustomer = useMutation({
@@ -89,7 +90,7 @@ function CustomersPage() {
     enabled: !!companyId,
   });
 
-  const { data: customers = [], error: customersError } = useQuery({
+  const { data: customers = [], error: customersError, refetch } = useQuery({
     queryKey: ["customers", companyId],
     queryFn: async () => {
       if (!companyId) return [];
