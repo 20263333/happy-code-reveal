@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getNextSaleNumber } from "@/lib/sale-number";
 import { useSession } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { createHash, timingSafeEqual } from "node:crypto";
@@ -413,6 +414,7 @@ export const kioskCreateSale = createServerFn({ method: "POST" })
       customerId = cust.id;
     }
 
+    const nextSaleNum = await getNextSaleNumber(admin, { projectId: apt.project_id });
     const { data: sale, error: sErr } = await admin.from("sales").insert({
       customer_id: customerId,
       apartment_id: apt.id,
@@ -422,6 +424,7 @@ export const kioskCreateSale = createServerFn({ method: "POST" })
       installment_months: months,
       currency: "TJS",
       status: "active",
+      sale_number: nextSaleNum,
     }).select("id").single();
     if (sErr) throw new Error(sErr.message);
 

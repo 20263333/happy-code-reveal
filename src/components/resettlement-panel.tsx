@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus, Home, Trash2, FileText, Phone, MapPin, Building2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { getNextSaleNumber } from "@/lib/sale-number";
 import { EmptyState } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -352,10 +353,12 @@ function ResettlementDialog({ projectId, row, onDone, trigger }: { projectId: st
             full_price: saleFullPrice, installment_months: installMonths, payment_deadline: computedDeadline,
           }).eq("id", sale_id);
         } else if (form.apartment_id) {
+          const nextNum = await getNextSaleNumber(supabase, { projectId });
           const { data: sale, error: sErr } = await supabase.from("sales").insert({
             project_id: projectId, apartment_id: form.apartment_id, customer_id,
             full_price: saleFullPrice, paid_amount: 0, installment_months: installMonths,
             payment_deadline: computedDeadline, created_by: user?.id, currency,
+            sale_number: nextNum,
           }).select().single();
           if (sErr) throw sErr;
           sale_id = sale.id;

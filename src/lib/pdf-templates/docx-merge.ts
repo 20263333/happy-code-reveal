@@ -153,8 +153,17 @@ export async function downloadContractDocx(kind: TemplateKind, saleId: string, u
   }
 
 
+  const rawContractNumber = String(ctx.contract_number || "").trim();
+  const contractNumber = rawContractNumber || (ctx.apt_number ? String(ctx.apt_number) : "1");
+
   const data: Record<string, unknown> = {
-    contract_number: ctx.contract_number,
+    contract_number: contractNumber,
+    sale_number: contractNumber,
+    contract_no: contractNumber,
+    contract_num: contractNumber,
+    shartnoma_number: contractNumber,
+    shartnoma_no: contractNumber,
+    number: contractNumber,
     usd_rate: String(ctx.usd_rate || ""),
     contract_date: ctx.contract_date,
     client_full_name: ctx.client_full_name,

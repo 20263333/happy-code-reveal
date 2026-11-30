@@ -158,9 +158,16 @@ export function buildContractTags(ctx: ContractTagSource): Record<string, string
   const block = ctx.block || parsed.block;
   const entrance = ctx.entrance_number || parsed.entrance_number;
   const blockEntrance = ctx.block_entrance || (block && entrance ? `${block}-${entrance}` : (block || entrance || parsed.block_entrance));
+  const rawNum = String(ctx.contract_number || "").trim() || (ctx.apt_number ? String(ctx.apt_number) : "1");
 
   return {
-    contract_number: ctx.contract_number,
+    contract_number: rawNum,
+    sale_number: rawNum,
+    contract_no: rawNum,
+    contract_num: rawNum,
+    shartnoma_number: rawNum,
+    shartnoma_no: rawNum,
+    number: rawNum,
     contract_date: ctx.contract_date,
     client_full_name: ctx.client_full_name,
     client_birth_year: ctx.client_birth_year,
@@ -263,7 +270,7 @@ export function contractTagsFromRecords(sale: Record<string, any>, customer: Rec
   const parsed = parseBlockAndEntrance(rawBlockName);
 
   return buildContractTags({
-    contract_number: String(sale['sale_number'] ?? ""),
+    contract_number: String(sale['sale_number'] ?? "").trim() || String(apartment['apartment_number'] ?? "1"),
     contract_date: date(sale['created_at']),
     client_full_name: String(customer['fullname'] ?? ""),
     client_birth_year: customer['birth_date'] ? String(new Date(customer['birth_date']).getFullYear()) : "",

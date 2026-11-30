@@ -56,6 +56,21 @@ function CustomersPage() {
   const [viewTarget, setViewTarget] = useState<any>(null);
   const [editTarget, setEditTarget] = useState<any>(null);
   const [cancellingContract, setCancellingContract] = useState<{ sale: any; customer: any } | null>(null);
+  const [editingSaleNumber, setEditingSaleNumber] = useState<{ saleId: string; currentNumber: string; customerName: string } | null>(null);
+  const [newSaleNumInput, setNewSaleNumInput] = useState("");
+
+  const updateSaleNumMutation = useMutation({
+    mutationFn: async ({ saleId, saleNumber }: { saleId: string; saleNumber: number }) => {
+      const { error } = await (supabase as any).from("sales").update({ sale_number: saleNumber }).eq("id", saleId);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Рақами шартнома бомуваффақият сабт шуд");
+      setEditingSaleNumber(null);
+      qc.invalidateQueries({ queryKey: ["customers"] });
+    },
+    onError: (e: any) => toast.error(e?.message || "Хатогӣ ҳангоми сабти рақами шартнома"),
+  });
   
 
   const delCustomer = useMutation({
@@ -843,6 +858,22 @@ function CustomersPage() {
                             </div>
                           )}
                           <div className="pt-1 flex flex-wrap items-center gap-2">
+                            <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-primary/10 text-primary font-semibold text-xs border border-primary/20">
+                              <span>Шартнома № {s.sale_number ?? "—"}</span>
+                              {canModify && (
+                                <button
+                                  type="button"
+                                  className="h-4 w-4 inline-flex items-center justify-center p-0 text-muted-foreground hover:text-primary transition-colors"
+                                  title="Иваз кардани рақами шартнома"
+                                  onClick={() => {
+                                    setEditingSaleNumber({ saleId: s.id, currentNumber: s.sale_number ? String(s.sale_number) : "", customerName: c.fullname });
+                                    setNewSaleNumInput(s.sale_number ? String(s.sale_number) : "");
+                                  }}
+                                >
+                                  <Pencil className="h-2.5 w-2.5" />
+                                </button>
+                              )}
+                            </div>
                             <ContractGeneratorButtons saleId={s.id} hasInstallment={Number(s.installment_months) > 0} />
                             {s.status === "cancelled" ? (
                               <Badge variant="destructive" className="text-[10px]">Шартнома қатъ шуд</Badge>
@@ -934,6 +965,46 @@ function CustomersPage() {
             refetch();
           }}
         />
+      )}
+      {editingSaleNumber && (
+        <Dialog open={!!editingSaleNumber} onOpenChange={(open) => !open && setEditingSaleNumber(null)}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle>Рақами шартнома</DialogTitle>
+              <DialogDescription>
+                Барои муштарӣ «{editingSaleNumber.customerName}» рақами шартномаро ворид кунед. Ин рақам дар файлҳои расмии DOCX ва чоп нишон дода мешавад.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="py-4 space-y-2">
+              <Label htmlFor="edit-sale-num-input">Рақами шартнома (рақамӣ)</Label>
+              <Input
+                id="edit-sale-num-input"
+                type="number"
+                min={1}
+                placeholder="Масалан: 15"
+                value={newSaleNumInput}
+                onChange={(e) => setNewSaleNumInput(e.target.value)}
+                autoFocus
+              />
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setEditingSaleNumber(null)}>Бекор кардан</Button>
+              <Button
+                disabled={updateSaleNumMutation.isPending}
+                onClick={() => {
+                  const n = parseInt(newSaleNumInput.trim(), 10);
+                  if (!n || n < 1) {
+                    toast.error("Лутфан рақами мусбат ворид кунед (масалан 1, 2, 15)");
+                    return;
+                  }
+                  updateSaleNumMutation.mutate({ saleId: editingSaleNumber.saleId, saleNumber: n });
+                }}
+              >
+                {updateSaleNumMutation.isPending ? "Сабт шуда истодааст..." : "Сабт кардан"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

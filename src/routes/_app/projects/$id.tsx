@@ -34,6 +34,7 @@ import { ResettlementPanel } from "@/components/resettlement-panel";
 import { BarterPanel } from "@/components/barter-panel";
 import { NewBarterButton } from "@/components/new-barter-dialog";
 import { SaleNumberSelect } from "@/components/sale-number-select";
+import { getNextSaleNumber } from "@/lib/sale-number";
 import { CarDamagesPanel } from "@/components/car-damages-panel";
 import { StagesPanel } from "@/components/stages-panel";
 import { BudgetPanel } from "@/components/budget-panel";
@@ -1473,6 +1474,7 @@ function NewClientButton({ projectId, floors, currency, onAdded }: any) {
       if (saleNumber.trim() && (!manualNum || manualNum < 1)) {
         throw new Error("Рақами шартнома нодуруст");
       }
+      let finalSaleNumber: number;
       if (manualNum) {
         const { data: proj } = await (supabase as any)
           .from("projects").select("company_id").eq("id", projectId).maybeSingle();
@@ -1480,8 +1482,10 @@ function NewClientButton({ projectId, floors, currency, onAdded }: any) {
         dupQ = proj?.company_id ? dupQ.eq("company_id", proj.company_id) : dupQ.eq("project_id", projectId);
         const { data: dup } = await dupQ.maybeSingle();
         if (dup) throw new Error(`Рақами шартнома #${manualNum} аллакай истифода шудааст`);
+        finalSaleNumber = manualNum;
+      } else {
+        finalSaleNumber = await getNextSaleNumber(supabase, { companyId, projectId });
       }
-
 
       const { data: sale, error: sErr } = await supabase.from("sales").insert({
         company_id: companyId,
@@ -1497,7 +1501,7 @@ function NewClientButton({ projectId, floors, currency, onAdded }: any) {
         installment_months: months,
         created_by: user?.id,
         currency,
-        ...(manualNum ? { sale_number: manualNum } : {}),
+        sale_number: finalSaleNumber,
         sales_manager_id: salesManagerId || null,
         commission_percent: selectedManager ? Number(selectedManager.percent || 0) : 0,
         commission_amount: selectedManager
@@ -1566,7 +1570,7 @@ function NewClientButton({ projectId, floors, currency, onAdded }: any) {
         <form className="grid grid-cols-2 gap-3 max-h-[75vh] overflow-y-auto pr-1" onSubmit={(e) => { e.preventDefault(); add.mutate(); }}>
           <div className="space-y-1.5 col-span-2">
             <Label>Рақами шартнома (ихтиёрӣ)</Label>
-            <SaleNumberSelect projectId={projectId} value={saleNumber} onChange={setSaleNumber} />
+            <SaleNumberSelect projectId={projectId} companyId={companyId} value={saleNumber} onChange={setSaleNumber} />
             <p className="text-xs text-muted-foreground">Тугмаи «№»-ро пахш кунед, то рақами озодро интихоб кунед. Рақам дар доираи лоиҳа такрор намешавад.</p>
           </div>
 

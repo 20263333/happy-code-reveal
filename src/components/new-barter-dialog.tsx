@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { SuccessSplash } from "@/components/success-splash";
 import { PassportCapture } from "@/components/passport-capture";
 import { SaleNumberSelect } from "@/components/sale-number-select";
+import { getNextSaleNumber } from "@/lib/sale-number";
 import { formatMoney } from "@/lib/constants";
 import { NewBadge } from "@/components/new-badge";
 import { useAuth } from "@/hooks/use-auth";
@@ -212,6 +213,19 @@ export function NewBarterButton({
       }
 
       const manualNum = saleNumber.trim() ? parseInt(saleNumber.trim(), 10) : null;
+      if (saleNumber.trim() && (!manualNum || manualNum < 1)) {
+        throw new Error("Рақами шартнома нодуруст");
+      }
+      let finalSaleNumber: number;
+      if (manualNum) {
+        let dupQ = (supabase as any).from("sales").select("id").eq("sale_number", manualNum);
+        dupQ = companyId ? dupQ.eq("company_id", companyId) : dupQ.eq("project_id", projectId);
+        const { data: dup } = await dupQ.maybeSingle();
+        if (dup) throw new Error(`Рақами шартнома #${manualNum} аллакай истифода шудааст`);
+        finalSaleNumber = manualNum;
+      } else {
+        finalSaleNumber = await getNextSaleNumber(supabase, { companyId, projectId });
+      }
 
       // 3. Сабти шартнома дар sales
       const { data: sale, error: sErr } = await (supabase as any).from("sales").insert({
@@ -229,7 +243,7 @@ export function NewBarterButton({
         created_by: user?.id,
         currency,
         status: saleStatus,
-        ...(manualNum ? { sale_number: manualNum } : {}),
+        sale_number: finalSaleNumber,
         sales_manager_id: salesManagerId || null,
         commission_percent: selectedManager ? Number(selectedManager.percent || 0) : 0,
         commission_amount: selectedManager
@@ -759,6 +773,7 @@ export function NewBarterButton({
                   <Label>Рақами шартнома (ихтиёрӣ)</Label>
                   <SaleNumberSelect
                     projectId={projectId}
+                    companyId={companyId}
                     value={saleNumber}
                     onChange={setSaleNumber}
                   />

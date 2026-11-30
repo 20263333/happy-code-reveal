@@ -100,7 +100,7 @@ function fmtDate(iso: string | null | undefined): string {
 export async function buildContractContext(saleId: string, opts?: { usdRate?: number }): Promise<ContractCtx> {
   const saleRes = await supabase
     .from("sales")
-    .select("id, sale_number, full_price, paid_amount, installment_months, payment_deadline, project_id, apartment_id, customer_id, created_at, area_snapshot, base_price_per_m2, sale_price_per_m2")
+    .select("id, sale_number, full_price, paid_amount, installment_months, payment_deadline, project_id, apartment_id, customer_id, created_at, area_snapshot, base_price_per_m2, sale_price_per_m2, company_id")
     .eq("id", saleId)
     .maybeSingle();
   if (saleRes.error || !saleRes.data) throw new Error(saleRes.error?.message || "Sale not found");
@@ -184,8 +184,29 @@ export async function buildContractContext(saleId: string, opts?: { usdRate?: nu
 
   const parsedBlock = parseBlockAndEntrance(blockName || project?.name || "");
 
+  let contractNum = sale.sale_number != null && String(sale.sale_number).trim() !== "" ? String(sale.sale_number).trim() : "";
+  if (!contractNum) {
+    const compId = project?.company_id || sale.company_id;
+    let countQ = supabase
+      .from("sales")
+      .select("id", { count: "exact", head: true })
+      .lte("created_at", sale.created_at || new Date().toISOString());
+    if (compId) countQ = countQ.eq("company_id", compId);
+    else if (sale.project_id) countQ = countQ.eq("project_id", sale.project_id);
+    const { count } = await countQ;
+
+    const assigned = (count && count > 0) ? count : (a?.apartment_number ? parseInt(String(a.apartment_number), 10) || 1 : 1);
+    contractNum = String(assigned);
+
+    try {
+      await (supabase as any).from("sales").update({ sale_number: assigned }).eq("id", saleId);
+    } catch (e) {
+      console.warn("Could not persist auto sale_number:", e);
+    }
+  }
+
   return {
-    contract_number: sale.sale_number || "",
+    contract_number: contractNum,
     contract_date: fmtDate(sale.created_at) || fmtDate(new Date().toISOString()),
     client_full_name: c.fullname || "",
     client_birth_year: birthYear,
