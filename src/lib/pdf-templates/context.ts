@@ -7,6 +7,7 @@ export type ContractCtx = {
   contract_date: string;
   client_full_name: string;
   client_birth_year: string;
+  client_birth_date: string;
   client_tin: string;
   passport_series: string;
   passport_authority: string;
@@ -155,11 +156,31 @@ export async function buildContractContext(saleId: string, opts?: { usdRate?: nu
   const remaining = Math.max(0, total - paid);
   const months = Number(sale.installment_months || 0);
   const monthly = months > 0 ? remaining / months : 0;
-  const usdRate = opts?.usdRate ?? 10.9;
+  // Танзимоти қурби доллар:
+  // 1. Агар дар сабти фурӯш (sale) қурби маҳкамшуда бошад, ҳамон истифода мешавад.
+  // 2. Агар дар танзимоти ширкат (contract_templates) қурби собит ё ҳадди ақал таъин шуда бошад:
+  //    - fixed: қурби собити дохилӣ (масалан 9.30) новобаста аз тағйироти бозор
+  //    - floor: ҳадди ақал (масалан на кам аз 9.25), агар бозор баланд шавад аз рӯи бозор
+  // 3. Дар акси ҳол — курси Бонки миллӣ ё пешфарз
+  const marketRate = opts?.usdRate ?? 10.9;
+  let effectiveUsdRate = marketRate;
+  const fixedRateNum = Number(tpl?.fixed_usd_rate);
+  const rateMode = tpl?.usd_rate_mode || (fixedRateNum > 0 ? "fixed" : "nbt");
+
+  if (sale.usd_rate && Number(sale.usd_rate) > 0) {
+    effectiveUsdRate = Number(sale.usd_rate);
+  } else if (rateMode === "fixed" && fixedRateNum > 0) {
+    effectiveUsdRate = fixedRateNum;
+  } else if (rateMode === "floor" && fixedRateNum > 0) {
+    effectiveUsdRate = Math.max(fixedRateNum, marketRate);
+  }
+
+  const usdRate = effectiveUsdRate;
   const priceUsd = usdRate > 0 ? total / usdRate : 0;
 
   const passport = [c.passport_series, c.passport_number].filter(Boolean).join(" ");
   const birthYear = c.birth_date ? new Date(c.birth_date).getFullYear().toString() : "";
+  const birthDate = fmtDate(c.birth_date) || birthYear;
 
   const parsedBlock = parseBlockAndEntrance(blockName || project?.name || "");
 
@@ -168,6 +189,7 @@ export async function buildContractContext(saleId: string, opts?: { usdRate?: nu
     contract_date: fmtDate(sale.created_at) || fmtDate(new Date().toISOString()),
     client_full_name: c.fullname || "",
     client_birth_year: birthYear,
+    client_birth_date: birthDate,
     client_tin: c.inn || "",
     passport_series: passport,
     passport_authority: c.passport_issued_by || "",

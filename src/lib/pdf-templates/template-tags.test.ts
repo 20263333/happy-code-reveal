@@ -72,3 +72,14 @@ test("buildExpenseReceiptTags formats expense amounts and fields", () => {
   assert.equal(expenseTags.payment_method, "Бенақд");
   assert.equal(expenseTags.bank_name, "Алиф");
 });
+
+test("resolves client_birth_date and usd_rate in contract tags", () => {
+  const customCtx = {
+    ...ctx,
+    client_birth_date: "15.04.1988",
+    usd_rate: 9.30,
+  };
+  const t = buildContractTags(customCtx as any);
+  assert.equal(t.client_birth_date, "15.04.1988");
+  assert.equal(t.usd_rate, "9.3");
+});

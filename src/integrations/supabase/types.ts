@@ -1443,6 +1443,8 @@ export type Database = {
           docx_expense_receipt_path: string | null
           docx_shop_full_path: string | null
           docx_shop_installment_path: string | null
+          fixed_usd_rate: number | null
+          usd_rate_mode: string | null
           footer_text: string | null
           id: string
           inn: string | null
@@ -1467,6 +1469,10 @@ export type Database = {
           docx_expense_receipt_path?: string | null
           docx_shop_full_path?: string | null
           docx_shop_installment_path?: string | null
+          fixed_usd_rate?: number | null
+          usd_rate_mode?: string | null
+          fixed_usd_rate?: number | null
+          usd_rate_mode?: string | null
           footer_text?: string | null
           id?: string
           inn?: string | null
@@ -1491,6 +1497,10 @@ export type Database = {
           docx_expense_receipt_path?: string | null
           docx_shop_full_path?: string | null
           docx_shop_installment_path?: string | null
+          fixed_usd_rate?: number | null
+          usd_rate_mode?: string | null
+          fixed_usd_rate?: number | null
+          usd_rate_mode?: string | null
           footer_text?: string | null
           id?: string
           inn?: string | null
@@ -3833,6 +3843,7 @@ export type Database = {
           sales_manager_id: string | null
           status: Database["public"]["Enums"]["sale_status"]
           updated_at: string
+          usd_rate: number | null
         }
         Insert: {
           apartment_id: string
@@ -3861,6 +3872,7 @@ export type Database = {
           sales_manager_id?: string | null
           status?: Database["public"]["Enums"]["sale_status"]
           updated_at?: string
+          usd_rate?: number | null
         }
         Update: {
           apartment_id?: string
@@ -3889,6 +3901,7 @@ export type Database = {
           sales_manager_id?: string | null
           status?: Database["public"]["Enums"]["sale_status"]
           updated_at?: string
+          usd_rate?: number | null
         }
         Relationships: [
           {

@@ -34,6 +34,8 @@ echo "==> 3.5/5 Сутунҳои шаблони чек ва чеки расхо�
 run_sql "$DIR/vps-add-expense-receipt-template.sql"
 echo "==> 3.6/5 Бартер ва шартномаҳои қатъшуда"
 run_sql "$DIR/vps-add-barter-and-cancelled-contracts.sql"
+echo "==> 3.7/5 Қурби собити доллар ва тегҳои нав"
+run_sql "$DIR/vps-add-fixed-usd-rate.sql" 
 
 echo "==> 4/5 Барқарор кардани кредити сканери паспорт"
 # Fail loudly: skipping a failed RPC repair would leave OCR unusable.

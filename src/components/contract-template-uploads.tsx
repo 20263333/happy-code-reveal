@@ -2,7 +2,7 @@ import { DocumentTemplateTags } from "@/components/document-template-tags";
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { FileType2, CalendarDays, Receipt, Upload, Trash2, Loader2, CheckCircle2 } from "lucide-react";
+import { FileType2, CalendarDays, Receipt, Upload, Trash2, Loader2, CheckCircle2, Download } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { NewBadge } from "@/components/new-badge";
@@ -200,6 +200,29 @@ function Slot({ kind, companyId, canEdit }: { kind: Kind; companyId: string | nu
       ) : (
         <p className="text-xs text-muted-foreground">Шаблони стандартӣ истифода мешавад</p>
       )}
+
+      <div className="pt-2 border-t border-border/50 flex flex-wrap items-center gap-2">
+        <a
+          href={
+            kind === "full"
+              ? "/contract-templates/yusuf-100-clean.docx"
+              : kind === "installment"
+              ? "/contract-templates/installment.docx"
+              : kind === "schedule"
+              ? "/contract-templates/payment-schedule.docx"
+              : kind === "receipt"
+              ? "/contract-templates/receipt.docx"
+              : kind === "expense_receipt"
+              ? "/contract-templates/receipt.docx"
+              : "/contract-templates/full-payment.docx"
+          }
+          download
+          className="inline-flex items-center gap-1 text-xs text-primary hover:underline font-medium"
+        >
+          <Download className="h-3 w-3" />
+          {kind === "full" ? "Боргирии намунаи Юсуф Бунёдкор (100%)" : "Боргирии намунаи Word (.docx)"}
+        </a>
+      </div>
 
       {canEdit && (
         <div className="flex flex-wrap gap-2">

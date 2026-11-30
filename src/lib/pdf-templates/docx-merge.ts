@@ -155,9 +155,11 @@ export async function downloadContractDocx(kind: TemplateKind, saleId: string, u
 
   const data: Record<string, unknown> = {
     contract_number: ctx.contract_number,
+    usd_rate: String(ctx.usd_rate || ""),
     contract_date: ctx.contract_date,
     client_full_name: ctx.client_full_name,
     client_birth_year: ctx.client_birth_year,
+    client_birth_date: ctx.client_birth_date || ctx.client_birth_year || "",
     client_tin: ctx.client_tin,
     passport_series: ctx.passport_series,
     passport_authority: ctx.passport_authority,

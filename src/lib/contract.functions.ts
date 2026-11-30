@@ -175,6 +175,8 @@ export const saveContractTemplate = createServerFn({ method: "POST" })
       intro_text: z.string().nullable().optional(),
       body_text: z.string().nullable().optional(),
       footer_text: z.string().nullable().optional(),
+      fixed_usd_rate: z.number().nullable().optional(),
+      usd_rate_mode: z.enum(["nbt", "fixed", "floor"]).nullable().optional(),
     }).parse(d)
   )
   .handler(async ({ data, context }) => {

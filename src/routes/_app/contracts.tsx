@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { FileSignature, Save } from "lucide-react";
+import { FileSignature, Save, DollarSign } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader, EmptyState } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -33,6 +33,8 @@ type Form = {
   intro_text: string;
   body_text: string;
   footer_text: string;
+  fixed_usd_rate: string;
+  usd_rate_mode: "nbt" | "fixed" | "floor";
 };
 
 const EMPTY: Form = {
@@ -47,6 +49,8 @@ const EMPTY: Form = {
   intro_text: "",
   body_text: "",
   footer_text: "",
+  fixed_usd_rate: "9.30",
+  usd_rate_mode: "fixed",
 };
 
 function ContractsPage() {
@@ -79,6 +83,8 @@ function ContractsPage() {
         intro_text: template.intro_text ?? "",
         body_text: template.body_text ?? "",
         footer_text: template.footer_text ?? "",
+        fixed_usd_rate: template.fixed_usd_rate != null ? String(template.fixed_usd_rate) : "9.30",
+        usd_rate_mode: (template.usd_rate_mode as any) ?? "fixed",
       });
     }
   }, [template]);
@@ -91,6 +97,8 @@ function ContractsPage() {
         data: {
           company_id: companyId,
           ...form,
+          fixed_usd_rate: form.fixed_usd_rate ? parseFloat(form.fixed_usd_rate) : null,
+          usd_rate_mode: form.usd_rate_mode,
         },
       });
     },
@@ -140,7 +148,59 @@ function ContractsPage() {
         }}
       />}
 
-      <div className="rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-card)] space-y-5">
+            <div className="rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-card)] space-y-4">
+        <div className="flex items-center gap-2">
+          <DollarSign className="h-5 w-5 text-primary" />
+          <div>
+            <h3 className="font-display text-base font-semibold">{tr("Танзимоти қурби доллар дар шартномаҳо ва нархгузорӣ")}</h3>
+            <p className="text-xs text-muted-foreground">
+              {tr("Интихоб кунед, ки нарх ва шартномаҳо бо кадом қурби доллар ҳисоб шаванд.")}
+            </p>
+          </div>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label={tr("Усули ҳисоби қурби доллар")}>
+            <select
+              value={form.usd_rate_mode}
+              onChange={(e) => setForm((f) => ({ ...f, usd_rate_mode: e.target.value as any }))}
+              disabled={!canEdit}
+              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <option value="fixed">{tr("Курси собити дохилӣ (Фиксированный) — масалан 9.30 ҳамеша")}</option>
+              <option value="floor">{tr("Ҳадди ақалли қурб (Коридор) — на кам аз 9.25, агар бозор боло равад аз рӯи бозор")}</option>
+              <option value="nbt">{tr("Курси расмии Бонки Миллӣ (НБТ) — тағйирёбандаи бозор")}</option>
+            </select>
+          </Field>
+
+          {(form.usd_rate_mode === "fixed" || form.usd_rate_mode === "floor") && (
+            <Field label={form.usd_rate_mode === "fixed" ? tr("Қурби собит (1 USD = ? сомонӣ)") : tr("Ҳадди ақалли қурб (1 USD = ? сомонӣ)")}>
+              <Input
+                type="number"
+                step="0.01"
+                min="1"
+                max="50"
+                value={form.fixed_usd_rate}
+                onChange={set("fixed_usd_rate")}
+                placeholder="9.30"
+                disabled={!canEdit}
+              />
+            </Field>
+          )}
+        </div>
+
+        <div className="rounded-lg bg-muted/40 p-3 text-xs text-muted-foreground space-y-1">
+          <p>
+            💡 <strong>Маълумот:</strong> {form.usd_rate_mode === "fixed"
+              ? `Ҳамаи ҳисоббарориҳои шартнома (пардохтҳо, нархи 1 м² бо доллар ва нархи умумӣ) ҳамеша бо қурби собити ${form.fixed_usd_rate || "9.30"} сомонӣ ҳисоб мешаванд, новобаста аз тағйироти бозор.`
+              : form.usd_rate_mode === "floor"
+              ? `Агар қурби бозорӣ аз ${form.fixed_usd_rate || "9.25"} паст шавад, ҳисоб бо ${form.fixed_usd_rate || "9.25"} сомонӣ мешавад. Агар қурби бозорӣ баландтар бошад, аз рӯи бозор ҳисоб мешавад.`
+              : "Ҳисоб аз рӯи қурби ҳаррӯзаи Бонки Миллии Тоҷикистон (НБТ) сурат мегирад."}
+          </p>
+        </div>
+      </div>
+
+<div className="rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-card)] space-y-5">
         <h3 className="font-display text-base font-semibold">{tr("Реквизиты и текст договора")}</h3>
 
         <div className="grid gap-4 sm:grid-cols-2">
