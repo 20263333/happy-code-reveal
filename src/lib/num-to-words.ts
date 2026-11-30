@@ -50,3 +50,13 @@ export function amountToTajikWords(amount: number, currency: "somoni" | "usd" = 
   const [main, sub] = currency === "usd" ? ["доллар", "сент"] : ["сомонӣ", "дирам"];
   return `${neg ? "минус " : ""}${cap} ${main} ${dd} ${sub}`;
 }
+/** Format money amount as Tajik words without currency (words only, capitalized) */
+export function numberToTajikWordsOnly(amount: number): string {
+  const neg = amount < 0;
+  const abs = Math.abs(amount);
+  const whole = Math.round(abs);
+  const words = intToTajikWords(whole);
+  if (!words) return "";
+  const cap = words.charAt(0).toUpperCase() + words.slice(1);
+  return `${neg ? "минус " : ""}${cap}`;
+}

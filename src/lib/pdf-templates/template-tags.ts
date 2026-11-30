@@ -1,4 +1,4 @@
-import { amountToTajikWords } from "@/lib/num-to-words";
+import { amountToTajikWords, numberToTajikWordsOnly } from "@/lib/num-to-words";
 
 export const CONTRACT_TAGS = [
   ["contract_number", "Рақами шартнома"],
@@ -21,10 +21,14 @@ export const CONTRACT_TAGS = [
   ["price_per_sqm_tjs_words", "Нархи 1 м² бо сомонӣ (бо ҳарф)"],
   ["price_per_sqm_usd", "Нархи 1 м² бо доллар (рақам)"],
   ["price_per_sqm_usd_words", "Нархи 1 м² бо доллар (бо ҳарф)"],
+  ["price_per_sqm_usd_integer", "Нархи 1 м² бо доллар бе тин/сент (адади бутун, масалан 1 000)"],
+  ["price_per_sqm_usd_words_only", "Нархи 1 м² бо доллар танҳо бо ҳарф (бе калимаи «доллар»)"],
   ["total_price", "Арзиши умумии хона бо сомонӣ (рақам)"],
   ["total_price_words", "Арзиши умумии хона бо сомонӣ (бо ҳарф)"],
   ["price_usd", "Арзиши умумии хона бо доллар (рақам)"],
+  ["price_usd_integer", "Арзиши умумии хона бо доллар бе тин/сент (адади бутун, масалан 80 000)"],
   ["price_usd_words_us_dollars", "Арзиши умумии хона бо доллар (бо ҳарф)"],
+  ["price_usd_words_only", "Арзиши умумии хона бо доллар танҳо бо ҳарф (бе калимаи «доллар»)"],
   ["block", "Блоки хона — А, Б, В ва ғайра"],
   ["entrance_number", "Рақами даромадгоҳ — 1, 2, 3 ва ғайра"],
   ["block_entrance", "Блок ва даромадгоҳ якҷоя — масалан, А-1 ё Б-2"],
@@ -71,6 +75,7 @@ export const EXPENSE_RECEIPT_TAGS = [
 ] as const;
 
 const fmt = (value: number) => new Intl.NumberFormat("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
+const fmtInt = (value: number) => new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 0 }).format(Math.round(value));
 
 /**
  * Parses block letter and entrance number from various naming patterns:
@@ -128,6 +133,7 @@ export type ContractTagSource = {
   contract_date: string;
   client_full_name: string;
   client_birth_year: string;
+  client_birth_date?: string;
   client_tin: string;
   passport_series: string;
   passport_authority: string;
@@ -189,11 +195,17 @@ export function buildContractTags(ctx: ContractTagSource): Record<string, string
     price_per_sqm_tjs_words: amountToTajikWords(price),
     price_per_sqm_usd: fmt(usdPrice),
     price_per_sqm_usd_words: amountToTajikWords(usdPrice, "usd"),
+    price_per_sqm_usd_integer: fmtInt(usdPrice),
+    price_per_sqm_usd_int: fmtInt(usdPrice),
+    price_per_sqm_usd_words_only: numberToTajikWordsOnly(usdPrice),
     total_price: fmt(ctx.total_price),
     total_price_words: amountToTajikWords(ctx.total_price),
     price_usd: fmt(usdTotal),
+    price_usd_integer: fmtInt(usdTotal),
+    price_usd_int: fmtInt(usdTotal),
     price_usd_words: amountToTajikWords(usdTotal, "usd"),
     price_usd_words_us_dollars: amountToTajikWords(usdTotal, "usd"),
+    price_usd_words_only: numberToTajikWordsOnly(usdTotal),
     block: block,
     entrance_number: entrance,
     block_entrance: blockEntrance,
@@ -275,7 +287,6 @@ export function contractTagsFromRecords(sale: Record<string, any>, customer: Rec
     client_full_name: String(customer['fullname'] ?? ""),
     client_birth_year: customer['birth_date'] ? String(new Date(customer['birth_date']).getFullYear()) : "",
     client_birth_date: date(customer['birth_date']) || (customer['birth_date'] ? String(new Date(customer['birth_date']).getFullYear()) : ""),
-    usd_rate: usdRate > 0 ? String(usdRate) : "",
     client_tin: String(customer['inn'] ?? ""),
     passport_series: [customer['passport_series'], customer['passport_number']].filter(Boolean).join(" "),
     passport_authority: String(customer['passport_issued_by'] ?? ""),

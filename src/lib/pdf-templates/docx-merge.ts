@@ -4,7 +4,7 @@ import pkg from "file-saver";
 const { saveAs } = pkg;
 import { buildContractContext } from "./context";
 import { buildContractTags } from "./template-tags";
-import { amountToTajikWords } from "@/lib/num-to-words";
+import { amountToTajikWords, numberToTajikWordsOnly } from "@/lib/num-to-words";
 
 
 const TEMPLATES = {
@@ -14,6 +14,10 @@ const TEMPLATES = {
 } as const;
 
 export type TemplateKind = keyof typeof TEMPLATES;
+
+function fmtMoneyInt(n: number): string {
+  return new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 0 }).format(Math.round(Number(n || 0)));
+}
 
 function fmtMoney(n: number): string {
   return new Intl.NumberFormat("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(n || 0));
@@ -200,7 +204,10 @@ export async function downloadContractDocx(kind: TemplateKind, saleId: string, u
     total_price: fmtMoney(ctx.total_price),
     total_price_words: ctx.total_price_words,
     price_usd: ctx.price_usd,
+    price_usd_integer: (ctx as any).price_usd_integer || fmtMoneyInt(ctx.usd_rate > 0 ? ctx.total_price / ctx.usd_rate : 0),
+    price_usd_int: (ctx as any).price_usd_integer || fmtMoneyInt(ctx.usd_rate > 0 ? ctx.total_price / ctx.usd_rate : 0),
     price_usd_words: ctx.price_usd_words,
+    price_usd_words_only: (ctx as any).price_usd_words_only || numberToTajikWordsOnly(ctx.usd_rate > 0 ? ctx.total_price / ctx.usd_rate : 0),
     down_payment: fmtMoney(ctx.down_payment),
     down_payment_words: ctx.down_payment_words,
     advance_payment: fmtMoney(ctx.down_payment),

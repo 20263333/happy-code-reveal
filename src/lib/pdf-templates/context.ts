@@ -1,6 +1,6 @@
 import { parseBlockAndEntrance } from "./template-tags";
 import { supabase } from "@/integrations/supabase/client";
-import { amountToTajikWords } from "@/lib/num-to-words";
+import { amountToTajikWords, numberToTajikWordsOnly } from "@/lib/num-to-words";
 
 export type ContractCtx = {
   contract_number: string;
@@ -32,6 +32,8 @@ export type ContractCtx = {
   total_price_words: string;
   price_usd: string;
   price_usd_words: string;
+  price_usd_integer?: string;
+  price_usd_words_only?: string;
   usd_rate: number;
   down_payment: number;
   down_payment_words: string;
@@ -234,6 +236,8 @@ export async function buildContractContext(saleId: string, opts?: { usdRate?: nu
     total_price_words: amountToTajikWords(total),
     price_usd: fmt(priceUsd),
     price_usd_words: amountToTajikWords(priceUsd, "usd"),
+    price_usd_integer: fmtInt(priceUsd),
+    price_usd_words_only: numberToTajikWordsOnly(priceUsd),
     usd_rate: usdRate,
     down_payment: paid,
     down_payment_words: amountToTajikWords(paid),
@@ -267,4 +271,5 @@ export async function buildContractContext(saleId: string, opts?: { usdRate?: nu
   };
 }
 
+const fmtInt = (value: number) => new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 0 }).format(Math.round(value));
 export const money = fmt;
