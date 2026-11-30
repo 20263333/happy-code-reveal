@@ -72,6 +72,11 @@ pm2 delete binosoz 2>/dev/null || true
 pm2 start scripts/node-adapter.mjs --name binosoz --update-env
 pm2 save
 
+if [[ -f "$APP_DIR/scripts/vps-optimize-cache-nginx.sh" ]]; then
+  echo "==> Танзими кэши тасвирҳо дар Nginx"
+  bash "$APP_DIR/scripts/vps-optimize-cache-nginx.sh" || true
+fi
+
 
 echo ""
 echo "================================================="

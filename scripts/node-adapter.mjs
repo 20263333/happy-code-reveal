@@ -61,7 +61,12 @@ const MIME_TYPES = {
   ".png": "image/png",
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".avif": "image/avif",
+  ".gif": "image/gif",
   ".svg": "image/svg+xml",
+  ".glb": "model/gltf-binary",
+  ".gltf": "model/gltf+json",
   ".ico": "image/x-icon",
   ".woff": "font/woff",
   ".woff2": "font/woff2",
@@ -111,9 +116,14 @@ const ASSETS = {
       status: 200,
       headers: {
         "content-type": contentTypeFor(filePath),
-        "cache-control": rel.startsWith("/_assets/") || rel.includes(".")
-          ? "public, max-age=31536000, immutable"
-          : "public, max-age=0, must-revalidate",
+        "cache-control":
+          rel === "/sw.js" || rel === "/manifest.webmanifest" || rel.endsWith("index.html") || !rel.includes(".")
+            ? "no-cache, no-store, must-revalidate"
+            : rel.startsWith("/_assets/") || rel.startsWith("/assets/")
+            ? "public, max-age=31536000, immutable"
+            : /\.(png|jpe?g|webp|svg|ico|gif|avif|woff2?|ttf|otf|glb|gltf)$/i.test(rel)
+            ? "public, max-age=2592000, stale-while-revalidate=86400"
+            : "public, max-age=86400",
       },
     });
   },

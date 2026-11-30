@@ -787,6 +787,10 @@ export function KioskInteractiveScheme({
                 <img
                   src={schemeUrl}
                   alt="Схемаи ошёна"
+                  loading="eager"
+                  decoding="async"
+                  // @ts-ignore
+                  fetchpriority="high"
                   draggable={false}
                   className="max-h-full max-w-full object-contain rounded-lg shadow-2xl pointer-events-none"
                 />
