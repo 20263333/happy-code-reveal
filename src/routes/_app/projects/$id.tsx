@@ -33,7 +33,6 @@ import { EstimatePanel } from "@/components/estimate-panel";
 import { ResettlementPanel } from "@/components/resettlement-panel";
 import { BarterPanel } from "@/components/barter-panel";
 import { NewBarterButton } from "@/components/new-barter-dialog";
-import { SaleNumberSelect } from "@/components/sale-number-select";
 import { getNextSaleNumber } from "@/lib/sale-number";
 import { CarDamagesPanel } from "@/components/car-damages-panel";
 import { StagesPanel } from "@/components/stages-panel";
@@ -1330,7 +1329,6 @@ function NewClientButton({ projectId, floors, currency, onAdded }: any) {
   const [deadline, setDeadline] = useState("");
   const [plan, setPlan] = useState<"cash" | "6" | "12" | "18" | "24" | "36" | "custom">("cash");
   const [customMonths, setCustomMonths] = useState("");
-  const [saleNumber, setSaleNumber] = useState("");
   const [salePricePerM2, setSalePricePerM2] = useState("");
   const [salesManagerId, setSalesManagerId] = useState("");
 
@@ -1470,22 +1468,7 @@ function NewClientButton({ projectId, floors, currency, onAdded }: any) {
         computedDeadline = d.toISOString().slice(0, 10);
       }
 
-      const manualNum = saleNumber.trim() ? parseInt(saleNumber.trim(), 10) : null;
-      if (saleNumber.trim() && (!manualNum || manualNum < 1)) {
-        throw new Error("Рақами шартнома нодуруст");
-      }
-      let finalSaleNumber: number;
-      if (manualNum) {
-        const { data: proj } = await (supabase as any)
-          .from("projects").select("company_id").eq("id", projectId).maybeSingle();
-        let dupQ = (supabase as any).from("sales").select("id").eq("sale_number", manualNum);
-        dupQ = proj?.company_id ? dupQ.eq("company_id", proj.company_id) : dupQ.eq("project_id", projectId);
-        const { data: dup } = await dupQ.maybeSingle();
-        if (dup) throw new Error(`Рақами шартнома #${manualNum} аллакай истифода шудааст`);
-        finalSaleNumber = manualNum;
-      } else {
-        finalSaleNumber = await getNextSaleNumber(supabase, { companyId, projectId });
-      }
+      const finalSaleNumber = await getNextSaleNumber(supabase, { companyId, projectId });
 
       const { data: sale, error: sErr } = await supabase.from("sales").insert({
         company_id: companyId,
@@ -1568,11 +1551,7 @@ function NewClientButton({ projectId, floors, currency, onAdded }: any) {
       <DialogContent className="max-w-2xl">
         <DialogHeader><DialogTitle>{t("project.newClient")}</DialogTitle></DialogHeader>
         <form className="grid grid-cols-2 gap-3 max-h-[75vh] overflow-y-auto pr-1" onSubmit={(e) => { e.preventDefault(); add.mutate(); }}>
-          <div className="space-y-1.5 col-span-2">
-            <Label>Рақами шартнома (ихтиёрӣ)</Label>
-            <SaleNumberSelect projectId={projectId} companyId={companyId} value={saleNumber} onChange={setSaleNumber} />
-            <p className="text-xs text-muted-foreground">Тугмаи «№»-ро пахш кунед, то рақами озодро интихоб кунед. Рақам дар доираи лоиҳа такрор намешавад.</p>
-          </div>
+
 
           {salesManagers.length > 0 && (
             <div className="space-y-1.5 col-span-2">

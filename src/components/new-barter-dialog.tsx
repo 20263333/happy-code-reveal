@@ -10,7 +10,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SuccessSplash } from "@/components/success-splash";
 import { PassportCapture } from "@/components/passport-capture";
-import { SaleNumberSelect } from "@/components/sale-number-select";
 import { getNextSaleNumber } from "@/lib/sale-number";
 import { formatMoney } from "@/lib/constants";
 import { NewBadge } from "@/components/new-badge";
@@ -54,7 +53,6 @@ export function NewBarterButton({
   const [passportIssuedDate, setPassportIssuedDate] = useState("");
   const [passportExpiryDate, setPassportExpiryDate] = useState("");
   const [inn, setInn] = useState("");
-  const [saleNumber, setSaleNumber] = useState("");
   const [salesManagerId, setSalesManagerId] = useState("");
 
   // Квартира
@@ -212,20 +210,7 @@ export function NewBarterButton({
         computedDeadline = d.toISOString().slice(0, 10);
       }
 
-      const manualNum = saleNumber.trim() ? parseInt(saleNumber.trim(), 10) : null;
-      if (saleNumber.trim() && (!manualNum || manualNum < 1)) {
-        throw new Error("Рақами шартнома нодуруст");
-      }
-      let finalSaleNumber: number;
-      if (manualNum) {
-        let dupQ = (supabase as any).from("sales").select("id").eq("sale_number", manualNum);
-        dupQ = companyId ? dupQ.eq("company_id", companyId) : dupQ.eq("project_id", projectId);
-        const { data: dup } = await dupQ.maybeSingle();
-        if (dup) throw new Error(`Рақами шартнома #${manualNum} аллакай истифода шудааст`);
-        finalSaleNumber = manualNum;
-      } else {
-        finalSaleNumber = await getNextSaleNumber(supabase, { companyId, projectId });
-      }
+      const finalSaleNumber = await getNextSaleNumber(supabase, { companyId, projectId });
 
       // 3. Сабти шартнома дар sales
       const { data: sale, error: sErr } = await (supabase as any).from("sales").insert({
@@ -767,28 +752,17 @@ export function NewBarterButton({
                 </div>
               </div>
 
-              {/* Рақами шартнома ва Менеҷер */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                <div className="space-y-1">
-                  <Label>Рақами шартнома (ихтиёрӣ)</Label>
-                  <SaleNumberSelect
-                    projectId={projectId}
-                    companyId={companyId}
-                    value={saleNumber}
-                    onChange={setSaleNumber}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label>Менеҷери фурӯш</Label>
-                  <Select value={salesManagerId} onValueChange={setSalesManagerId}>
-                    <SelectTrigger><SelectValue placeholder="Интихоб нашудааст" /></SelectTrigger>
-                    <SelectContent>
-                      {salesManagers.map((m: any) => (
-                        <SelectItem key={m.id} value={m.id}>{m.fullname}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+              {/* Менеҷер */}
+              <div className="space-y-1 pt-1">
+                <Label>Менеҷери фурӯш</Label>
+                <Select value={salesManagerId} onValueChange={setSalesManagerId}>
+                  <SelectTrigger><SelectValue placeholder="Интихоб нашудааст" /></SelectTrigger>
+                  <SelectContent>
+                    {salesManagers.map((m: any) => (
+                      <SelectItem key={m.id} value={m.id}>{m.fullname}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="space-y-1">
