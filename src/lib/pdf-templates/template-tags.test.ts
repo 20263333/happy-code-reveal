@@ -1,6 +1,9 @@
+import { readFileSync } from "node:fs";
+import PizZip from "pizzip";
+import Docxtemplater from "docxtemplater";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildContractTags, buildReceiptTags, buildExpenseReceiptTags, parseBlockAndEntrance, contractTagsFromRecords, fillDocumentTags, type ContractTagSource } from "./template-tags";
+import { apartmentRoomsNumber, buildContractTags, buildReceiptTags, buildExpenseReceiptTags, parseBlockAndEntrance, contractTagsFromRecords, fillDocumentTags, type ContractTagSource } from "./template-tags";
 
 const ctx: ContractTagSource = { contract_number: "42", contract_date: "28.11.2026", client_full_name: "Муштарии Санҷишӣ", client_birth_year: "1990", client_tin: "123456789", passport_series: "A 12345", passport_authority: "ШВКД", passport_issue_date: "01.01.2020", client_address: "Душанбе", client_phone: "+992900000001", apt_number: "12", floor_number: "0", rooms_number: "3", area: "80", total_price: 880000, usd_rate: 11, sale_price_per_m2: 11000 };
 const tags = buildContractTags(ctx);
@@ -112,4 +115,38 @@ test("customer full name formatting to Title Case", () => {
     formatCustomerFullName("муштарии санҷишӣ"),
     "Муштарии Санҷишӣ"
   );
+});
+
+
+test("YUSUF BUNYODKOR rooms_number uses the selected apartment's stored room count as digits only", () => {
+  for (const [rooms, expected] of [[1, "1"], [2, "2"], [4, "4"]] as const) {
+    const output = contractTagsFromRecords(
+      { full_price: 521885, area_snapshot: 50, sale_price_per_m2: 10437.7 },
+      {},
+      { apartment_number: "30", rooms, area: 50 },
+      9.3,
+    );
+    assert.equal(output.rooms_number, expected);
+    assert.equal(fillDocumentTags("{{rooms_number}} ҳуҷра", output), `${expected} ҳуҷра`);
+  }
+  assert.equal(apartmentRoomsNumber({ rooms: null, rooms_number: 2 }), "2");
+  assert.equal(apartmentRoomsNumber({ rooms: "2" }), "2");
+  assert.equal(apartmentRoomsNumber({ rooms: "2 ҳуҷра" }), "");
+});
+
+test("YUSUF BUNYODKOR full-payment DOCX renders rooms_number as digits and keeps the existing word", () => {
+  const tags = contractTagsFromRecords(
+    { sale_number: "TEST-ROOMS", full_price: 521885, area_snapshot: 50, sale_price_per_m2: 10437.7, created_at: "2026-12-01" },
+    { fullname: "Муштарии Санҷишӣ" },
+    { apartment_number: "30", rooms: 2, area: 50 },
+    9.3,
+  );
+  const zip = new PizZip(readFileSync("public/contract-templates/yusuf-100-clean.docx"));
+  const doc = new Docxtemplater(zip, { delimiters: { start: "{{", end: "}}" }, paragraphLoop: true, linebreaks: true, nullGetter: () => "" });
+  doc.render(tags);
+  const xml = doc.getZip().file("word/document.xml")!.asText();
+  const visibleText = xml.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+  assert.equal(xml.includes("{{rooms_number}}"), false);
+  assert.match(visibleText, /иборат аз 2 ҳуҷра/);
+  assert.doesNotMatch(visibleText, /2 ҳуҷра ҳуҷра/);
 });

@@ -155,6 +155,14 @@ export type ContractTagSource = {
   block_name?: string;
 };
 
+/** Return only the stored apartment room count as a numeric string for Word placeholders. */
+export function apartmentRoomsNumber(apartment: Record<string, unknown> | null | undefined): string {
+  const value = apartment?.rooms ?? apartment?.rooms_number ?? apartment?.rooms_count;
+  if (value == null || String(value).trim() === "") return "";
+  const parsed = typeof value === "number" ? value : Number(String(value).trim());
+  return Number.isInteger(parsed) && parsed >= 0 ? String(parsed) : "";
+}
+
 /** The sale snapshot, not today's edited apartment area, determines prices in issued documents. */
 export function buildContractTags(ctx: ContractTagSource): Record<string, string> {
   const price = ctx.sale_price_per_m2;
@@ -193,7 +201,7 @@ export function buildContractTags(ctx: ContractTagSource): Record<string, string
     client_phone: ctx.client_phone,
     apt_number: ctx.apt_number,
     floor_number: ctx.floor_number,
-    rooms_number: ctx.rooms_number,
+    rooms_number: apartmentRoomsNumber({ rooms: ctx.rooms_number }),
     area: ctx.area,
     price_per_sqm_tjs: fmt(price),
     price_per_sqm_tjs_words: amountToTajikWords(price),
@@ -299,7 +307,7 @@ export function contractTagsFromRecords(sale: Record<string, any>, customer: Rec
     client_phone: String(customer['phone'] ?? ""),
     apt_number: String(apartment['apartment_number'] ?? ""),
     floor_number: String(apartment['floor']?.floor_number ?? apartment['floor_number'] ?? ""),
-    rooms_number: String(apartment['rooms'] ?? ""),
+    rooms_number: apartmentRoomsNumber(apartment),
     area: String(area),
     total_price: total,
     usd_rate: usdRate,

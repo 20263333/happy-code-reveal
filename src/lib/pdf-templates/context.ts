@@ -1,5 +1,5 @@
 import { formatCustomerFullName } from "@/lib/format-customer-name";
-import { parseBlockAndEntrance } from "./template-tags";
+import { apartmentRoomsNumber, parseBlockAndEntrance } from "./template-tags";
 import { supabase } from "@/integrations/supabase/client";
 import { amountToTajikWords, numberToTajikWordsOnly } from "@/lib/num-to-words";
 
@@ -227,7 +227,8 @@ export async function buildContractContext(saleId: string, opts?: { usdRate?: nu
     block_entrance: parsedBlock.block_entrance,
     floor_number: floor?.floor_number != null ? String(floor.floor_number) : "",
     apt_number: a?.apartment_number || "",
-    rooms_number: a.rooms != null ? String(a.rooms) : "",
+    // `apartments.rooms` is the canonical stored room count; pass digits only to DOCX.
+    rooms_number: apartmentRoomsNumber(a),
     sale_price_per_m2: Number(sale.sale_price_per_m2 ?? (Number(sale.area_snapshot ?? a.area ?? 0) > 0 ? total / Number(sale.area_snapshot ?? a.area) : 0)),
     docx_receipt_path: tpl.docx_receipt_path || "",
     area: sale.area_snapshot != null ? String(sale.area_snapshot) : (a?.area != null ? String(a.area) : ""),
