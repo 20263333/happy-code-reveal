@@ -144,13 +144,15 @@ BEGIN
 
   -- 9. Танзими ҲАМАИ Super Admin-ҳо дар platform_admins (то дар саҳифаи Super Admin ҳамаи ширкатҳо дида шаванд!)
   INSERT INTO public.platform_admins (user_id)
-  SELECT id FROM auth.users
-  WHERE lower(email) IN (
+  SELECT u.id FROM auth.users u
+  WHERE lower(u.email) IN (
     'rahmatulloshohimardonzoda@gmail.com',
     'aliali18122002@gmail.com',
     'admin@binosoz.tj'
   )
-  ON CONFLICT (user_id) DO NOTHING;
+  AND NOT EXISTS (
+    SELECT 1 FROM public.platform_admins pa WHERE pa.user_id = u.id
+  );
 
   RAISE NOTICE 'Ҳамаи Super Admin-ҳо ба platform_admins пайваст шуданд.';
 
