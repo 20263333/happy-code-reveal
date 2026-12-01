@@ -127,7 +127,7 @@ test("passport OCR gracefully recovers when Gemini returns model no longer avail
 
   const result = await extractPassportFromImages({ front: "data:image/png;base64,dGVzdA==" });
   assert.equal(calls.length, 2, "Must retry with fallback/suggested model");
-  assert.equal(result.fullname, "ШОЙМАРДОНЗОДА РАҲМАТУЛЛО АВАЗХОН");
+  assert.equal(result.fullname, "Шоймардонзода Раҳматулло Авазхон");
   assert.equal(result.inn, "196136969");
   assert.equal(result.passport_number, "03274451");
   assert.equal(result.passport_series, "A");

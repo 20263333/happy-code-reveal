@@ -1,3 +1,4 @@
+import { formatCustomerFullName } from "@/lib/format-customer-name";
 import { amountToTajikWords, numberToTajikWordsOnly } from "@/lib/num-to-words";
 
 export const CONTRACT_TAGS = [
@@ -175,7 +176,10 @@ export function buildContractTags(ctx: ContractTagSource): Record<string, string
     shartnoma_no: rawNum,
     number: rawNum,
     contract_date: ctx.contract_date,
-    client_full_name: ctx.client_full_name,
+    client_full_name: formatCustomerFullName(ctx.client_full_name),
+    customer_full_name: formatCustomerFullName(ctx.client_full_name),
+    client_name: formatCustomerFullName(ctx.client_full_name),
+    customer_name: formatCustomerFullName(ctx.client_full_name),
     client_birth_year: ctx.client_birth_year,
     client_birth_date: (ctx as any).client_birth_date || ctx.client_birth_year || "",
     usd_rate: String(ctx.usd_rate || ""),
@@ -284,7 +288,7 @@ export function contractTagsFromRecords(sale: Record<string, any>, customer: Rec
   return buildContractTags({
     contract_number: String(sale['sale_number'] ?? "").trim() || String(apartment['apartment_number'] ?? "1"),
     contract_date: date(sale['created_at']),
-    client_full_name: String(customer['fullname'] ?? ""),
+    client_full_name: formatCustomerFullName(String(customer['fullname'] ?? "")),
     client_birth_year: customer['birth_date'] ? String(new Date(customer['birth_date']).getFullYear()) : "",
     client_birth_date: date(customer['birth_date']) || (customer['birth_date'] ? String(new Date(customer['birth_date']).getFullYear()) : ""),
     client_tin: String(customer['inn'] ?? ""),

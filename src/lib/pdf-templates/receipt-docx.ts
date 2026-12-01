@@ -1,3 +1,4 @@
+import { formatCustomerFullName } from "@/lib/format-customer-name";
 import PizZip from "pizzip";
 import Docxtemplater from "docxtemplater";
 import pkg from "file-saver";
@@ -44,7 +45,9 @@ export async function downloadReceiptDocx(data: ReceiptDocxData) {
 
   doc.render({
     contract_number: data.contract_number || "",
-    client_full_name: data.client_full_name || "",
+    client_full_name: formatCustomerFullName(data.client_full_name || ""),
+    customer_full_name: formatCustomerFullName(data.client_full_name || ""),
+    client_name: formatCustomerFullName(data.client_full_name || ""),
     qr_code: data.qr_code || "",
     // Bundled legacy receipt uses total_price for the individual payment.
     ...buildReceiptTags(ctx ? buildContractTags(ctx) : {}, data, !ctx?.docx_receipt_path),

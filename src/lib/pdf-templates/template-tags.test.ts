@@ -2,9 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildContractTags, buildReceiptTags, buildExpenseReceiptTags, parseBlockAndEntrance, contractTagsFromRecords, fillDocumentTags, type ContractTagSource } from "./template-tags";
 
-const ctx: ContractTagSource = { contract_number: "42", contract_date: "28.11.2026", client_full_name: "Муштарии санҷишӣ", client_birth_year: "1990", client_tin: "123456789", passport_series: "A 12345", passport_authority: "ШВКД", passport_issue_date: "01.01.2020", client_address: "Душанбе", client_phone: "+992900000001", apt_number: "12", floor_number: "0", rooms_number: "3", area: "80", total_price: 880000, usd_rate: 11, sale_price_per_m2: 11000 };
+const ctx: ContractTagSource = { contract_number: "42", contract_date: "28.11.2026", client_full_name: "Муштарии Санҷишӣ", client_birth_year: "1990", client_tin: "123456789", passport_series: "A 12345", passport_authority: "ШВКД", passport_issue_date: "01.01.2020", client_address: "Душанбе", client_phone: "+992900000001", apt_number: "12", floor_number: "0", rooms_number: "3", area: "80", total_price: 880000, usd_rate: 11, sale_price_per_m2: 11000 };
 const tags = buildContractTags(ctx);
-const expected = { contract_number: "42", contract_date: "28.11.2026", client_full_name: "Муштарии санҷишӣ", client_birth_year: "1990", client_tin: "123456789", passport_series: "A 12345", passport_authority: "ШВКД", Issue_date: "01.01.2020", client_address: "Душанбе", client_phone: "+992900000001", apt_number: "12", floor_number: "0", rooms_number: "3", area: "80", price_per_sqm_tjs: "11 000,00", price_per_sqm_tjs_words: "Ёздаҳ ҳазор сомонӣ 00 дирам", price_per_sqm_usd: "1 000,00", price_per_sqm_usd_words: "Як ҳазор доллар 00 сент", total_price: "880 000,00", total_price_words: "Ҳаштсад у ҳаштод ҳазор сомонӣ 00 дирам", price_usd: "80 000,00", price_usd_integer: "80 000", price_usd_words_us_dollars: "Ҳаштод ҳазор доллар 00 сент", price_usd_words_only: "Ҳаштод ҳазор", price_per_sqm_usd_integer: "1 000", price_per_sqm_usd_words_only: "Як ҳазор" };
+const expected = { contract_number: "42", contract_date: "28.11.2026", client_full_name: "Муштарии Санҷишӣ", client_birth_year: "1990", client_tin: "123456789", passport_series: "A 12345", passport_authority: "ШВКД", Issue_date: "01.01.2020", client_address: "Душанбе", client_phone: "+992900000001", apt_number: "12", floor_number: "0", rooms_number: "3", area: "80", price_per_sqm_tjs: "11 000,00", price_per_sqm_tjs_words: "Ёздаҳ ҳазор сомонӣ 00 дирам", price_per_sqm_usd: "1 000,00", price_per_sqm_usd_words: "Ҳазор доллар 00 сент", total_price: "880 000,00", total_price_words: "Ҳаштсаду ҳаштод ҳазор сомонӣ 00 дирам", price_usd: "80 000,00", price_usd_integer: "80 000", price_usd_words_us_dollars: "Ҳаштод ҳазор доллар 00 сент", price_usd_words_only: "Ҳаштод ҳазор", price_per_sqm_usd_integer: "1 000", price_per_sqm_usd_words_only: "Ҳазор" };
 for (const [key, value] of Object.entries(expected)) test(`requested tag ${key} resolves its concrete document value`, () => assert.equal(tags[key], value));
 test("receipt payment amount stays distinct from apartment total price", () => {
   const receipt = buildReceiptTags(tags, { receipt_number: "7", receipt_date: "28.11.2026", amount: 5000 });
@@ -68,7 +68,7 @@ test("buildExpenseReceiptTags formats expense amounts and fields", () => {
   });
   assert.equal(expenseTags.expense_number, "EXP-101");
   assert.equal(expenseTags.amount, "1 500,00");
-  assert.equal(expenseTags.amount_words, "Як ҳазор панҷсад сомонӣ 00 дирам");
+  assert.equal(expenseTags.amount_words, "Ҳазору панҷсад сомонӣ 00 дирам");
   assert.equal(expenseTags.payment_method, "Бенақд");
   assert.equal(expenseTags.bank_name, "Алиф");
 });
@@ -82,4 +82,34 @@ test("resolves client_birth_date and usd_rate in contract tags", () => {
   const t = buildContractTags(customCtx as any);
   assert.equal(t.client_birth_date, "15.04.1988");
   assert.equal(t.usd_rate, "9.3");
+});
+
+
+import { numberToTajikWordsOnly } from "@/lib/num-to-words";
+import { formatCustomerFullName } from "@/lib/format-customer-name";
+
+test("mandatory 7 number-to-words rules from user specification", () => {
+  const tests: [number, string][] = [
+    [100, "Сад"],
+    [101, "Яксаду як"],
+    [117, "Яксаду ҳабдаҳ"],
+    [125, "Яксаду бисту панҷ"],
+    [200, "Дусад"],
+    [1100, "Ҳазору сад"],
+    [56117, "Панҷоҳу шаш ҳазору яксаду ҳабдаҳ"],
+  ];
+  for (const [n, exp] of tests) {
+    assert.equal(numberToTajikWordsOnly(n), exp);
+  }
+});
+
+test("customer full name formatting to Title Case", () => {
+  assert.equal(
+    formatCustomerFullName("ШОЙМАРДОНЗОДА РАҲМАТУЛЛО АВАЗХОН"),
+    "Шоймардонзода Раҳматулло Авазхон"
+  );
+  assert.equal(
+    formatCustomerFullName("муштарии санҷишӣ"),
+    "Муштарии Санҷишӣ"
+  );
 });

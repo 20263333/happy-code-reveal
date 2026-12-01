@@ -1,3 +1,4 @@
+import { formatCustomerFullName } from "@/lib/format-customer-name";
 import PizZip from "pizzip";
 import Docxtemplater from "docxtemplater";
 import pkg from "file-saver";
@@ -170,7 +171,12 @@ export async function downloadContractDocx(kind: TemplateKind, saleId: string, u
     number: contractNumber,
     usd_rate: String(ctx.usd_rate || ""),
     contract_date: ctx.contract_date,
-    client_full_name: ctx.client_full_name,
+    client_full_name: formatCustomerFullName(ctx.client_full_name),
+    customer_full_name: formatCustomerFullName(ctx.client_full_name),
+    client_name: formatCustomerFullName(ctx.client_full_name),
+    customer_name: formatCustomerFullName(ctx.client_full_name),
+    client_fullname: formatCustomerFullName(ctx.client_full_name),
+    customer_fullname: formatCustomerFullName(ctx.client_full_name),
     client_birth_year: ctx.client_birth_year,
     client_birth_date: ctx.client_birth_date || ctx.client_birth_year || "",
     client_tin: ctx.client_tin,

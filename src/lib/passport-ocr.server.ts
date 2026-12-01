@@ -1,3 +1,4 @@
+import { formatCustomerFullName } from "@/lib/format-customer-name";
 import { providerFailure, AiServiceError } from "./ai-service-errors.server";
 
 export type PassportOcrInput = {
@@ -444,10 +445,10 @@ function parsePassportText(text: string): PassportOcrResult {
   }
 
   return {
-    first_name: firstName,
-    last_name: lastName,
-    middle_name: middleName,
-    fullname,
+    first_name: firstName ? formatCustomerFullName(firstName) : null,
+    last_name: lastName ? formatCustomerFullName(lastName) : null,
+    middle_name: middleName ? formatCustomerFullName(middleName) : null,
+    fullname: fullname ? formatCustomerFullName(fullname) : null,
     birth_date: normalizeDate(parsed.birth_date) ?? mrz.birth_date ?? null,
     gender: nullableString(parsed.gender) ?? mrz.gender ?? null,
     nationality: nullableString(parsed.nationality),
