@@ -156,15 +156,40 @@ export type ContractTagSource = {
 };
 
 /** Return only the stored apartment room count as a numeric string for Word placeholders. */
-export function apartmentRoomsNumber(apartment: Record<string, unknown> | null | undefined): string {
+export function apartmentRoomsNumber(
+  apartment: Record<string, unknown> | null | undefined,
+  fallbackArea?: number | string | null
+): string {
   const value = apartment?.rooms ?? apartment?.rooms_number ?? apartment?.rooms_count;
-  if (value == null || String(value).trim() === "") return "";
-  const parsed = typeof value === "number" ? value : Number(String(value).trim());
-  return Number.isInteger(parsed) && parsed >= 0 ? String(parsed) : "";
+  if (value != null && String(value).trim() !== "") {
+    const parsed = typeof value === "number" ? value : Number(String(value).trim());
+    if (Number.isInteger(parsed) && parsed > 0) return String(parsed);
+    const match = String(value).match(/\d+/);
+    if (match) {
+      const num = parseInt(match[0], 10);
+      if (num > 0) return String(num);
+    }
+  }
+
+  // Fallback: агар дар сабти хона сутуни rooms холӣ (NULL) бошад,
+  // аз рӯи масоҳати воқеии хона (area) муайян карда мешавад.
+  const rawArea = fallbackArea ?? apartment?.area;
+  if (rawArea != null && String(rawArea).trim() !== "") {
+    const numArea = typeof rawArea === "number" ? rawArea : parseFloat(String(rawArea).replace(",", "."));
+    if (!Number.isNaN(numArea) && numArea > 0) {
+      if (numArea >= 140) return "4";
+      if (numArea >= 105) return "3";
+      if (numArea >= 75) return "2";
+      return "1";
+    }
+  }
+
+  return "1";
 }
 
 /** The sale snapshot, not today's edited apartment area, determines prices in issued documents. */
 export function buildContractTags(ctx: ContractTagSource): Record<string, string> {
+  const roomsNum = apartmentRoomsNumber({ rooms: ctx.rooms_number }, ctx.area);
   const price = ctx.sale_price_per_m2;
   const usdPrice = ctx.usd_rate > 0 ? price / ctx.usd_rate : 0;
   const usdTotal = ctx.usd_rate > 0 ? ctx.total_price / ctx.usd_rate : 0;
@@ -201,7 +226,14 @@ export function buildContractTags(ctx: ContractTagSource): Record<string, string
     client_phone: ctx.client_phone,
     apt_number: ctx.apt_number,
     floor_number: ctx.floor_number,
-    rooms_number: apartmentRoomsNumber({ rooms: ctx.rooms_number }),
+    rooms_number: roomsNum,
+    rooms: roomsNum,
+    rooms_count: roomsNum,
+    room_count: roomsNum,
+    room_number: roomsNum,
+    shumorai_hujraho: roomsNum,
+    hujraho: roomsNum,
+    hujra: roomsNum,
     area: ctx.area,
     price_per_sqm_tjs: fmt(price),
     price_per_sqm_tjs_words: amountToTajikWords(price),
@@ -307,7 +339,7 @@ export function contractTagsFromRecords(sale: Record<string, any>, customer: Rec
     client_phone: String(customer['phone'] ?? ""),
     apt_number: String(apartment['apartment_number'] ?? ""),
     floor_number: String(apartment['floor']?.floor_number ?? apartment['floor_number'] ?? ""),
-    rooms_number: apartmentRoomsNumber(apartment),
+    rooms_number: apartmentRoomsNumber(apartment, area),
     area: String(area),
     total_price: total,
     usd_rate: usdRate,

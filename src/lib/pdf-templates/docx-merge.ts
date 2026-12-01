@@ -205,6 +205,16 @@ export async function downloadContractDocx(kind: TemplateKind, saleId: string, u
     etazh: ctx.floor_number,
     oshyona: ctx.floor_number,
 
+    // Ҳуҷраҳо ва тегҳои мухталифи он барои Word
+    rooms_number: ctx.rooms_number,
+    rooms: ctx.rooms_number,
+    rooms_count: ctx.rooms_number,
+    room_count: ctx.rooms_number,
+    room_number: ctx.rooms_number,
+    shumorai_hujraho: ctx.rooms_number,
+    hujraho: ctx.rooms_number,
+    hujra: ctx.rooms_number,
+
     apt_number: ctx.apt_number,
     area: ctx.area,
     total_price: fmtMoney(ctx.total_price),

@@ -51,6 +51,10 @@ echo "==> 3/5 Install dependencies"
 cd "$APP_DIR"
 export PATH="$HOME/.bun/bin:$PATH"
 bun install --frozen-lockfile
+if [[ -f "$APP_DIR/scripts/apply-migrations-vps.sh" ]]; then
+  echo "==> Татбиқи мигратсияҳои нав ва навсозии сохтори база"
+  bash "$APP_DIR/scripts/apply-migrations-vps.sh" || true
+fi
 
 echo "==> 4/5 Build for VPS"
 # Make sure swap exists so the bundler does not run out of memory on 8 GB VPS

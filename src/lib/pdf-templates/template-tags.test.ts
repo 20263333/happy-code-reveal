@@ -127,11 +127,21 @@ test("YUSUF BUNYODKOR rooms_number uses the selected apartment's stored room cou
       9.3,
     );
     assert.equal(output.rooms_number, expected);
+    assert.equal(output.rooms, expected);
+    assert.equal(output.rooms_count, expected);
+    assert.equal(output.shumorai_hujraho, expected);
     assert.equal(fillDocumentTags("{{rooms_number}} ҳуҷра", output), `${expected} ҳуҷра`);
+    assert.equal(fillDocumentTags("{{rooms}} ҳуҷра", output), `${expected} ҳуҷра`);
   }
   assert.equal(apartmentRoomsNumber({ rooms: null, rooms_number: 2 }), "2");
   assert.equal(apartmentRoomsNumber({ rooms: "2" }), "2");
-  assert.equal(apartmentRoomsNumber({ rooms: "2 ҳуҷра" }), "");
+  assert.equal(apartmentRoomsNumber({ rooms: "2 ҳуҷра" }), "2");
+  // Fallbacks based on area when rooms in database is NULL
+  assert.equal(apartmentRoomsNumber({ rooms: null, area: 50.48 }), "1");
+  assert.equal(apartmentRoomsNumber({ rooms: null, area: 82.51 }), "2");
+  assert.equal(apartmentRoomsNumber({ rooms: null, area: 110 }), "3");
+  assert.equal(apartmentRoomsNumber({ rooms: null, area: 150 }), "4");
+  assert.equal(apartmentRoomsNumber({ rooms: null, area: null }), "1");
 });
 
 test("YUSUF BUNYODKOR full-payment DOCX renders rooms_number as digits and keeps the existing word", () => {
@@ -149,4 +159,36 @@ test("YUSUF BUNYODKOR full-payment DOCX renders rooms_number as digits and keeps
   assert.equal(xml.includes("{{rooms_number}}"), false);
   assert.match(visibleText, /иборат аз 2 ҳуҷра/);
   assert.doesNotMatch(visibleText, /2 ҳуҷра ҳуҷра/);
+});
+
+test("YUSUF BUNYODKOR rooms_number never renders empty even if rooms in DB is null (e.g. apartment 30 with area 50.48m2)", () => {
+  // Simulates apartment 30 from the database before rooms was populated
+  const tagsApt30 = contractTagsFromRecords(
+    { sale_number: "30", full_price: 521885, area_snapshot: 50.48, sale_price_per_m2: 10338.45, created_at: "2026-12-01" },
+    { fullname: "Шоймардонзода Раҳматулло Авазхон" },
+    { apartment_number: "30", rooms: null, area: 50.48 },
+    9.3,
+  );
+  assert.equal(tagsApt30.rooms_number, "1");
+  assert.equal(tagsApt30.rooms, "1");
+  assert.equal(fillDocumentTags("№{{apt_number}} иборат аз {{rooms_number}} ҳуҷра ҳаҷми {{area}} м²", tagsApt30), "№30 иборат аз 1 ҳуҷра ҳаҷми 50.48 м²");
+
+  // Also test 2-room apartment with null rooms
+  const tagsApt2Rooms = contractTagsFromRecords(
+    { sale_number: "31", full_price: 760000, area_snapshot: 82.51, created_at: "2026-12-01" },
+    { fullname: "Муштарӣ" },
+    { apartment_number: "31", rooms: null, area: 82.51 },
+    9.3,
+  );
+  assert.equal(tagsApt2Rooms.rooms_number, "2");
+  assert.equal(tagsApt2Rooms.rooms, "2");
+
+  // Render on actual DOCX template
+  const zip = new PizZip(readFileSync("public/contract-templates/yusuf-100-clean.docx"));
+  const doc = new Docxtemplater(zip, { delimiters: { start: "{{" , end: "}}" }, paragraphLoop: true, linebreaks: true, nullGetter: () => "" });
+  doc.render(tagsApt30);
+  const xml = doc.getZip().file("word/document.xml")!.asText();
+  const visibleText = xml.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+  assert.match(visibleText, /иборат аз 1 ҳуҷра/);
+  assert.doesNotMatch(visibleText, /иборат аз \s+ҳуҷра/);
 });

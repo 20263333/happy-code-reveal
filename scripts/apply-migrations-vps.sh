@@ -75,6 +75,11 @@ if ! docker exec -i --user root supabase-db psql -v ON_ERROR_STOP=1 -U supabase_
   echo "ERROR: Танзимоти ботҳои Telegram ва хазина татбиқ нашуд."
   exit 1
 fi
+echo "==> Пур кардани худкори шумораи ҳуҷраҳо (rooms) барои хонаҳои холӣ"
+if ! docker exec -i --user root supabase-db psql -v ON_ERROR_STOP=1 -U supabase_admin -d postgres < "$DIR/vps-fill-apartment-rooms.sql" >> "$LOG" 2>&1; then
+  echo "ERROR: Пур кардани rooms татбиқ нашуд."
+  exit 1
+fi
 
 echo "==> Хатогиҳо (агар бошанд):"
 grep -i '^ERROR' "$LOG" | sort | uniq -c | sort -rn | head -25
