@@ -31,25 +31,23 @@ export function SaleNumberSelect({ projectId, companyId, value, onChange, classN
   const usedSet = new Set<number>(used as number[]);
   const maxUsed = (used as number[]).length > 0 ? Math.max(...(used as number[]), 0) : 0;
   const nextAuto = maxUsed + 1;
-  const maxRange = Math.max(200, nextAuto + 50);
+  const maxRange = Math.max(150, nextAuto + 30);
   const nums = Array.from({ length: maxRange }, (_, i) => i + 1);
 
   return (
     <Select value={value || "auto"} onValueChange={(v) => onChange(v === "auto" ? "" : v)}>
-      <SelectTrigger className={className}>
-        <SelectValue placeholder={`Автоматӣ (№ ${nextAuto})`} />
+      <SelectTrigger className={className || "w-full"}>
+        <SelectValue placeholder="Автоматӣ" />
       </SelectTrigger>
-      <SelectContent className="max-h-[60vh] w-[240px] overflow-y-auto">
+      <SelectContent className="max-h-[60vh] w-[260px] overflow-y-auto">
         <SelectItem value="auto" className="w-full font-semibold">
-          Автоматӣ (№ {nextAuto})
+          Автоматӣ
         </SelectItem>
-        <div className="flex flex-col">
-          {nums.map((n) => (
-            <SelectItem key={n} value={String(n)} disabled={usedSet.has(n)} className="w-full">
-              № {n}{usedSet.has(n) ? " — банд аст" : ""}
-            </SelectItem>
-          ))}
-        </div>
+        {nums.map((n) => (
+          <SelectItem key={n} value={String(n)} disabled={usedSet.has(n)} className="w-full">
+            № {n}{usedSet.has(n) ? " — банд аст" : ""}
+          </SelectItem>
+        ))}
       </SelectContent>
     </Select>
   );

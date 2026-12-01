@@ -14,6 +14,7 @@ import { PageHeader, StatCard, EmptyState } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -33,6 +34,7 @@ import { EstimatePanel } from "@/components/estimate-panel";
 import { ResettlementPanel } from "@/components/resettlement-panel";
 import { BarterPanel } from "@/components/barter-panel";
 import { NewBarterButton } from "@/components/new-barter-dialog";
+import { SaleNumberSelect } from "@/components/sale-number-select";
 import { getNextSaleNumber } from "@/lib/sale-number";
 import { CarDamagesPanel } from "@/components/car-damages-panel";
 import { StagesPanel } from "@/components/stages-panel";
@@ -1299,7 +1301,9 @@ function NewApartmentDialog({ projectId, floorId, onClose }: any) {
 
 function NewClientButton({ projectId, floors, currency, onAdded }: any) {
   const { t } = useT();
-  const { isOwner, isAccountant, isManager } = useAuth();
+  const { isOwner, isAccountant, isManager, companyId } = useAuth();
+  const [saleNumber, setSaleNumber] = useState("");
+  const [saleDate, setSaleDate] = useState(() => new Date().toISOString().slice(0, 10));
   const staffOnly = !isOwner && !isAccountant && !isManager;
   const [open, setOpen] = useState(false);
   const [splash, setSplash] = useState(false);
@@ -1468,7 +1472,20 @@ function NewClientButton({ projectId, floors, currency, onAdded }: any) {
         computedDeadline = d.toISOString().slice(0, 10);
       }
 
-      const finalSaleNumber = await getNextSaleNumber(supabase, { companyId, projectId });
+      const manualNum = saleNumber.trim() ? parseInt(saleNumber.trim(), 10) : null;
+      if (saleNumber.trim() && (!manualNum || manualNum < 1)) {
+        throw new Error("Рақами шартнома нодуруст");
+      }
+      let finalSaleNumber: number;
+      if (manualNum) {
+        let dupQ = (supabase as any).from("sales").select("id").eq("sale_number", manualNum);
+        dupQ = companyId ? dupQ.eq("company_id", companyId) : dupQ.eq("project_id", projectId);
+        const { data: dup } = await dupQ.maybeSingle();
+        if (dup) throw new Error(`Рақами шартнома #${manualNum} аллакай истифода шудааст`);
+        finalSaleNumber = manualNum;
+      } else {
+        finalSaleNumber = await getNextSaleNumber(supabase, { companyId, projectId });
+      }
 
       const { data: sale, error: sErr } = await supabase.from("sales").insert({
         company_id: companyId,
@@ -1483,6 +1500,7 @@ function NewClientButton({ projectId, floors, currency, onAdded }: any) {
         payment_deadline: computedDeadline,
         installment_months: months,
         created_by: user?.id,
+        created_at: saleDate ? new Date(saleDate + "T12:00:00Z").toISOString() : new Date().toISOString(),
         currency,
         sale_number: finalSaleNumber,
         sales_manager_id: salesManagerId || null,
@@ -1499,6 +1517,8 @@ function NewClientButton({ projectId, floors, currency, onAdded }: any) {
         const { error: pErr } = await supabase.from("payments").insert({
           sale_id: sale.id, amount: down, payment_method: "cash",
           note: "Первый взнос", created_by: user?.id, currency,
+          payment_date: saleDate,
+          created_at: saleDate ? new Date(saleDate + "T12:00:00Z").toISOString() : new Date().toISOString(),
           status: payStatus,
           confirmed_by: payStatus === "confirmed" ? user?.id : null,
           confirmed_at: payStatus === "confirmed" ? new Date().toISOString() : null,
@@ -1509,8 +1529,9 @@ function NewClientButton({ projectId, floors, currency, onAdded }: any) {
       // Auto-generate installment schedule (равные платежи по выбранным месяцам)
       if (months > 0 && remaining > 0) {
         const monthlyAmt = Math.floor(remaining / months);
-        // Базовая дата 1-го платежа: не раньше, чем через месяц после продажи
-        const nextMonth = (() => { const d = new Date(); d.setMonth(d.getMonth() + 1); return d; })();
+        // Базовая дата 1-го платежа: не раньше, чем через месяц после даты продажи
+        const baseSaleDate = saleDate ? new Date(saleDate) : new Date();
+        const nextMonth = (() => { const d = new Date(baseSaleDate); d.setMonth(d.getMonth() + 1); return d; })();
         const chosen = deadline ? new Date(deadline) : nextMonth;
         const baseDate = chosen.getTime() < nextMonth.getTime() ? nextMonth : chosen;
         const rows = [];
@@ -1537,7 +1558,7 @@ function NewClientButton({ projectId, floors, currency, onAdded }: any) {
       setFirstName(""); setLastName(""); setMiddleName(""); setGender(""); setNationality(""); setPersonalId(""); setInn("");
       setBirthDate(""); setPassportSeries(""); setPassportNumber(""); setPassportIssuedBy(""); setPassportIssuedDate(""); setPassportExpiryDate("");
       setPassportFrontFile(null); setPassportBackFile(null);
-      setFloorId(""); setApartmentId(""); setDownPayment(""); setDeadline(""); setPlan("cash"); setCustomMonths(""); setSalesManagerId("");
+      setSaleNumber(""); setSaleDate(new Date().toISOString().slice(0, 10)); setFloorId(""); setApartmentId(""); setDownPayment(""); setDeadline(""); setPlan("cash"); setCustomMonths(""); setSalesManagerId("");
       onAdded();
     },
     onError: (e: any) => toast.error(e.message),
@@ -1551,6 +1572,19 @@ function NewClientButton({ projectId, floors, currency, onAdded }: any) {
       <DialogContent className="max-w-2xl">
         <DialogHeader><DialogTitle>{t("project.newClient")}</DialogTitle></DialogHeader>
         <form className="grid grid-cols-2 gap-3 max-h-[75vh] overflow-y-auto pr-1" onSubmit={(e) => { e.preventDefault(); add.mutate(); }}>
+          {/* Рақами шартнома (ихтиёрӣ) */}
+          <div className="space-y-1.5 col-span-2">
+            <Label>Рақами шартнома (ихтиёрӣ)</Label>
+            <SaleNumberSelect projectId={projectId} companyId={companyId} value={saleNumber} onChange={setSaleNumber} />
+            <p className="text-xs text-muted-foreground">Тугмаи «№»-ро пахш кунед, то рақами озодро интихоб кунед. Рақам дар доираи лоиҳа такрор намешавад.</p>
+          </div>
+
+          {/* Санаи фурӯш */}
+          <div className="space-y-1.5 col-span-2">
+            <Label>Санаи фурӯш</Label>
+            <Input type="date" value={saleDate} onChange={(e) => setSaleDate(e.target.value)} />
+            <p className="text-xs text-muted-foreground">Барои фурӯши рӯзҳои гузашта санаи воқеиро интихоб кунед.</p>
+          </div>
 
 
           {salesManagers.length > 0 && (
@@ -1716,6 +1750,7 @@ function NewPaymentButton({ sales, projectId, currency, onAdded }: any) {
   const [checkNumber, setCheckNumber] = useState("");
   const [splash, setSplash] = useState(false);
   const [amountTouched, setAmountTouched] = useState(false);
+  const [recalculateBalance, setRecalculateBalance] = useState(false);
 
   // Ҳангоми интихоби мизоҷ маблағи моҳонаи ҳамон фурӯшро худкор мегузорад
   useEffect(() => {
@@ -1776,8 +1811,9 @@ function NewPaymentButton({ sales, projectId, currency, onAdded }: any) {
         if (!Number.isFinite(n) || n < 1) throw new Error("Рақами чек нодуруст");
         manualCheck = n;
       }
+      const payAmt = Number(amount);
       const { error } = await supabase.from("payments").insert({
-        sale_id: saleId, amount: Number(amount), payment_method: method,
+        sale_id: saleId, amount: payAmt, payment_method: method,
         receipt_file, note: note || null, payment_date: date, currency,
         created_by: user?.id,
         status: payStatus,
@@ -1786,10 +1822,66 @@ function NewPaymentButton({ sales, projectId, currency, onAdded }: any) {
         ...(manualCheck !== null ? { check_number: manualCheck } : {}),
       } as any);
       if (error) throw error;
+
+      // Бақияро кам кардан — аввал пардохти ҳамин моҳ пӯшида мешавад, зиёдатӣ бақияро кам мекунад ва моҳҳои боқимонда аз нав ҳисоб мешаванд
+      if (recalculateBalance && payAmt > 0) {
+        const { data: unpaid = [] } = await (supabase as any)
+          .from("payment_schedule")
+          .select("id, due_date, amount, paid_amount, status")
+          .eq("sale_id", saleId)
+          .neq("status", "paid")
+          .order("due_date", { ascending: true });
+
+        if (unpaid && unpaid.length > 0) {
+          const first = unpaid[0];
+          const firstRem = Math.max(0, Number(first.amount) - Number(first.paid_amount || 0));
+          if (payAmt >= firstRem) {
+            await (supabase as any)
+              .from("payment_schedule")
+              .update({ status: "paid", paid_amount: Number(first.amount) })
+              .eq("id", first.id);
+
+            const excess = payAmt - firstRem;
+            const remainingRows = unpaid.slice(1);
+            if (excess > 0 && remainingRows.length > 0) {
+              const currentFutureTotal = remainingRows.reduce(
+                (sum: number, r: any) => sum + Math.max(0, Number(r.amount) - Number(r.paid_amount || 0)),
+                0
+              );
+              const newFutureTotal = Math.max(0, currentFutureTotal - excess);
+              if (newFutureTotal <= 0) {
+                for (const r of remainingRows) {
+                  await (supabase as any)
+                    .from("payment_schedule")
+                    .update({ status: "paid", paid_amount: Number(r.amount) })
+                    .eq("id", r.id);
+                }
+              } else {
+                const count = remainingRows.length;
+                const newMonthly = Math.floor(newFutureTotal / count);
+                for (let i = 0; i < count; i++) {
+                  const r = remainingRows[i];
+                  const newAmt = i === count - 1 ? newFutureTotal - newMonthly * (count - 1) : newMonthly;
+                  await (supabase as any)
+                    .from("payment_schedule")
+                    .update({ amount: newAmt })
+                    .eq("id", r.id);
+                }
+              }
+            }
+          } else {
+            const newPaid = Number(first.paid_amount || 0) + payAmt;
+            await (supabase as any)
+              .from("payment_schedule")
+              .update({ paid_amount: newPaid })
+              .eq("id", first.id);
+          }
+        }
+      }
     },
     onSuccess: () => {
       setOpen(false); setSaleId(""); setAmount(""); setNote(""); setFile(null); setMethod("cash"); setCheckNumber("");
-      setAmountTouched(false);
+      setAmountTouched(false); setRecalculateBalance(false);
       setSplash(true);
       onAdded();
     },
@@ -1802,12 +1894,13 @@ function NewPaymentButton({ sales, projectId, currency, onAdded }: any) {
     <SuccessSplash open={splash} onDone={() => setSplash(false)} title="Пардохт бо муваффақият сабт шуд!" />
     <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) setAmountTouched(false); }}>
       <DialogTrigger asChild><Button><Plus className="mr-2 h-4 w-4" />{t("project.newPayment")}</Button></DialogTrigger>
-      <DialogContent className="max-w-md w-[calc(100vw-2rem)] max-h-[85vh] overflow-y-auto">
-
-        <DialogHeader><DialogTitle>{t("project.newPayment")}</DialogTitle></DialogHeader>
-        <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); add.mutate(); }}>
+      <DialogContent className="sm:max-w-md w-full max-h-[90vh] overflow-y-auto overflow-x-hidden p-6 space-y-0">
+        <DialogHeader className="pb-3">
+          <DialogTitle className="text-lg font-semibold">{t("project.newPayment")}</DialogTitle>
+        </DialogHeader>
+        <form className="space-y-4 max-w-full" onSubmit={(e) => { e.preventDefault(); add.mutate(); }}>
           <div className="space-y-1.5">
-            <Label>{t("payment.sale")}</Label>
+            <Label className="text-sm font-medium">{t("payment.sale")}</Label>
             {sales.length === 0 ? (
               <div className="rounded-md border border-dashed border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
                 Ҳоло ягон фурӯш нест. Аввал дар таби «Фурӯш» тавассути «+ Нав» як мизоҷ ва квартира илова кунед.
@@ -1818,7 +1911,6 @@ function NewPaymentButton({ sales, projectId, currency, onAdded }: any) {
                   <SelectValue placeholder="Интихоб кунед…" />
                 </SelectTrigger>
                 <SelectContent className="max-h-72 w-[var(--radix-select-trigger-width)] max-w-[calc(100vw-3rem)]">
-
                   <div className="px-2 pt-2 pb-1.5 sticky top-0 bg-popover z-10">
                     <Input
                       autoFocus
@@ -1837,38 +1929,108 @@ function NewPaymentButton({ sales, projectId, currency, onAdded }: any) {
                       <SelectItem key={s.id} value={s.id} disabled={remaining <= 0} className="max-w-full">
                         <span className="block truncate">{s.customer?.fullname} · № {s.apartment?.apartment_number} {remaining > 0 ? `· ост. ${remaining}` : "· пардохт шуд"}</span>
                       </SelectItem>
-
                     );
                   })}
                 </SelectContent>
               </Select>
             )}
           </div>
+
           <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5"><Label>{t("payment.amount")}</Label><Input type="number" required value={amount} onChange={(e) => { setAmountTouched(true); setAmount(e.target.value); }} /></div>
-            <div className="space-y-1.5"><Label>{t("payment.date")}</Label><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
+            <div className="space-y-1.5 min-w-0">
+              <Label className="text-sm font-medium">{t("payment.amount")}</Label>
+              <Input
+                type="number"
+                required
+                value={amount}
+                onChange={(e) => { setAmountTouched(true); setAmount(e.target.value); }}
+              />
+            </div>
+            <div className="space-y-1.5 min-w-0">
+              <Label className="text-sm font-medium">{t("payment.date")}</Label>
+              <Input
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+              />
+            </div>
           </div>
+
           <div className="space-y-1.5">
-            <Label>{t("payment.method")}</Label>
-            <Select value={method} onValueChange={(v) => setMethod(v as any)}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="cash">{t("payment.method.cash")}</SelectItem>
-                <SelectItem value="card">{t("payment.method.card")}</SelectItem>
-              </SelectContent>
-            </Select>
+            <Label className="text-sm font-medium">{t("payment.method")}</Label>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setMethod("cash")}
+                className={cn(
+                  "py-2.5 px-3 rounded-lg text-sm font-medium border text-center transition-all",
+                  method === "cash"
+                    ? "bg-[#0088cc] hover:bg-[#0077b5] text-white border-[#0088cc] shadow-sm font-semibold"
+                    : "bg-card/50 hover:bg-muted/60 text-foreground border-border/70"
+                )}
+              >
+                Нақд / Наличные
+              </button>
+              <button
+                type="button"
+                onClick={() => setMethod("card")}
+                className={cn(
+                  "py-2.5 px-3 rounded-lg text-sm font-medium border text-center transition-all",
+                  method === "card"
+                    ? "bg-[#0088cc] hover:bg-[#0077b5] text-white border-[#0088cc] shadow-sm font-semibold"
+                    : "bg-card/50 hover:bg-muted/60 text-foreground border-border/70"
+                )}
+              >
+                Бенақд / Безналичные
+              </button>
+            </div>
           </div>
+
           <div className="space-y-1.5">
-            <Label>{t("payment.receipt")} {method === "card" && <span className="text-destructive">*</span>}</Label>
-            <Input type="file" accept=".pdf,image/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-            {method === "card" && <p className="text-xs text-muted-foreground">{t("payment.receiptRequired")}</p>}
+            <Label className="text-sm font-medium">
+              {t("payment.receipt")} {method === "card" && <span className="text-destructive">*</span>}
+            </Label>
+            <Input
+              type="file"
+              accept=".pdf,image/*"
+              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            />
+            {method === "card" && (
+              <p className="text-xs text-muted-foreground">{t("payment.receiptRequired")}</p>
+            )}
           </div>
-          <div className="space-y-1.5"><Label>{t("payment.note")}</Label><Input value={note} onChange={(e) => setNote(e.target.value)} /></div>
+
           <div className="space-y-1.5">
-            <Label>Рақами чек (ихтиёрӣ)</Label>
+            <Label className="text-sm font-medium">{t("payment.note")}</Label>
+            <Input value={note} onChange={(e) => setNote(e.target.value)} />
+          </div>
+
+          <div className="rounded-lg border border-border/60 bg-muted/20 p-2.5 flex items-start gap-2.5">
+            <Checkbox
+              id="recalculate-balance"
+              checked={recalculateBalance}
+              onCheckedChange={(c) => setRecalculateBalance(!!c)}
+              className="mt-0.5"
+            />
+            <label htmlFor="recalculate-balance" className="text-xs leading-relaxed text-muted-foreground cursor-pointer select-none">
+              <strong className="text-foreground font-semibold">Бақияро кам кардан</strong> — аввал пардохти ҳамин моҳ пӯшида мешавад, зиёдатӣ бақияро кам мекунад ва моҳҳои боқимонда аз нав ҳисоб мешаванд
+            </label>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label className="text-sm font-medium">Рақами чек (ихтиёрӣ)</Label>
             <CheckNumberSelect projectId={projectId} value={checkNumber} onChange={setCheckNumber} />
           </div>
-          <DialogFooter><Button type="submit" disabled={add.isPending || !saleId}>{t("payment.submit")}</Button></DialogFooter>
+
+          <div className="flex justify-end pt-2">
+            <Button
+              type="submit"
+              className="bg-[#0088cc] hover:bg-[#0077b5] text-white font-medium px-5 py-2.5 rounded-lg shadow-sm"
+              disabled={add.isPending || !saleId}
+            >
+              {add.isPending ? "Сабт шуда истодааст..." : t("payment.submit")}
+            </Button>
+          </div>
         </form>
       </DialogContent>
     </Dialog>
@@ -2416,20 +2578,27 @@ function CheckNumberSelect({ projectId, value, onChange }: { projectId: string; 
   });
 
   const usedSet = new Set<number>(used as number[]);
+  const maxUsed = (used as number[]).length > 0 ? Math.max(...(used as number[]), 0) : 0;
+  const nextAuto = maxUsed + 1;
+  const maxRange = Math.max(150, nextAuto + 30);
+  const nums = Array.from({ length: maxRange }, (_, i) => i + 1);
 
   return (
-    <select
-      value={value || "auto"}
-      onChange={(e) => onChange(e.target.value === "auto" ? "" : e.target.value)}
-      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
-    >
-      <option value="auto">Автоматӣ</option>
-      {Array.from({ length: 1500 }, (_, i) => i + 1).map((n) => (
-        <option key={n} value={String(n)} disabled={usedSet.has(n)}>
-          №{n}{usedSet.has(n) ? " — истифода шудааст" : ""}
-        </option>
-      ))}
-    </select>
+    <Select value={value || "auto"} onValueChange={(v) => onChange(v === "auto" ? "" : v)}>
+      <SelectTrigger className="w-full">
+        <SelectValue placeholder="Автоматӣ" />
+      </SelectTrigger>
+      <SelectContent className="max-h-60 w-full overflow-y-auto">
+        <SelectItem value="auto" className="font-semibold">
+          Автоматӣ
+        </SelectItem>
+        {nums.map((n) => (
+          <SelectItem key={n} value={String(n)} disabled={usedSet.has(n)}>
+            № {n}{usedSet.has(n) ? " — банд аст" : ""}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }
 
