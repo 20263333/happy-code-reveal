@@ -13,7 +13,7 @@ BEGIN
   END IF;
 END $$;
 
--- 2. Add funding_source to expenses if missing
+-- 2. Add funding_source, payment_bank, payment_method to expenses if missing
 DO $$
 BEGIN
   IF NOT EXISTS (
@@ -22,22 +22,38 @@ BEGIN
   ) THEN
     ALTER TABLE public.expenses ADD COLUMN funding_source text DEFAULT 'construction';
   END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'expenses' AND column_name = 'payment_bank'
+  ) THEN
+    ALTER TABLE public.expenses ADD COLUMN payment_bank text;
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'expenses' AND column_name = 'payment_method'
+  ) THEN
+    ALTER TABLE public.expenses ADD COLUMN payment_method text DEFAULT 'cash';
+  END IF;
 END $$;
 
 -- 3. Add expense_id to partner_payouts if missing
 DO $$
 BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM information_schema.columns
-    WHERE table_schema = 'public' AND table_name = 'partner_payouts' AND column_name = 'expense_id'
+  IF EXISTS (
+    SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'partner_payouts'
   ) THEN
-    ALTER TABLE public.partner_payouts ADD COLUMN expense_id uuid REFERENCES public.expenses(id) ON DELETE SET NULL;
+    IF NOT EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'partner_payouts' AND column_name = 'expense_id'
+    ) THEN
+      ALTER TABLE public.partner_payouts ADD COLUMN expense_id uuid REFERENCES public.expenses(id) ON DELETE SET NULL;
+    END IF;
   END IF;
 END $$;
 
 -- 4. Create or update company_telegram_settings table
 CREATE TABLE IF NOT EXISTS public.company_telegram_settings (
-  company_id uuid PRIMARY KEY REFERENCES public.companies(id) ON DELETE CASCADE,
+  company_id uuid PRIMARY KEY,
   bot_token text,
   chat_id text,
   enabled boolean DEFAULT false,
@@ -65,7 +81,7 @@ END $$;
 -- 5. Create telegram_sale_notifications table
 CREATE TABLE IF NOT EXISTS public.telegram_sale_notifications (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  sale_id uuid NOT NULL REFERENCES public.sales(id) ON DELETE CASCADE,
+  sale_id uuid NOT NULL,
   event text NOT NULL,
   chat_id text NOT NULL,
   message_id bigint,
@@ -80,7 +96,7 @@ CREATE INDEX IF NOT EXISTS idx_tg_sale_notifications_sale ON public.telegram_sal
 -- 6. Create telegram_mortgage_notifications table
 CREATE TABLE IF NOT EXISTS public.telegram_mortgage_notifications (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  payment_id uuid NOT NULL REFERENCES public.payments(id) ON DELETE CASCADE,
+  payment_id uuid NOT NULL,
   chat_id text NOT NULL,
   message_id bigint,
   status text NOT NULL DEFAULT 'pending',
@@ -99,15 +115,22 @@ DECLARE
   p_name text;
   f_source text;
 BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'partner_payouts'
+  ) THEN
+    RETURN;
+  END IF;
+
   FOR p IN 
-    SELECT pp.id, pp.company_id, pp.project_id, pp.director_user_id, pp.amount, pp.paid_date, pp.note, pp.created_by,
-           pr.fullname as prof_name, pr.role as prof_role
+    SELECT pp.id, pp.project_id, pp.director_user_id, pp.amount, pp.paid_date, pp.note, pp.created_by,
+           pr.fullname as prof_name,
+           (SELECT ur.role::text FROM public.user_roles ur WHERE ur.user_id = pp.director_user_id LIMIT 1) as prof_role
     FROM public.partner_payouts pp
     LEFT JOIN public.profiles pr ON pr.id = pp.director_user_id
     WHERE pp.expense_id IS NULL AND pp.project_id IS NOT NULL
   LOOP
     p_name := coalesce(p.prof_name, 'Шарик');
-    IF p_name ~* 'фурӯш|фуруш|продаж|sales' OR p.prof_role = 'manager' THEN
+    IF p_name ~* 'фурӯш|фуруш|продаж|sales' OR coalesce(p.prof_role, '') = 'manager' THEN
       f_source := 'partner_sales';
     ELSE
       f_source := 'partner_project';
@@ -137,6 +160,9 @@ BEGIN
 
     UPDATE public.partner_payouts SET expense_id = new_exp_id WHERE id = p.id;
   END LOOP;
+EXCEPTION
+  WHEN OTHERS THEN
+    RAISE NOTICE 'Partner payouts sync skipped: %', SQLERRM;
 END $$;
 
 -- 8. Enable RLS and grants
