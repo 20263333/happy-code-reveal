@@ -1,3 +1,5 @@
+import { SalesTelegramTab } from "@/components/settings/sales-telegram-tab";
+import { MortgageTelegramTab } from "@/components/settings/mortgage-telegram-tab";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
 import { Settings as SettingsIcon, User, KeyRound, FileEdit, MessageSquare, Send } from "lucide-react";
@@ -118,6 +120,8 @@ function SettingsPage() {
       {isOwner && companyId && <KioskSettingsTab />}
       {isOwner && companyId && <ApartmentSyncTab />}
       {isOwner && companyId && <ReceiptSettingsSection companyId={companyId} />}
+      {isOwner && companyId && <SalesTelegramTab />}
+      {isOwner && companyId && <MortgageTelegramTab />}
       {isOwner && companyId && <LocalBackupTab />}
 
 

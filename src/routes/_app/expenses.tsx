@@ -241,7 +241,7 @@ function ExpensesPage() {
       return { count: rows.length, total: rows.reduce((s: number, x: any) => s + Number(x.amount), 0) };
     };
     return [
-      { value: "partner_sales", label: tr("Шарики фуруш"), ...mk("partner_sales") },
+      { value: "partner_sales", label: tr("Шарики фурӯш"), ...mk("partner_sales") },
       { value: "partner_project", label: tr("Шарики Лоиҳа"), ...mk("partner_project") },
       { value: "construction", label: tr("Хазинаи сохтмон"), ...mk("construction") },
     ];

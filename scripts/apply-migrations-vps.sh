@@ -68,6 +68,12 @@ if ! docker exec -i --user root supabase-db psql -v ON_ERROR_STOP=1 -U supabase_
   exit 1
 fi
 
+echo "==> Танзимоти ботҳои Telegram, кортҳои бонк ва тақсимоти хазина"
+if ! docker exec -i --user root supabase-db psql -v ON_ERROR_STOP=1 -U supabase_admin -d postgres < "$DIR/vps-add-telegram-bots-and-funding.sql" >> "$LOG" 2>&1; then
+  echo "ERROR: Танзимоти ботҳои Telegram ва хазина татбиқ нашуд."
+  exit 1
+fi
+
 echo "==> Хатогиҳо (агар бошанд):"
 grep -i '^ERROR' "$LOG" | sort | uniq -c | sort -rn | head -25
 echo "==> Тайёр. Лог: $LOG"

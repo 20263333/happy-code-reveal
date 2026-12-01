@@ -1,3 +1,33 @@
+
+async function resolvePartnerFundingSource(
+  admin: any,
+  directorUserId: string,
+  projectId?: string
+): Promise<{ fundingSource: "partner_sales" | "partner_project"; partnerName: string }> {
+  const { data: prof } = await admin
+    .from("profiles")
+    .select("fullname, role")
+    .eq("id", directorUserId)
+    .maybeSingle();
+  const partnerName = prof?.fullname || "Шарик";
+  let isSales = /фурӯш|фуруш|продаж|sales/i.test(partnerName) || prof?.role === "manager";
+  if (!isSales && projectId) {
+    const { data: share } = await admin
+      .from("partner_shares")
+      .select("note")
+      .eq("project_id", projectId)
+      .eq("director_user_id", directorUserId)
+      .maybeSingle();
+    if (share?.note && /фурӯш|фуруш|продаж|sales/i.test(share.note)) {
+      isSales = true;
+    }
+  }
+  return {
+    fundingSource: isSales ? "partner_sales" : "partner_project",
+    partnerName,
+  };
+}
+
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -150,6 +180,39 @@ export const payPartner = createServerFn({ method: "POST" })
     const companyId = await getProjectCompanyId(supabaseAdmin, data.project_id);
     if (!companyId) throw new Error("Лоиҳа ёфт нашуд");
 
+    const { fundingSource, partnerName } = await resolvePartnerFundingSource(
+      supabaseAdmin,
+      data.director_user_id,
+      data.project_id
+    );
+    const expDesc = data.note
+      ? `Тақсими даромад: ${partnerName} (${data.note})`
+      : `Тақсими даромад ба ${partnerName}`;
+
+    let expenseId: string | null = null;
+    try {
+      const { data: expRow, error: expErr } = await (supabaseAdmin as any)
+        .from("expenses")
+        .insert({
+          project_id: data.project_id,
+          amount: data.amount,
+          category: "other",
+          description: expDesc,
+          employee_name: partnerName,
+          expense_date: data.paid_date ?? new Date().toISOString().slice(0, 10),
+          currency: "TJS",
+          funding_source: fundingSource,
+          created_by: userId,
+        })
+        .select("id")
+        .single();
+      if (!expErr && expRow?.id) {
+        expenseId = expRow.id;
+      }
+    } catch (e) {
+      console.warn("Failed to insert expense for payout:", e);
+    }
+
     const { error } = await (supabaseAdmin as any).from("partner_payouts").insert({
       company_id: companyId,
       project_id: data.project_id,
@@ -158,6 +221,7 @@ export const payPartner = createServerFn({ method: "POST" })
       paid_date: data.paid_date ?? new Date().toISOString().slice(0, 10),
       note: data.note ?? null,
       created_by: userId,
+      expense_id: expenseId,
     });
     if (error) throw new Error(error.message);
     const { pushCompanyPartnersSnapshot } = await import("./distribution-sync.server");
@@ -232,20 +296,55 @@ export const payPartnerCompany = createServerFn({ method: "POST" })
     const total = positive.reduce((s, [, v]) => s + v, 0);
     if (data.amount > total + 0.01) throw new Error("Маблағ аз бақия зиёд аст");
 
+    const { fundingSource, partnerName } = await resolvePartnerFundingSource(
+      admin,
+      data.director_user_id
+    );
+
     let left = data.amount;
     const rows: any[] = [];
     for (const [projectId, bal] of positive) {
       if (left <= 0.009) break;
       const part = Math.min(bal, left);
       left -= part;
+      const partAmt = Math.round(part * 100) / 100;
+
+      let expId: string | null = null;
+      try {
+        const expDesc = data.note
+          ? `Тақсими даромад: ${partnerName} (${data.note})`
+          : `Тақсими даромад ба ${partnerName}`;
+        const { data: expRow, error: expErr } = await (admin as any)
+          .from("expenses")
+          .insert({
+            project_id: projectId,
+            amount: partAmt,
+            category: "other",
+            description: expDesc,
+            employee_name: partnerName,
+            expense_date: data.paid_date ?? new Date().toISOString().slice(0, 10),
+            currency: "TJS",
+            funding_source: fundingSource,
+            created_by: userId,
+          })
+          .select("id")
+          .single();
+        if (!expErr && expRow?.id) {
+          expId = expRow.id;
+        }
+      } catch (e) {
+        console.warn("Failed to create expense for company payout:", e);
+      }
+
       rows.push({
         company_id: companyId,
         project_id: projectId,
         director_user_id: data.director_user_id,
-        amount: Math.round(part * 100) / 100,
+        amount: partAmt,
         paid_date: data.paid_date ?? new Date().toISOString().slice(0, 10),
         note: data.note ?? null,
         created_by: userId,
+        expense_id: expId,
       });
     }
 
@@ -290,9 +389,15 @@ export const deletePartnerPayout = createServerFn({ method: "POST" })
     if (!isOwner && !isAdmin) throw new Error("Танҳо соҳиби ширкат");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: row } = await (supabaseAdmin as any)
-      .from("partner_payouts").select("company_id").eq("id", data.id).maybeSingle();
+      .from("partner_payouts")
+      .select("company_id, expense_id")
+      .eq("id", data.id)
+      .maybeSingle();
     const { error } = await (supabaseAdmin as any).from("partner_payouts").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
+    if (row?.expense_id) {
+      await (supabaseAdmin as any).from("expenses").delete().eq("id", row.expense_id).catch(() => {});
+    }
     if (row?.company_id) {
       const { pushCompanyPartnersSnapshot } = await import("./distribution-sync.server");
       await pushCompanyPartnersSnapshot(supabaseAdmin, row.company_id);

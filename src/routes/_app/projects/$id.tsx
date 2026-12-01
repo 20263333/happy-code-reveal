@@ -1,3 +1,4 @@
+import { notifySaleTelegram } from "@/lib/telegram.functions";
 import { uuid } from "@/lib/uuid";
 import { fixStorageUrl } from "@/lib/storage-url";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -1510,6 +1511,9 @@ function NewClientButton({ projectId, floors, currency, onAdded }: any) {
           : 0,
       } as any).select().single();
       if (sErr) throw sErr;
+      notifySaleTelegram({ data: { sale_id: sale.id, event: "sold" } }).catch((err) => {
+        console.warn("notifySaleTelegram error", err);
+      });
 
 
       if (down > 0) {
@@ -1735,6 +1739,21 @@ function NewClientButton({ projectId, floors, currency, onAdded }: any) {
 }
 
 
+
+const PAYMENT_TAJIK_BANKS = [
+  { id: "dushanbe_city", name: "Душанбе Сити" },
+  { id: "alif", name: "Алиф" },
+  { id: "eskhata", name: "Эсхата" },
+  { id: "amonatbonk", name: "Амонатбонк" },
+];
+
+const PAYMENT_RUSSIAN_BANKS = [
+  { id: "sberbank", name: "Сбербанк" },
+  { id: "tbank", name: "Т-Банк (Тинькофф)" },
+  { id: "vtb", name: "ВТБ" },
+  { id: "alfabank", name: "Альфа-Банк" },
+];
+
 function NewPaymentButton({ sales, projectId, currency, onAdded }: any) {
   const { t } = useT();
   const { isOwner, isAccountant, isManager } = useAuth();
@@ -1744,6 +1763,7 @@ function NewPaymentButton({ sales, projectId, currency, onAdded }: any) {
   const [saleSearch, setSaleSearch] = useState("");
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<"cash" | "card">("cash");
+  const [selectedBank, setSelectedBank] = useState<string>("Душанбе Сити");
   const [note, setNote] = useState("");
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [file, setFile] = useState<File | null>(null);
@@ -1795,7 +1815,7 @@ function NewPaymentButton({ sales, projectId, currency, onAdded }: any) {
 
   const add = useMutation({
     mutationFn: async () => {
-      if (method === "card" && !file) throw new Error(t("payment.receiptRequired"));
+      // receipt is optional
       let receipt_file: string | null = null;
       if (file) {
         const path = `${projectId}/${saleId}/${Date.now()}-${file.name}`;
@@ -1812,7 +1832,8 @@ function NewPaymentButton({ sales, projectId, currency, onAdded }: any) {
         manualCheck = n;
       }
       const payAmt = Number(amount);
-      const { error } = await supabase.from("payments").insert({
+      const chosenBank = method === "card" ? selectedBank : null;
+      const paymentRow: any = {
         sale_id: saleId, amount: payAmt, payment_method: method,
         receipt_file, note: note || null, payment_date: date, currency,
         created_by: user?.id,
@@ -1820,8 +1841,17 @@ function NewPaymentButton({ sales, projectId, currency, onAdded }: any) {
         confirmed_by: payStatus === "confirmed" ? user?.id : null,
         confirmed_at: payStatus === "confirmed" ? new Date().toISOString() : null,
         ...(manualCheck !== null ? { check_number: manualCheck } : {}),
-      } as any);
-      if (error) throw error;
+        ...(chosenBank ? { payment_bank: chosenBank } : {}),
+      };
+      let insRes = await (supabase as any).from("payments").insert(paymentRow);
+      if (insRes.error && (insRes.error.message?.includes("payment_bank") || insRes.error.message?.includes("column"))) {
+        delete paymentRow.payment_bank;
+        if (chosenBank) {
+          paymentRow.note = paymentRow.note ? `${paymentRow.note} [${chosenBank}]` : `[${chosenBank}]`;
+        }
+        insRes = await (supabase as any).from("payments").insert(paymentRow);
+      }
+      if (insRes.error) throw insRes.error;
 
       // Бақияро кам кардан — аввал пардохти ҳамин моҳ пӯшида мешавад, зиёдатӣ бақияро кам мекунад ва моҳҳои боқимонда аз нав ҳисоб мешаванд
       if (recalculateBalance && payAmt > 0) {
@@ -1973,7 +2003,10 @@ function NewPaymentButton({ sales, projectId, currency, onAdded }: any) {
               </button>
               <button
                 type="button"
-                onClick={() => setMethod("card")}
+                onClick={() => {
+                  setMethod("card");
+                  if (!selectedBank) setSelectedBank("Душанбе Сити");
+                }}
                 className={cn(
                   "py-2.5 px-3 rounded-lg text-sm font-medium border text-center transition-all min-w-0 truncate",
                   method === "card"
@@ -1984,12 +2017,66 @@ function NewPaymentButton({ sales, projectId, currency, onAdded }: any) {
                 Бенақд / Безналичные
               </button>
             </div>
+
+            {method === "card" && (
+              <div className="rounded-xl border border-border/60 bg-muted/20 p-3 space-y-3 w-full min-w-0 animate-in fade-in-50 duration-200 mt-2">
+                <div>
+                  <div className="text-xs text-muted-foreground font-medium mb-1.5">
+                    Кортҳои тоҷикӣ
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {PAYMENT_TAJIK_BANKS.map((b) => {
+                      const isSel = selectedBank === b.name;
+                      return (
+                        <button
+                          key={b.id}
+                          type="button"
+                          onClick={() => setSelectedBank(b.name)}
+                          className={cn(
+                            "py-2 px-3 text-xs sm:text-sm rounded-lg border text-center transition-all font-medium truncate",
+                            isSel
+                              ? "bg-[#0088cc] text-white border-[#0088cc] font-semibold shadow-sm"
+                              : "bg-card/70 hover:bg-muted/70 text-foreground border-border/60"
+                          )}
+                        >
+                          {b.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="text-xs text-muted-foreground font-medium mb-1.5">
+                    Кортҳои Русия
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {PAYMENT_RUSSIAN_BANKS.map((b) => {
+                      const isSel = selectedBank === b.name;
+                      return (
+                        <button
+                          key={b.id}
+                          type="button"
+                          onClick={() => setSelectedBank(b.name)}
+                          className={cn(
+                            "py-2 px-3 text-xs sm:text-sm rounded-lg border text-center transition-all font-medium truncate",
+                            isSel
+                              ? "bg-[#0088cc] text-white border-[#0088cc] font-semibold shadow-sm"
+                              : "bg-card/70 hover:bg-muted/70 text-foreground border-border/60"
+                          )}
+                        >
+                          {b.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-sm font-medium">
-              {t("payment.receipt")} {method === "card" && <span className="text-destructive">*</span>}
-            </Label>
+            <Label className="text-sm font-medium">{t("payment.receipt")} (ихтиёрӣ)</Label>
             <Input
               type="file"
               accept=".pdf,image/*"
