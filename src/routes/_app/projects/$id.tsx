@@ -1898,7 +1898,7 @@ function NewPaymentButton({ sales, projectId, currency, onAdded }: any) {
         <DialogHeader className="pb-3">
           <DialogTitle className="text-lg font-semibold">{t("project.newPayment")}</DialogTitle>
         </DialogHeader>
-        <form className="space-y-4 max-w-full" onSubmit={(e) => { e.preventDefault(); add.mutate(); }}>
+        <form className="space-y-4 w-full min-w-0 max-w-full" onSubmit={(e) => { e.preventDefault(); add.mutate(); }}>
           <div className="space-y-1.5">
             <Label className="text-sm font-medium">{t("payment.sale")}</Label>
             {sales.length === 0 ? (
@@ -1907,7 +1907,7 @@ function NewPaymentButton({ sales, projectId, currency, onAdded }: any) {
               </div>
             ) : (
               <Select value={saleId} onValueChange={setSaleId}>
-                <SelectTrigger className="w-full min-w-0 [&>span]:block [&>span]:min-w-0 [&>span]:flex-1 [&>span]:truncate [&>span]:text-left">
+                <SelectTrigger className="w-full min-w-0 overflow-hidden [&>span]:block [&>span]:min-w-0 [&>span]:flex-1 [&>span]:truncate [&>span]:text-left">
                   <SelectValue placeholder="Интихоб кунед…" />
                 </SelectTrigger>
                 <SelectContent className="max-h-72 w-[var(--radix-select-trigger-width)] max-w-[calc(100vw-3rem)]">
@@ -1958,12 +1958,12 @@ function NewPaymentButton({ sales, projectId, currency, onAdded }: any) {
 
           <div className="space-y-1.5">
             <Label className="text-sm font-medium">{t("payment.method")}</Label>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2 w-full min-w-0">
               <button
                 type="button"
                 onClick={() => setMethod("cash")}
                 className={cn(
-                  "py-2.5 px-3 rounded-lg text-sm font-medium border text-center transition-all",
+                  "py-2.5 px-3 rounded-lg text-sm font-medium border text-center transition-all min-w-0 truncate",
                   method === "cash"
                     ? "bg-[#0088cc] hover:bg-[#0077b5] text-white border-[#0088cc] shadow-sm font-semibold"
                     : "bg-card/50 hover:bg-muted/60 text-foreground border-border/70"
@@ -1975,7 +1975,7 @@ function NewPaymentButton({ sales, projectId, currency, onAdded }: any) {
                 type="button"
                 onClick={() => setMethod("card")}
                 className={cn(
-                  "py-2.5 px-3 rounded-lg text-sm font-medium border text-center transition-all",
+                  "py-2.5 px-3 rounded-lg text-sm font-medium border text-center transition-all min-w-0 truncate",
                   method === "card"
                     ? "bg-[#0088cc] hover:bg-[#0077b5] text-white border-[#0088cc] shadow-sm font-semibold"
                     : "bg-card/50 hover:bg-muted/60 text-foreground border-border/70"
@@ -2005,14 +2005,14 @@ function NewPaymentButton({ sales, projectId, currency, onAdded }: any) {
             <Input value={note} onChange={(e) => setNote(e.target.value)} />
           </div>
 
-          <div className="rounded-lg border border-border/60 bg-muted/20 p-2.5 flex items-start gap-2.5">
+          <div className="rounded-lg border border-border/60 bg-muted/20 p-2.5 flex items-start gap-2.5 w-full min-w-0">
             <Checkbox
               id="recalculate-balance"
               checked={recalculateBalance}
               onCheckedChange={(c) => setRecalculateBalance(!!c)}
               className="mt-0.5"
             />
-            <label htmlFor="recalculate-balance" className="text-xs leading-relaxed text-muted-foreground cursor-pointer select-none">
+            <label htmlFor="recalculate-balance" className="text-xs leading-relaxed text-muted-foreground cursor-pointer select-none min-w-0 flex-1 break-words">
               <strong className="text-foreground font-semibold">Бақияро кам кардан</strong> — аввал пардохти ҳамин моҳ пӯшида мешавад, зиёдатӣ бақияро кам мекунад ва моҳҳои боқимонда аз нав ҳисоб мешаванд
             </label>
           </div>
