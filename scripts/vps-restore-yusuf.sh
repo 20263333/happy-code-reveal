@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Binosoz.tj — Барқарорсозии пурраи ширкати «Юсуф Бунёдкор» дар Super Admin ва DB
+# Binosoz.tj — Барқарорсозӣ ва фаъолсозии пурраи ширкати «Юсуф Бунёдкор»
 # ==============================================================================
 set -euo pipefail
 
 TARGET_EMAIL="${1:-directoryusuf@gmail.com}"
+ADMIN_EMAIL="${2:-aliali18122002@gmail.com}"
 
 echo "======================================================================"
-echo "    Binosoz.tj: Барқарорсозии ширкати «Юсуф Бунёдкор» дар Super Admin "
+echo "    Binosoz.tj: Барқарорсозии ширкати «Юсуф Бунёдкор» ва додаҳо"
 echo "======================================================================"
 
 if ! docker ps --format '{{.Names}}' | grep -q "^supabase-db$"; then
@@ -18,7 +19,7 @@ fi
 DB_EXEC="docker exec -i supabase-db psql -U postgres -d postgres"
 
 echo ""
-echo "1. ҲОЛАТИ ҲОЗИРАИ ШИРКАТҲО ДАР БАЗА (public.companies):"
+echo "1. ҲОЛАТИ ҲОЗИРАИ ШИРКАТҲО ДАР БАЗА:"
 echo "----------------------------------------------------------------------"
 $DB_EXEC -c "
 SELECT 
@@ -31,7 +32,7 @@ SELECT
   created_at
 FROM public.companies
 ORDER BY created_at DESC;
-"
+" || true
 
 echo ""
 echo "2. БАРҚАРОРСОЗӢ ВА ФАЪОЛСОЗИИ ШИРКАТИ «ЮСУФ БУНЁДКОР»:"
@@ -40,12 +41,14 @@ echo "----------------------------------------------------------------------"
 $DB_EXEC <<SQL
 DO \$\$
 DECLARE
-  v_company_id uuid := NULL;
+  v_company_id uuid := '16bf3148-b2a1-4fcd-99af-7feb7b3629f3'::uuid;
+  v_alt_cid1 uuid := '16bf3148-b2c2-426f-99af-7feb7b3629f3'::uuid;
+  v_alt_cid2 uuid := '16bf3148-b2c2-4265-837f-12cd7b6e9d57'::uuid;
   v_tariff_id uuid := NULL;
   v_user_id uuid := NULL;
-  v_orphan_cid uuid := NULL;
+  v_admin_id uuid := NULL;
 BEGIN
-  -- А) Тарифи фаъол
+  -- 1. Тарифи фаъол (Премиум)
   SELECT id INTO v_tariff_id FROM public.tariffs WHERE is_active = true LIMIT 1;
   IF v_tariff_id IS NULL THEN
     INSERT INTO public.tariffs (name, price, currency, duration_days, is_active, max_projects, max_staff, max_blocks)
@@ -53,78 +56,71 @@ BEGIN
     RETURNING id INTO v_tariff_id;
   END IF;
 
-  -- Б) Ҷустуҷӯи ширкати «Юсуф Бунёдкор» бо ном ё ID-ҳои маълум
-  SELECT id INTO v_company_id 
-  FROM public.companies 
-  WHERE name ILIKE '%Юсуф%' OR name ILIKE '%Бунёдкор%'
-     OR id IN ('16bf3148-b2a1-4fcd-99af-7feb7b3629f3'::uuid, '16bf3148-b2c2-4265-837f-12cd7b6e9d57'::uuid)
-  LIMIT 1;
+  -- 2. Эҷод ё навсозии ширкат бо ID-и асосӣ
+  INSERT INTO public.companies (
+    id, name, status, is_demo, subscription_tariff_id, subscription_expires_at,
+    max_projects, max_staff, max_blocks, created_at, updated_at
+  ) VALUES (
+    v_company_id, 'Юсуф Бунёдкор', 'active', false, v_tariff_id, now() + interval '5 years',
+    100, 100, 500, now(), now()
+  ) ON CONFLICT (id) DO UPDATE SET
+    name = 'Юсуф Бунёдкор',
+    status = 'active',
+    is_demo = false,
+    subscription_tariff_id = COALESCE(public.companies.subscription_tariff_id, v_tariff_id),
+    subscription_expires_at = now() + interval '5 years',
+    max_projects = GREATEST(COALESCE(public.companies.max_projects, 0), 100),
+    max_staff = GREATEST(COALESCE(public.companies.max_staff, 0), 100),
+    max_blocks = GREATEST(COALESCE(public.companies.max_blocks, 0), 500),
+    updated_at = now();
 
-  -- В) Агар дар companies набошад, ҷустуҷӯи company_id дар лоиҳаҳо (projects)
-  IF v_company_id IS NULL THEN
-    SELECT company_id INTO v_orphan_cid 
-    FROM public.projects 
-    WHERE (name ILIKE '%Юсуф%' OR name ILIKE '%Блок%') 
-      AND company_id IS NOT NULL 
-    LIMIT 1;
+  -- Агар ширкат бо номи «Юсуф Бунёдкор» бо ID-и дигар мавҷуд бошад, онро ҳам фаъол мекунем
+  UPDATE public.companies
+  SET 
+    status = 'active',
+    is_demo = false,
+    subscription_expires_at = now() + interval '5 years',
+    updated_at = now()
+  WHERE (name ILIKE '%Юсуф%' OR name ILIKE '%Бунёдкор%');
 
-    IF v_orphan_cid IS NOT NULL THEN
-      v_company_id := v_orphan_cid;
-      RAISE NOTICE 'Ширкат аз руи лоиҳаҳо ёфт шуд: %', v_company_id;
-      
-      INSERT INTO public.companies (
-        id, name, status, is_demo, subscription_tariff_id, subscription_expires_at,
-        max_projects, max_staff, max_blocks, created_at, updated_at
-      ) VALUES (
-        v_company_id, 'Юсуф Бунёдкор', 'active', false, v_tariff_id, now() + interval '5 years',
-        100, 100, 500, now(), now()
-      ) ON CONFLICT (id) DO UPDATE SET
-        name = 'Юсуф Бунёдкор',
-        status = 'active',
-        is_demo = false,
-        subscription_expires_at = now() + interval '5 years',
-        updated_at = now();
-    ELSE
-      -- Эҷоди мустақим бо ID-и маълум
-      v_company_id := '16bf3148-b2a1-4fcd-99af-7feb7b3629f3'::uuid;
-      INSERT INTO public.companies (
-        id, name, status, is_demo, subscription_tariff_id, subscription_expires_at,
-        max_projects, max_staff, max_blocks, created_at, updated_at
-      ) VALUES (
-        v_company_id, 'Юсуф Бунёдкор', 'active', false, v_tariff_id, now() + interval '5 years',
-        100, 100, 500, now(), now()
-      ) ON CONFLICT (id) DO UPDATE SET
-        name = 'Юсуф Бунёдкор',
-        status = 'active',
-        is_demo = false,
-        subscription_expires_at = now() + interval '5 years',
-        updated_at = now();
-    END IF;
-  ELSE
-    -- Навсозии ширкати мавҷуда: муҳим аст, ки is_demo = false бошад!
-    UPDATE public.companies
-    SET 
-      name = 'Юсуф Бунёдкор',
-      status = 'active',
-      is_demo = false,
-      subscription_tariff_id = COALESCE(subscription_tariff_id, v_tariff_id),
-      subscription_expires_at = now() + interval '5 years',
-      max_projects = GREATEST(COALESCE(max_projects, 0), 100),
-      max_staff = GREATEST(COALESCE(max_staff, 0), 100),
-      max_blocks = GREATEST(COALESCE(max_blocks, 0), 500),
-      updated_at = now()
-    WHERE id = v_company_id;
-  END IF;
+  RAISE NOTICE 'Ширкати «Юсуф Бунёдкор» бо ID=% фаъол ва барқарор карда шуд.', v_company_id;
 
-  RAISE NOTICE 'Ширкати «Юсуф Бунёдкор» бо ID=% комилан барқарор ва фаъол шуд.', v_company_id;
-
-  -- Г) Бозгардонидани лоиҳаҳо ба ин ширкат (агар ҷудо шуда бошанд)
+  -- 3. Пайвасти тамоми лоиҳаҳо (projects) ба ширкат
   UPDATE public.projects 
   SET company_id = v_company_id 
-  WHERE (name ILIKE '%Юсуф%' OR name ILIKE '%Блок%') 
-    AND (company_id IS NULL OR company_id != v_company_id);
+  WHERE company_id IN (v_company_id, v_alt_cid1, v_alt_cid2)
+     OR name ILIKE '%Юсуф%' 
+     OR name ILIKE '%Блок%';
 
-  -- Д) Пайваст кардани соҳиб бо почтаи $TARGET_EMAIL
+  -- 4. Пайвасти фурӯшҳо (sales)
+  UPDATE public.sales
+  SET company_id = v_company_id
+  WHERE company_id IN (v_company_id, v_alt_cid1, v_alt_cid2)
+     OR project_id IN (SELECT id FROM public.projects WHERE company_id = v_company_id);
+
+  -- 5. Пайвасти муштариён (customers)
+  UPDATE public.customers
+  SET company_id = v_company_id
+  WHERE company_id IN (v_company_id, v_alt_cid1, v_alt_cid2)
+     OR id IN (
+       SELECT DISTINCT customer_id FROM public.sales 
+       WHERE company_id = v_company_id AND customer_id IS NOT NULL
+     );
+
+  -- 6. Пайвасти хароҷотҳо (expenses)
+  UPDATE public.expenses
+  SET company_id = v_company_id
+  WHERE company_id IN (v_company_id, v_alt_cid1, v_alt_cid2)
+     OR project_id IN (SELECT id FROM public.projects WHERE company_id = v_company_id);
+
+  -- 7. Пайвасти кормандон ва дастаи фурӯш
+  IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'sales_team_members') THEN
+    UPDATE public.sales_team_members
+    SET company_id = v_company_id
+    WHERE company_id IN (v_company_id, v_alt_cid1, v_alt_cid2);
+  END IF;
+
+  -- 8. Пайвасти соҳиби ширкат (owner)
   SELECT id INTO v_user_id FROM auth.users WHERE lower(email) = lower('$TARGET_EMAIL') LIMIT 1;
   IF v_user_id IS NOT NULL THEN
     UPDATE public.companies SET owner_user_id = v_user_id WHERE id = v_company_id;
@@ -142,23 +138,30 @@ BEGIN
     SET email_confirmed_at = COALESCE(email_confirmed_at, now())
     WHERE id = v_user_id;
 
-    RAISE NOTICE 'Корбар % (%) ҳамчун соҳиби ширкат сабт шуд.', '$TARGET_EMAIL', v_user_id;
+    RAISE NOTICE 'Корбар % (%) соҳиби ширкати «Юсуф Бунёдкор» таъин шуд.', '$TARGET_EMAIL', v_user_id;
   ELSE
-    RAISE NOTICE 'Корбар бо почтаи % дар auth.users ёфт нашуд. Танҳо ширкат фаъол шуд.', '$TARGET_EMAIL';
+    RAISE NOTICE 'Огоҳӣ: Корбар бо эмейли % дар auth.users ёфт нашуд. Танҳо ширкат фаъол шуд.', '$TARGET_EMAIL';
   END IF;
 
-  -- Е) Боварӣ ҳосил кардан, ки Super Admin тамоми ширкатҳоро дида метавонад (RLS)
-  -- Иловаи корбарони админ ба platform_admins
-  INSERT INTO public.platform_admins (user_id)
-  SELECT id FROM auth.users 
-  WHERE lower(email) IN ('aliali18122002@gmail.com', 'admin@binosoz.tj')
-  ON CONFLICT (user_id) DO NOTHING;
+  -- 9. Танзими ҳуқуқи Super Admin (platform_admins)
+  SELECT id INTO v_admin_id FROM auth.users WHERE lower(email) = lower('$ADMIN_EMAIL') LIMIT 1;
+  IF v_admin_id IS NOT NULL THEN
+    INSERT INTO public.platform_admins (user_id)
+    VALUES (v_admin_id)
+    ON CONFLICT (user_id) DO NOTHING;
+
+    INSERT INTO public.user_roles (user_id, role)
+    VALUES (v_admin_id, 'superadmin')
+    ON CONFLICT (user_id, role) DO NOTHING;
+
+    RAISE NOTICE 'Администратор % (%) ба platform_admins пайваст карда шуд.', '$ADMIN_EMAIL', v_admin_id;
+  END IF;
 
 END \$\$;
 SQL
 
 echo ""
-echo "3. РӮЙХАТИ ШИРКАТҲО БАЪД АЗ БАРҚАРОРСОЗӢ:"
+echo "3. РӮЙХАТИ ШИРКАТҲО БАЪДИ БАРҚАРОРСОЗӢ:"
 echo "----------------------------------------------------------------------"
 $DB_EXEC -c "
 SELECT 
@@ -171,25 +174,35 @@ SELECT
   c.subscription_expires_at
 FROM public.companies c
 LEFT JOIN auth.users u ON u.id = c.owner_user_id
-ORDER BY c.created_at DESC;
+WHERE c.name ILIKE '%Юсуф%' OR c.id = '16bf3148-b2a1-4fcd-99af-7feb7b3629f3';
 "
 
 echo ""
-echo "4. РӮЙХАТИ ЛОИҲАҲО ВА КВАРТИРАҲОИ ОНҲО:"
+echo "4. ЛОИҲАҲО, БЛОКҲО ВА КВАРТИРАҲОИ ШИРКАТИ «ЮСУФ БУНЁДКОР»:"
 echo "----------------------------------------------------------------------"
 $DB_EXEC -c "
 SELECT 
-  p.id, 
+  p.id AS project_id, 
   p.name AS project_name, 
   c.name AS company_name, 
-  (SELECT COUNT(*) FROM public.apartments a WHERE a.project_id = p.id) AS apartments_count
+  (SELECT COUNT(*) FROM public.apartments a WHERE a.project_id = p.id) AS apartments_count,
+  (SELECT COUNT(*) FROM public.sales s WHERE s.project_id = p.id) AS sales_count
 FROM public.projects p
-LEFT JOIN public.companies c ON c.id = p.company_id
+JOIN public.companies c ON c.id = p.company_id
+WHERE c.id = '16bf3148-b2a1-4fcd-99af-7feb7b3629f3'
 ORDER BY p.created_at DESC;
 "
 
 echo ""
+echo "5. МУШТАРИЁНИ ПАЙВАСТШУДА:"
+echo "----------------------------------------------------------------------"
+$DB_EXEC -c "
+SELECT COUNT(*) AS total_customers 
+FROM public.customers 
+WHERE company_id = '16bf3148-b2a1-4fcd-99af-7feb7b3629f3';
+"
+
+echo ""
 echo "======================================================================"
-echo "[ТАЙЁР] Ширкати «Юсуф Бунёдкор» бомуваффақият барқарор ва фаъол шуд!"
-echo "Дар саҳифаи Super Admin (Ширкатҳо) ҳоло ҳамаи ширкатҳо бояд намоён бошанд."
+echo "[ТАЙЁР] Ширкати «Юсуф Бунёдкор» бо тамоми лоиҳаҳо, блокҳо, хонаҳо ва муштариён барқарор ва фаъол шуд!"
 echo "======================================================================"
