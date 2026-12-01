@@ -74,7 +74,7 @@ BEGIN
     max_blocks = GREATEST(COALESCE(public.companies.max_blocks, 0), 500),
     updated_at = now();
 
-  -- Агар ширкат бо номи «Юсуф Бунёдкор» бо ID-и дигар мавҷуд бошад, онро ҳам фаъол мекунем
+  -- Агар сабти дигаре бо ин ном бошад, онро ҳам фаъол мекунем
   UPDATE public.companies
   SET 
     status = 'active',
@@ -107,13 +107,16 @@ BEGIN
        WHERE company_id = v_company_id AND customer_id IS NOT NULL
      );
 
-  -- 6. Пайвасти хароҷотҳо (expenses)
-  UPDATE public.expenses
-  SET company_id = v_company_id
-  WHERE company_id IN (v_company_id, v_alt_cid1, v_alt_cid2)
-     OR project_id IN (SELECT id FROM public.projects WHERE company_id = v_company_id);
+  -- 6. Пайвасти хароҷотҳо (expenses) - танҳо агар сутуни company_id дар ҷадвал бошад
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns 
+    WHERE table_schema = 'public' AND table_name = 'expenses' AND column_name = 'company_id'
+  ) THEN
+    EXECUTE 'UPDATE public.expenses SET company_id = $1 WHERE company_id IN ($1, $2, $3) OR project_id IN (SELECT id FROM public.projects WHERE company_id = $1)'
+    USING v_company_id, v_alt_cid1, v_alt_cid2;
+  END IF;
 
-  -- 7. Пайвасти кормандон ва дастаи фурӯш
+  -- 7. Пайвасти кормандон ва дастаи фурӯш (агар ҷадвал бошад)
   IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'sales_team_members') THEN
     UPDATE public.sales_team_members
     SET company_id = v_company_id
@@ -125,11 +128,13 @@ BEGIN
   IF v_user_id IS NOT NULL THEN
     UPDATE public.companies SET owner_user_id = v_user_id WHERE id = v_company_id;
 
-    INSERT INTO public.profiles (id, company_id, role, updated_at)
-    VALUES (v_user_id, v_company_id, 'owner', now())
+    -- Дар profiles майдони role вуҷуд надорад, нақшҳо дар user_roles нигоҳ дошта мешаванд
+    INSERT INTO public.profiles (id, company_id, updated_at)
+    VALUES (v_user_id, v_company_id, now())
     ON CONFLICT (id) DO UPDATE 
-    SET company_id = v_company_id, role = 'owner', updated_at = now();
+    SET company_id = v_company_id, updated_at = now();
 
+    -- Нақши owner дар user_roles
     INSERT INTO public.user_roles (user_id, role)
     VALUES (v_user_id, 'owner')
     ON CONFLICT (user_id, role) DO NOTHING;
@@ -149,10 +154,6 @@ BEGIN
     INSERT INTO public.platform_admins (user_id)
     VALUES (v_admin_id)
     ON CONFLICT (user_id) DO NOTHING;
-
-    INSERT INTO public.user_roles (user_id, role)
-    VALUES (v_admin_id, 'superadmin')
-    ON CONFLICT (user_id, role) DO NOTHING;
 
     RAISE NOTICE 'Администратор % (%) ба platform_admins пайваст карда шуд.', '$ADMIN_EMAIL', v_admin_id;
   END IF;
