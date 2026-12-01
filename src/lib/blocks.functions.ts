@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 // A "block" is a child project (sub-project) of a top-level project (ЖК).
-const CreateBlockSchema = z.object({
+export const CreateBlockSchema = z.object({
   parent_id: z.string().uuid(),
   name: z.string().min(1).max(150),
   location: z.string().max(255).optional().nullable(),
@@ -15,8 +15,48 @@ const CreateBlockSchema = z.object({
   commercial_floors: z.number().int().min(0).max(50).default(0),
   shops_per_floor: z.number().int().min(1).max(200).default(1),
   apartment_areas: z.array(z.number().min(0)).optional().default([]),
+  apartment_rooms: z.array(z.union([z.number().int().min(0).max(50), z.null()]).optional()).optional().default([]),
   shop_area: z.number().min(0).optional().default(0),
 });
+
+export function buildBlockApartmentRows(params: {
+  projectId: string;
+  floors: { id: string; floor_number: number }[];
+  startFloor: number;
+  commercialFloors: number;
+  shopsPerFloor: number;
+  apartmentsPerFloor: number;
+  apartmentAreas?: number[];
+  apartmentRooms?: (number | null | undefined)[];
+  shopArea?: number;
+}) {
+  let apartmentNumber = 1;
+  let shopNumber = 1;
+  const commercialMax = params.startFloor + params.commercialFloors - 1;
+  return [...params.floors]
+    .sort((a, b) => a.floor_number - b.floor_number)
+    .flatMap((floor) => {
+      const isShop = floor.floor_number <= commercialMax;
+      const count = isShop ? params.shopsPerFloor : params.apartmentsPerFloor;
+      return Array.from({ length: count }, (_, aptIdx) => {
+        const area = isShop
+          ? (params.shopArea || 0)
+          : (params.apartmentAreas?.[aptIdx] || 0);
+        const rawRooms = isShop ? null : params.apartmentRooms?.[aptIdx];
+        const rooms = rawRooms && Number(rawRooms) > 0 ? Math.round(Number(rawRooms)) : null;
+        return {
+          project_id: params.projectId,
+          floor_id: floor.id,
+          apartment_number: isShop ? `М-${shopNumber++}` : String(apartmentNumber++),
+          area: area,
+          rooms: rooms,
+          price: 0,
+          price_per_sqm: 0,
+          status: "empty" as const,
+        };
+      });
+    });
+}
 
 const ProjectIdSchema = z.object({ project_id: z.string().uuid() });
 
@@ -109,29 +149,17 @@ export const createBlock = createServerFn({ method: "POST" })
       throw new Error(`Ошёнаҳо сохта нашуданд: ${floorsError?.message ?? "Хатои номаълум"}`);
     }
 
-    let apartmentNumber = 1;
-    let shopNumber = 1;
-    const commercialMax = data.start_floor + data.commercial_floors - 1;
-    const apartmentRows = [...floors]
-      .sort((a: any, b: any) => a.floor_number - b.floor_number)
-      .flatMap((floor: any) => {
-        const isShop = floor.floor_number <= commercialMax;
-        const count = isShop ? data.shops_per_floor : data.apartments_per_floor;
-        return Array.from({ length: count }, (_, aptIdx) => {
-          const area = isShop
-            ? (data.shop_area || 0)
-            : (data.apartment_areas?.[aptIdx] || 0);
-          return {
-            project_id: created.id,
-            floor_id: floor.id,
-            apartment_number: isShop ? `М-${shopNumber++}` : String(apartmentNumber++),
-            area: area,
-            price: 0,
-            price_per_sqm: 0,
-            status: "empty",
-          };
-        });
-      });
+    const apartmentRows = buildBlockApartmentRows({
+      projectId: created.id,
+      floors: floors as any,
+      startFloor: data.start_floor,
+      commercialFloors: data.commercial_floors,
+      shopsPerFloor: data.shops_per_floor,
+      apartmentsPerFloor: data.apartments_per_floor,
+      apartmentAreas: data.apartment_areas,
+      apartmentRooms: data.apartment_rooms,
+      shopArea: data.shop_area,
+    });
 
     for (let index = 0; index < apartmentRows.length; index += 500) {
       const { error: apartmentsError } = await admin

@@ -655,7 +655,7 @@ function ApartmentCell({ apt, canEdit, buyerName, onChange }: any) {
     <>
       <button onClick={() => setOpen(true)} className={cn("rounded-lg border p-3 text-left transition hover:scale-[1.02] hover:shadow-md", meta.color)}>
         <p className="text-xs font-medium opacity-80">№ {apt.apartment_number}</p>
-        <p className="mt-1 text-sm font-semibold">{apt.area} м²</p>
+        <p className="mt-1 text-sm font-semibold">{apt.rooms ? `${apt.rooms}-ҳуҷра · ` : ""}{apt.area} м²</p>
         <p className="text-[10px] uppercase tracking-wider opacity-70">{t(meta.labelKey as any)}</p>
         {owner ? (
           <p className="mt-1 truncate text-[10px] font-medium opacity-80" title={owner}>
@@ -715,10 +715,14 @@ function ShahmatkaGrid({ floors, aptFilter, projectId, canEdit, buyers, onChange
                             bg,
                             dim && "opacity-25"
                           )}
-                          title={`№ ${apt.apartment_number} · ${apt.area} м²`}
+                          title={`№ ${apt.apartment_number}${apt.rooms ? ` · ${apt.rooms}-ҳуҷра` : ""} · ${apt.area} м²`}
                         >
                           <div>№{apt.apartment_number}</div>
-                          {apt.area ? <div className="mt-1 text-sm font-medium opacity-90">{apt.area}м²</div> : null}
+                          {apt.rooms || apt.area ? (
+                            <div className="mt-1 text-xs font-medium opacity-90">
+                              {apt.rooms ? `${apt.rooms}ҳ ` : ""}{apt.area ? `${apt.area}м²` : ""}
+                            </div>
+                          ) : null}
                           {(() => {
                             const owner = apt.is_historical ? (apt.historical_owner || "Архив") : buyers?.[apt.id];
                             return owner ? (
@@ -758,6 +762,7 @@ function ApartmentDetailDialog({ apt, canEdit, onClose }: any) {
       : (Number(apt.area) > 0 ? Math.round((Number(apt.price) / Number(apt.area)) * 100) / 100 : 0)),
   );
   const [area, setArea] = useState(String(apt.area));
+  const [rooms, setRooms] = useState<string>(apt.rooms != null ? String(apt.rooms) : "");
   const [apartmentNumber, setApartmentNumber] = useState(String(apt.apartment_number ?? ""));
   const [planFile, setPlanFile] = useState<File | null>(null);
   const [tourUrl, setTourUrl] = useState<string>(apt.tour_url ?? "");
@@ -801,6 +806,7 @@ function ApartmentDetailDialog({ apt, canEdit, onClose }: any) {
         price_per_sqm: Number(pricePerSqm || 0),
         price: totalPrice,
         area: Number(area),
+        rooms: rooms && Number(rooms) > 0 ? Math.round(Number(rooms)) : null,
         apartment_number: apartmentNumber.trim(),
         plan_image_path: newPath,
         tour_url: tourUrl || null,
@@ -852,8 +858,9 @@ function ApartmentDetailDialog({ apt, canEdit, onClose }: any) {
             {planFile && <p className="text-xs text-muted-foreground">{planFile.name}</p>}
           </div>
         )}
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="space-y-1.5"><Label>{t("apt.number")}</Label><Input value={apartmentNumber} onChange={(e) => setApartmentNumber(e.target.value)} disabled={!isOwner || !canEdit} /></div>
+          <div className="space-y-1.5"><Label>{t("apt.rooms")}</Label><Input type="number" min="1" max="20" value={rooms} onChange={(e) => setRooms(e.target.value)} disabled={!isOwner || !canEdit} /></div>
           <div className="space-y-1.5"><Label>{t("apt.area")}</Label><Input type="number" step="0.01" value={area} onChange={(e) => setArea(e.target.value)} disabled={!isOwner || !canEdit} /></div>
           <div className="space-y-1.5"><Label>{t("apt.pricePerSqm")}</Label><Input type="number" step="0.01" value={pricePerSqm} onChange={(e) => setPricePerSqm(e.target.value)} disabled={!isOwner || !canEdit} /></div>
         </div>
@@ -1016,6 +1023,7 @@ function AddBlockButton({ parentId, onAdded }: { parentId: string; onAdded: () =
   const [shopsPerFloor, setShopsPerFloor] = useState("1");
   const [shopArea, setShopArea] = useState("");
   const [aptAreas, setAptAreas] = useState<string[]>([""]);
+  const [aptRooms, setAptRooms] = useState<string[]>([""]);
   const createFn = useServerFn(createBlock);
 
   const isCommercial = commercialType !== "none";
@@ -1026,6 +1034,10 @@ function AddBlockButton({ parentId, onAdded }: { parentId: string; onAdded: () =
   const add = useMutation({
     mutationFn: async () => {
       const parsedAreas = Array.from({ length: aptCount }, (_, i) => Number(aptAreas[i]) || 0);
+      const parsedRooms = Array.from({ length: aptCount }, (_, i) => {
+        const v = Number(aptRooms[i]);
+        return v && v > 0 ? Math.round(v) : null;
+      });
       return await createFn({
         data: {
           parent_id: parentId,
@@ -1038,6 +1050,7 @@ function AddBlockButton({ parentId, onAdded }: { parentId: string; onAdded: () =
           commercial_floors: Math.min(commFloorsNum, Number(floorCount)),
           shops_per_floor: Math.max(1, Number(shopsPerFloor) || 1),
           apartment_areas: parsedAreas,
+          apartment_rooms: parsedRooms,
           shop_area: Number(shopArea) || 0,
         },
       });
@@ -1055,6 +1068,7 @@ function AddBlockButton({ parentId, onAdded }: { parentId: string; onAdded: () =
       setShopsPerFloor("1");
       setShopArea("");
       setAptAreas([""]);
+      setAptRooms([""]);
       onAdded();
     },
     onError: (e: any) => toast.error(e?.message || "Хатогӣ"),
@@ -1062,7 +1076,7 @@ function AddBlockButton({ parentId, onAdded }: { parentId: string; onAdded: () =
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild><Button><Plus className="mr-2 h-4 w-4" />Блок илова кардан</Button></DialogTrigger>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[550px]">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[620px]">
         <DialogHeader><DialogTitle>Блоки нав</DialogTitle></DialogHeader>
         <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); add.mutate(); }}>
           <div className="space-y-1.5"><Label>Номи блок</Label><Input required value={name} onChange={(e) => setName(e.target.value)} placeholder="Блоки 1" /></div>
@@ -1087,33 +1101,68 @@ function AddBlockButton({ parentId, onAdded }: { parentId: string; onAdded: () =
                     while (next.length < newCount) next.push("");
                     return next.slice(0, newCount);
                   });
+                  setAptRooms((prev) => {
+                    const next = [...prev];
+                    while (next.length < newCount) next.push("");
+                    return next.slice(0, newCount);
+                  });
                 }}
               />
             </div>
           </div>
 
-          <div className="rounded-md border border-border bg-muted/20 p-3 space-y-2">
-            <div className="flex items-center justify-between">
-              <Label className="text-sm font-medium">Масоҳати хонаҳои як ошёна (м²)</Label>
-              <span className="text-xs text-muted-foreground">Ба ҳамаи ошёнаҳо гузошта мешавад</span>
+          <div className="rounded-md border border-border bg-muted/20 p-3 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-1">
+              <div>
+                <Label className="text-sm font-medium">Масоҳат ва шумораи ҳуҷраҳои як ошёна</Label>
+                <p className="text-xs text-muted-foreground">Ба ҳамаи ошёнаҳо ба таври худкор гузошта мешавад</p>
+              </div>
             </div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 max-h-48 overflow-y-auto p-1">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 max-h-56 overflow-y-auto p-1">
               {Array.from({ length: Math.min(aptCount, 50) }, (_, i) => (
-                <div key={i} className="space-y-1">
-                  <Label className="text-xs text-muted-foreground">Хонаи {i + 1} (м²)</Label>
-                  <Input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    placeholder="0"
-                    value={aptAreas[i] ?? ""}
-                    onChange={(e) => {
-                      const next = [...aptAreas];
-                      while (next.length <= i) next.push("");
-                      next[i] = e.target.value;
-                      setAptAreas(next);
-                    }}
-                  />
+                <div key={i} className="rounded-lg border border-border/70 bg-card/70 p-2.5 space-y-1.5 shadow-sm">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-foreground">Хонаи {i + 1}</span>
+                    <span className="text-[11px] text-muted-foreground font-medium">
+                      {aptRooms[i] ? `${aptRooms[i]}-ҳуҷрагӣ` : ""} {aptAreas[i] ? `· ${aptAreas[i]} м²` : ""}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="space-y-1">
+                      <Label className="text-[11px] text-muted-foreground">Масоҳат (м²)</Label>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        placeholder="0"
+                        value={aptAreas[i] ?? ""}
+                        onChange={(e) => {
+                          const next = [...aptAreas];
+                          while (next.length <= i) next.push("");
+                          next[i] = e.target.value;
+                          setAptAreas(next);
+                        }}
+                        className="h-8 text-xs"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-[11px] text-muted-foreground">Ҳуҷраҳо</Label>
+                      <Input
+                        type="number"
+                        min="1"
+                        max="20"
+                        placeholder="1, 2, 3..."
+                        value={aptRooms[i] ?? ""}
+                        onChange={(e) => {
+                          const next = [...aptRooms];
+                          while (next.length <= i) next.push("");
+                          next[i] = e.target.value;
+                          setAptRooms(next);
+                        }}
+                        className="h-8 text-xs"
+                      />
+                    </div>
+                  </div>
                 </div>
               ))}
             </div>
