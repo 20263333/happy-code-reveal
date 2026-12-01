@@ -1357,8 +1357,18 @@ function NewClientButton({ projectId, floors, currency, onAdded }: any) {
   const basePerM2 = aptArea > 0 ? Math.round((Number(selectedApt?.price ?? 0) / aptArea) * 100) / 100 : 0;
 
   useEffect(() => {
-    if (selectedApt) setSalePricePerM2(String(basePerM2 || ""));
-    else setSalePricePerM2("");
+    if (selectedApt) {
+      setSalePricePerM2(String(basePerM2 || ""));
+      if (plan === "cash") {
+        const calculatedPrice = aptArea > 0 && basePerM2 > 0
+          ? Math.round(aptArea * basePerM2 * 100) / 100
+          : Number(selectedApt?.price ?? 0);
+        setDownPayment(calculatedPrice > 0 ? String(calculatedPrice) : "");
+      }
+    } else {
+      setSalePricePerM2("");
+      if (plan === "cash") setDownPayment("");
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [apartmentId]);
 
@@ -1366,8 +1376,11 @@ function NewClientButton({ projectId, floors, currency, onAdded }: any) {
   const price = aptArea > 0 && perM2 > 0
     ? Math.round(aptArea * perM2 * 100) / 100
     : Number(selectedApt?.price ?? 0);
-  const down = Number(downPayment || 0);
-  const months = plan === "cash" ? 0 : plan === "custom" ? Math.max(0, Math.floor(Number(customMonths || 0))) : Number(plan);
+  const isCash = plan === "cash";
+  const down = isCash
+    ? (downPayment !== "" && Number(downPayment) > 0 ? Number(downPayment) : price)
+    : Number(downPayment || 0);
+  const months = isCash ? 0 : plan === "custom" ? Math.max(0, Math.floor(Number(customMonths || 0))) : Number(plan);
   const remaining = Math.max(price - down, 0);
   const monthly = months > 0 && remaining > 0 ? remaining / months : 0;
 
@@ -1488,6 +1501,9 @@ function NewClientButton({ projectId, floors, currency, onAdded }: any) {
         finalSaleNumber = await getNextSaleNumber(supabase, { companyId, projectId });
       }
 
+      const payStatus = staffOnly ? "pending" : "confirmed";
+      const initialPaid = payStatus === "confirmed" ? down : 0;
+
       const { data: sale, error: sErr } = await supabase.from("sales").insert({
         company_id: companyId,
         project_id: projectId,
@@ -1497,7 +1513,7 @@ function NewClientButton({ projectId, floors, currency, onAdded }: any) {
         area_snapshot: aptArea || null,
         base_price_per_m2: basePerM2 || null,
         sale_price_per_m2: perM2 || basePerM2 || null,
-        paid_amount: 0,
+        paid_amount: initialPaid,
         payment_deadline: computedDeadline,
         installment_months: months,
         created_by: user?.id,
@@ -1509,6 +1525,7 @@ function NewClientButton({ projectId, floors, currency, onAdded }: any) {
         commission_amount: selectedManager
           ? Math.round(price * Number(selectedManager.percent || 0)) / 100
           : 0,
+        status: remaining <= 0 ? "completed" : "active",
       } as any).select().single();
       if (sErr) throw sErr;
       notifySaleTelegram({ data: { sale_id: sale.id, event: "sold" } }).catch((err) => {
@@ -1517,10 +1534,10 @@ function NewClientButton({ projectId, floors, currency, onAdded }: any) {
 
 
       if (down > 0) {
-        const payStatus = staffOnly ? "pending" : "confirmed";
         const { error: pErr } = await supabase.from("payments").insert({
           sale_id: sale.id, amount: down, payment_method: "cash",
-          note: "Первый взнос", created_by: user?.id, currency,
+          note: isCash ? "Пардохти 100% (пурра)" : "Первый взнос",
+          created_by: user?.id, currency,
           payment_date: saleDate,
           created_at: saleDate ? new Date(saleDate + "T12:00:00Z").toISOString() : new Date().toISOString(),
           status: payStatus,
@@ -1675,11 +1692,18 @@ function NewClientButton({ projectId, floors, currency, onAdded }: any) {
             </Select>
           </div>
           <div className="space-y-1.5 col-span-2">
-            <Label>Срок рассрочки</Label>
-            <Select value={plan} onValueChange={(v: any) => setPlan(v)}>
+            <Label>Тарзи пардохт (Срок рассрочки)</Label>
+            <Select value={plan} onValueChange={(v: any) => {
+              setPlan(v);
+              if (v === "cash") {
+                if (price > 0) setDownPayment(String(price));
+              } else if (plan === "cash") {
+                setDownPayment("");
+              }
+            }}>
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="cash">Наличными (полностью)</SelectItem>
+                <SelectItem value="cash">Наличными (100% полностью)</SelectItem>
                 <SelectItem value="6">Рассрочка 6 месяцев (полгода)</SelectItem>
                 <SelectItem value="12">Рассрочка 12 месяцев (1 год)</SelectItem>
                 <SelectItem value="18">Рассрочка 18 месяцев (1.5 года)</SelectItem>
@@ -1695,8 +1719,26 @@ function NewClientButton({ projectId, floors, currency, onAdded }: any) {
               <Input type="number" min="1" max="120" placeholder="например 8" value={customMonths} onChange={(e) => setCustomMonths(e.target.value)} />
             </div>
           )}
-          <div className="space-y-1.5"><Label>{t("client.downPayment")} (первый взнос)</Label><Input type="number" value={downPayment} onChange={(e) => setDownPayment(e.target.value)} /></div>
-          <div className="space-y-1.5"><Label>{t("client.deadline")} (1-й платёж)</Label><Input type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} /></div>
+          <div className={isCash ? "space-y-1.5 col-span-2" : "space-y-1.5"}>
+            <Label>{isCash ? "Маблағи пардохт (100% пурра)" : `${t("client.downPayment")} (первый взнос)`}</Label>
+            <Input
+              type="number"
+              placeholder={isCash && price > 0 ? String(price) : "0"}
+              value={downPayment}
+              onChange={(e) => setDownPayment(e.target.value)}
+            />
+            {isCash && (
+              <p className="text-[11px] text-muted-foreground">
+                Ҳангоми 100% хона пурра пардохтшуда ҳисоб мешавад ({price.toLocaleString()} {currency}).
+              </p>
+            )}
+          </div>
+          {!isCash && (
+            <div className="space-y-1.5">
+              <Label>{t("client.deadline")} (1-й платёж)</Label>
+              <Input type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} />
+            </div>
+          )}
 
           {selectedApt && (
             <div className="space-y-1.5 col-span-2">
@@ -1718,8 +1760,14 @@ function NewClientButton({ projectId, floors, currency, onAdded }: any) {
                 </div>
               )}
               <div className="flex justify-between border-t border-border pt-1 mt-1"><span>Итоговая стоимость:</span><b>{price.toLocaleString()} {currency}</b></div>
-              <div className="flex justify-between"><span>Первый взнос:</span><b>{down.toLocaleString()} {currency}</b></div>
-              <div className="flex justify-between text-destructive"><span>Остаток долга:</span><b>{remaining.toLocaleString()} {currency}</b></div>
+              <div className="flex justify-between">
+                <span>{isCash ? "Маблағи пардохт (100%):" : "Первый взнос:"}</span>
+                <b className={isCash ? "text-success" : ""}>{down.toLocaleString()} {currency}</b>
+              </div>
+              <div className={`flex justify-between ${remaining > 0 ? "text-destructive" : "text-success font-semibold"}`}>
+                <span>{isCash ? "Бақияи қарз:" : "Остаток долга:"}</span>
+                <b>{remaining > 0 ? `${remaining.toLocaleString()} ${currency}` : "✓ 0 сом. (100% пардохт)"}</b>
+              </div>
 
               {months > 0 && (
                 <div className="flex justify-between text-primary border-t border-border pt-1 mt-1">

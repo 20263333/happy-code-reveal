@@ -423,7 +423,7 @@ export const kioskCreateSale = createServerFn({ method: "POST" })
       paid_amount: down,
       installment_months: months,
       currency: "TJS",
-      status: "active",
+      status: down >= price ? "completed" : "active",
       sale_number: nextSaleNum,
     }).select("id").single();
     if (sErr) throw new Error(sErr.message);

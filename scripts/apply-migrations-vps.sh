@@ -38,6 +38,8 @@ echo "==> 3.7/5 Қурби собити доллар ва тегҳои нав"
 run_sql "$DIR/vps-add-fixed-usd-rate.sql" 
 echo "==> 3.8/5 Рақами автоматикии шартномаҳо ва пур кардани фурӯшҳои пешина"
 run_sql "$DIR/vps-fix-sale-numbers.sql"
+echo "==> 3.9/5 Ислоҳи фурӯшҳои 100% ва триггери автоматикии пардохт"
+run_sql "$DIR/vps-fix-full-payment-sales.sql"
 
 echo "==> 4/5 Барқарор кардани кредити сканери паспорт"
 # Fail loudly: skipping a failed RPC repair would leave OCR unusable.

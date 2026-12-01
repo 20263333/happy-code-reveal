@@ -725,7 +725,9 @@ function CustomersPage() {
                   <div className="flex items-start gap-2">
                     <div className="text-right">
                       <p className="text-xs text-muted-foreground">{tr("Остаток")}</p>
-                      <p className="font-display text-lg font-semibold text-destructive">{formatMoney(total - paid)}</p>
+                      <p className={cn("font-display text-lg font-semibold", total - paid > 0 ? "text-destructive" : "text-success")}>
+                        {total - paid > 0 ? formatMoney(total - paid) : "✓ 100% (0 сом.)"}
+                      </p>
                     </div>
                     {canModify && (
                       <Button
@@ -812,8 +814,8 @@ function CustomersPage() {
                               <span className="font-medium">{formatMoney(Number(s.full_price) / Number(s.apartment.area))} / {tr("м²")}</span>
                             </div>
                           )}
-                          <div className="flex justify-between text-destructive">
-                            <span>{tr("Остаток:")}</span><b>{formatMoney(remaining)}</b>
+                          <div className={cn("flex justify-between", remaining > 0 ? "text-destructive" : "text-success font-medium")}>
+                            <span>{tr("Остаток:")}</span><b>{remaining > 0 ? formatMoney(remaining) : "✓ 100% (0 сом.)"}</b>
                           </div>
                           {overpay > 0 && (
                             <div className="flex items-center justify-between gap-2 rounded-md border border-warning/40 bg-warning/10 px-2 py-1 text-warning-foreground">
