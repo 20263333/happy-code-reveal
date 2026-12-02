@@ -28,7 +28,7 @@ import { usePeriodFilter } from "@/components/period-filter";
 import { inRange } from "@/lib/finance";
 import { ZhkBlockFilter, useZhkBlockFilter } from "@/components/zhk-block-filter";
 import { useSalarySummaries } from "@/components/worker-salary";
-import { rollbackExpense } from "@/lib/distribution.functions";
+import { rollbackExpense, hasCompanyPartnerDistribution } from "@/lib/distribution.functions";
 
 
 import { toast } from "sonner";
@@ -161,6 +161,15 @@ function ExpensesPage() {
 
 
 
+
+  const hasPartnersFn = useServerFn(hasCompanyPartnerDistribution);
+  const { data: partnerConfig } = useQuery({
+    queryKey: ["company-has-partner-distribution", companyId],
+    queryFn: async () => hasPartnersFn(),
+    enabled: !!companyId,
+    staleTime: 30_000,
+  });
+  const hasPartners = !!partnerConfig?.hasPartners;
 
   const { data: projects = [] } = useQuery({
     queryKey: ["projects-min-with-parent", companyId],
@@ -397,32 +406,36 @@ function ExpensesPage() {
             {EXPENSE_CATEGORIES.map(c => <SelectItem key={c.value} value={c.value}>{t(c.labelKey as any)}</SelectItem>)}
           </SelectContent>
         </Select>
-        <Select value={filterFunding} onValueChange={setFilterFunding}>
-          <SelectTrigger className="w-52"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{tr("Ҳама манбаъҳо")}</SelectItem>
-            {FUNDING_SOURCES.map((f) => <SelectItem key={f.value} value={f.value}>{tr(f.label)}</SelectItem>)}
-            <SelectItem value="none">{tr("Умумӣ (бе манбаъ)")}</SelectItem>
-          </SelectContent>
-        </Select>
+        {hasPartners && (
+          <Select value={filterFunding} onValueChange={setFilterFunding}>
+            <SelectTrigger className="w-52"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{tr("Ҳама манбаъҳо")}</SelectItem>
+              {FUNDING_SOURCES.map((f) => <SelectItem key={f.value} value={f.value}>{tr(f.label)}</SelectItem>)}
+              <SelectItem value="none">{tr("Умумӣ (бе манбаъ)")}</SelectItem>
+            </SelectContent>
+          </Select>
+        )}
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        {fundingStats.map((f) => (
-          <button
-            key={f.value}
-            type="button"
-            onClick={() => setFilterFunding(filterFunding === f.value ? "all" : f.value)}
-            className={`rounded-xl border p-4 text-left transition-colors ${
-              filterFunding === f.value ? "border-primary bg-primary/5" : "border-border bg-card hover:bg-muted/50"
-            }`}
-          >
-            <p className="text-xs text-muted-foreground">{f.label}</p>
-            <p className="mt-1 font-display text-lg font-semibold">{formatMoney(f.total)}</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">{f.count} {tr("бор сарф шудааст")}</p>
-          </button>
-        ))}
-      </div>
+      {hasPartners && (
+        <div className="grid gap-3 sm:grid-cols-3">
+          {fundingStats.map((f) => (
+            <button
+              key={f.value}
+              type="button"
+              onClick={() => setFilterFunding(filterFunding === f.value ? "all" : f.value)}
+              className={`rounded-xl border p-4 text-left transition-colors ${
+                filterFunding === f.value ? "border-primary bg-primary/5" : "border-border bg-card hover:bg-muted/50"
+              }`}
+            >
+              <p className="text-xs text-muted-foreground">{f.label}</p>
+              <p className="mt-1 font-display text-lg font-semibold">{formatMoney(f.total)}</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">{f.count} {tr("бор сарф шудааст")}</p>
+            </button>
+          ))}
+        </div>
+      )}
 
       {filtered.length === 0 ? (
         <EmptyState icon={Receipt} title={expenses.length === 0 ? t("project.noExpenses") : tr("Ничего не найдено")} />
@@ -562,6 +575,7 @@ const RUSSIAN_BANKS = [
 ];
 
 export function NewExpenseDialog({ projects, onClose }: { projects: any[]; onClose: () => void }) {
+  const hasPartnersFn = useServerFn(hasCompanyPartnerDistribution);
   const { t, tr } = useT();
   const { currency, formatMoney } = usePrefs();
   const { companyId } = useAuth();
@@ -581,6 +595,14 @@ export function NewExpenseDialog({ projects, onClose }: { projects: any[]; onClo
     () => projects.filter((p) => p.parent_id === parentId),
     [projects, parentId],
   );
+  const { data: partnerConfig } = useQuery({
+    queryKey: ["company-has-partner-distribution", companyId],
+    queryFn: async () => hasPartnersFn(),
+    enabled: !!companyId,
+    staleTime: 30_000,
+  });
+  const hasPartners = !!partnerConfig?.hasPartners;
+
   const { data: workers = [] } = useQuery({
     queryKey: ["workers", companyId],
     queryFn: async () => {
@@ -881,15 +903,17 @@ export function NewExpenseDialog({ projects, onClose }: { projects: any[]; onClo
           </div>
         )}
 
-        <div className="space-y-1.5">
-          <Label>{tr("Манбаъи маблағ")}</Label>
-          <Select value={fundingSource} onValueChange={setFundingSource}>
-            <SelectTrigger><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {FUNDING_SOURCES.map((f) => <SelectItem key={f.value} value={f.value}>{tr(f.label)}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
+        {hasPartners && (
+          <div className="space-y-1.5">
+            <Label>{tr("Манбаъи маблағ")}</Label>
+            <Select value={fundingSource} onValueChange={setFundingSource}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {FUNDING_SOURCES.map((f) => <SelectItem key={f.value} value={f.value}>{tr(f.label)}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
         <div className="space-y-1.5"><Label>{t("table.date")}</Label><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
         <div className="space-y-1.5"><Label>{t("table.description")}</Label><Input value={description} onChange={(e) => setDescription(e.target.value)} /></div>
                 {/* Тарзи пардохт / Способ оплаты */}

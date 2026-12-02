@@ -924,3 +924,40 @@ export const getBlocksConstructionFund = createServerFn({ method: "GET" })
       })),
     };
   });
+
+// ============== CHECK IF COMPANY HAS PARTNERS / DISTRIBUTION CONFIGURED ==============
+
+export const hasCompanyPartnerDistribution = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context;
+    const { data: prof } = await supabase
+      .from("profiles")
+      .select("company_id")
+      .eq("id", userId)
+      .maybeSingle();
+    const companyId = prof?.company_id;
+    if (!companyId) return { hasPartners: false };
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const admin = supabaseAdmin as any;
+
+    const { data: projects } = await admin
+      .from("projects")
+      .select("id")
+      .eq("company_id", companyId);
+    const pids = (projects ?? []).map((p: any) => p.id);
+    if (!pids.length) return { hasPartners: false };
+
+    const { count, error } = await admin
+      .from("partner_shares")
+      .select("id", { count: "exact", head: true })
+      .in("project_id", pids);
+
+    if (error) {
+      console.error("hasCompanyPartnerDistribution error:", error);
+      return { hasPartners: false };
+    }
+
+    return { hasPartners: (count ?? 0) > 0 };
+  });
