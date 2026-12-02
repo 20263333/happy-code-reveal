@@ -22,10 +22,10 @@ import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TrustRouteImport } from './routes/trust'
 import { Route as AppAdminRouteImport } from './routes/_app/admin'
 import { Route as AppAiCreditsRouteImport } from './routes/_app/ai-credits'
-import { Route as AppBarterRouteImport } from './routes/_app/barter'
-import { Route as AppCancelledContractsRouteImport } from './routes/_app/cancelled-contracts'
 import { Route as AppAttendanceRouteImport } from './routes/_app/attendance'
+import { Route as AppBarterRouteImport } from './routes/_app/barter'
 import { Route as AppBillingRouteImport } from './routes/_app/billing'
+import { Route as AppCancelledContractsRouteImport } from './routes/_app/cancelled-contracts'
 import { Route as AppCashierRouteImport } from './routes/_app/cashier'
 import { Route as AppContractsRouteImport } from './routes/_app/contracts'
 import { Route as AppCrmFunnelRouteImport } from './routes/_app/crm-funnel'
@@ -137,24 +137,24 @@ const AppAiCreditsRoute = AppAiCreditsRouteImport.update({
   path: '/ai-credits',
   getParentRoute: () => AppRoute,
 } as any)
-const AppBarterRoute = AppBarterRouteImport.update({
-  id: '/barter',
-  path: '/barter',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppCancelledContractsRoute = AppCancelledContractsRouteImport.update({
-  id: '/cancelled-contracts',
-  path: '/cancelled-contracts',
-  getParentRoute: () => AppRoute,
-} as any)
 const AppAttendanceRoute = AppAttendanceRouteImport.update({
   id: '/attendance',
   path: '/attendance',
   getParentRoute: () => AppRoute,
 } as any)
+const AppBarterRoute = AppBarterRouteImport.update({
+  id: '/barter',
+  path: '/barter',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppBillingRoute = AppBillingRouteImport.update({
   id: '/billing',
   path: '/billing',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppCancelledContractsRoute = AppCancelledContractsRouteImport.update({
+  id: '/cancelled-contracts',
+  path: '/cancelled-contracts',
   getParentRoute: () => AppRoute,
 } as any)
 const AppCashierRoute = AppCashierRouteImport.update({
@@ -406,8 +406,6 @@ export interface FileRoutesByFullPath {
   '/trust': typeof TrustRoute
   '/admin': typeof AppAdminRoute
   '/ai-credits': typeof AppAiCreditsRoute
-  '/barter': typeof AppBarterRoute
-  '/cancelled-contracts': typeof AppCancelledContractsRoute
   '/attendance': typeof AppAttendanceRoute
   '/barter': typeof AppBarterRoute
   '/billing': typeof AppBillingRoute
@@ -472,8 +470,6 @@ export interface FileRoutesByTo {
   '/trust': typeof TrustRoute
   '/admin': typeof AppAdminRoute
   '/ai-credits': typeof AppAiCreditsRoute
-  '/barter': typeof AppBarterRoute
-  '/cancelled-contracts': typeof AppCancelledContractsRoute
   '/attendance': typeof AppAttendanceRoute
   '/barter': typeof AppBarterRoute
   '/billing': typeof AppBillingRoute
@@ -539,10 +535,10 @@ export interface FileRoutesById {
   '/trust': typeof TrustRoute
   '/_app/admin': typeof AppAdminRoute
   '/_app/ai-credits': typeof AppAiCreditsRoute
-  '/_app/barter': typeof AppBarterRoute
-  '/_app/cancelled-contracts': typeof AppCancelledContractsRoute
   '/_app/attendance': typeof AppAttendanceRoute
+  '/_app/barter': typeof AppBarterRoute
   '/_app/billing': typeof AppBillingRoute
+  '/_app/cancelled-contracts': typeof AppCancelledContractsRoute
   '/_app/cashier': typeof AppCashierRoute
   '/_app/contracts': typeof AppContractsRoute
   '/_app/crm-funnel': typeof AppCrmFunnelRoute
@@ -606,7 +602,9 @@ export interface FileRouteTypes {
     | '/admin'
     | '/ai-credits'
     | '/attendance'
+    | '/barter'
     | '/billing'
+    | '/cancelled-contracts'
     | '/cashier'
     | '/contracts'
     | '/crm-funnel'
@@ -668,7 +666,9 @@ export interface FileRouteTypes {
     | '/admin'
     | '/ai-credits'
     | '/attendance'
+    | '/barter'
     | '/billing'
+    | '/cancelled-contracts'
     | '/cashier'
     | '/contracts'
     | '/crm-funnel'
@@ -730,7 +730,9 @@ export interface FileRouteTypes {
     | '/_app/admin'
     | '/_app/ai-credits'
     | '/_app/attendance'
+    | '/_app/barter'
     | '/_app/billing'
+    | '/_app/cancelled-contracts'
     | '/_app/cashier'
     | '/_app/contracts'
     | '/_app/crm-funnel'
@@ -899,20 +901,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAiCreditsRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/barter': {
-      id: '/_app/barter'
-      path: '/barter'
-      fullPath: '/barter'
-      preLoaderRoute: typeof AppBarterRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/cancelled-contracts': {
-      id: '/_app/cancelled-contracts'
-      path: '/cancelled-contracts'
-      fullPath: '/cancelled-contracts'
-      preLoaderRoute: typeof AppCancelledContractsRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_app/attendance': {
       id: '/_app/attendance'
       path: '/attendance'
@@ -920,11 +908,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAttendanceRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/barter': {
+      id: '/_app/barter'
+      path: '/barter'
+      fullPath: '/barter'
+      preLoaderRoute: typeof AppBarterRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/billing': {
       id: '/_app/billing'
       path: '/billing'
       fullPath: '/billing'
       preLoaderRoute: typeof AppBillingRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/cancelled-contracts': {
+      id: '/_app/cancelled-contracts'
+      path: '/cancelled-contracts'
+      fullPath: '/cancelled-contracts'
+      preLoaderRoute: typeof AppCancelledContractsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/cashier': {
@@ -1269,10 +1271,10 @@ const AppKioskRouteWithChildren = AppKioskRoute._addFileChildren(
 interface AppRouteChildren {
   AppAdminRoute: typeof AppAdminRoute
   AppAiCreditsRoute: typeof AppAiCreditsRoute
-  AppBarterRoute: typeof AppBarterRoute
-  AppCancelledContractsRoute: typeof AppCancelledContractsRoute
   AppAttendanceRoute: typeof AppAttendanceRoute
+  AppBarterRoute: typeof AppBarterRoute
   AppBillingRoute: typeof AppBillingRoute
+  AppCancelledContractsRoute: typeof AppCancelledContractsRoute
   AppCashierRoute: typeof AppCashierRoute
   AppContractsRoute: typeof AppContractsRoute
   AppCrmFunnelRoute: typeof AppCrmFunnelRoute
@@ -1309,10 +1311,10 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppAdminRoute: AppAdminRoute,
   AppAiCreditsRoute: AppAiCreditsRoute,
-  AppBarterRoute: AppBarterRoute,
-  AppCancelledContractsRoute: AppCancelledContractsRoute,
   AppAttendanceRoute: AppAttendanceRoute,
+  AppBarterRoute: AppBarterRoute,
   AppBillingRoute: AppBillingRoute,
+  AppCancelledContractsRoute: AppCancelledContractsRoute,
   AppCashierRoute: AppCashierRoute,
   AppContractsRoute: AppContractsRoute,
   AppCrmFunnelRoute: AppCrmFunnelRoute,
