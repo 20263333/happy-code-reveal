@@ -87,6 +87,12 @@ if ! docker exec -i --user root supabase-db psql -v ON_ERROR_STOP=1 -U supabase_
   exit 1
 fi
 
+echo "==> Ҳифзи нусхабардорӣ ва барқароркунии маълумот"
+if ! docker exec -i --user root supabase-db psql -v ON_ERROR_STOP=1 -U supabase_admin -d postgres --single-transaction < "$DIR/vps-backup-security-sync.sql" >> "$LOG" 2>&1; then
+  echo "ERROR: Амалҳои нусхабардорӣ ва барқароркунӣ ҳамоҳанг нашуданд."
+  exit 1
+fi
+
 echo "==> Хатогиҳо (агар бошанд):"
 grep -i '^ERROR' "$LOG" | sort | uniq -c | sort -rn | head -25
 echo "==> Тайёр. Лог: $LOG"

@@ -2,6 +2,8 @@
 
 - Full-database export_table_sql and export_table_list RPCs are service-role-only; keep browser and PUBLIC execution revoked in Cloud and VPS deployments because exports bypass tenant RLS.
 
+- Company backup and Super Admin trash RPCs compile static SQL branches from the installed schema during migration sync, never execute caller-built SQL at runtime, and retain authenticated role/tenant checks; rerun the sync after backup table schema changes so column lists stay current.
+
 - Keep self-hosted integration schema extensions in deployment-schema.ts instead of editing generated Cloud types; reuse the same authenticated client so session and RLS remain unchanged.
 
 - Website product screenshots use locale-specific immutable asset pointers and labeled fictional demonstration records, never live company data, so presentations remain populated without exposing private information or altering company records.
