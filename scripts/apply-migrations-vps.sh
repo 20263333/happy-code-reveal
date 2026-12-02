@@ -81,6 +81,12 @@ if ! docker exec -i --user root supabase-db psql -v ON_ERROR_STOP=1 -U supabase_
   exit 1
 fi
 
+echo "==> Маҳдуд кардани содироти пурраи база ба сервер"
+if ! docker exec -i --user root supabase-db psql -v ON_ERROR_STOP=1 -U supabase_admin -d postgres < "$DIR/vps-export-security-sync.sql" >> "$LOG" 2>&1; then
+  echo "ERROR: Иҷозатҳои содироти база маҳдуд нашуданд."
+  exit 1
+fi
+
 echo "==> Хатогиҳо (агар бошанд):"
 grep -i '^ERROR' "$LOG" | sort | uniq -c | sort -rn | head -25
 echo "==> Тайёр. Лог: $LOG"

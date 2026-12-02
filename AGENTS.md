@@ -1,5 +1,7 @@
 # Architecture rules
 
+- Full-database export_table_sql and export_table_list RPCs are service-role-only; keep browser and PUBLIC execution revoked in Cloud and VPS deployments because exports bypass tenant RLS.
+
 - Keep self-hosted integration schema extensions in deployment-schema.ts instead of editing generated Cloud types; reuse the same authenticated client so session and RLS remain unchanged.
 
 - Website product screenshots use locale-specific immutable asset pointers and labeled fictional demonstration records, never live company data, so presentations remain populated without exposing private information or altering company records.
