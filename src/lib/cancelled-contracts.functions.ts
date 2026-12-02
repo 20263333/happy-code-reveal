@@ -13,8 +13,7 @@ export const cancelContractFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => cancelContractSchema.parse(d))
   .handler(async ({ data, context }) => {
-    const { supabase, user } = context;
-    if (!user) throw new Error("Аутентификатсия лозим аст");
+    const { supabase, userId } = context;
 
     // 1. Sale-ро бо муштарӣ, квартира ва лоиҳа мегирем
     const { data: sale, error: sErr } = await (supabase as any)
@@ -46,7 +45,7 @@ export const cancelContractFn = createServerFn({ method: "POST" })
       refund_amount: refund,
       receipt_photo_url: data.receipt_photo_url || null,
       reason: data.reason || null,
-      cancelled_by: user.id,
+      cancelled_by: userId,
     });
     if (cErr) throw new Error(`Хатогӣ дар сабти архиви шартномаи қатъшуда: ${cErr.message}`);
 
@@ -61,7 +60,7 @@ export const cancelContractFn = createServerFn({ method: "POST" })
         funding_source: "Касса",
         payment_method: "cash",
         invoice_file: data.receipt_photo_url || null,
-        created_by: user.id,
+        created_by: userId,
         expense_date: new Date().toISOString().slice(0, 10),
       });
       if (expErr) console.error("Expense insert warning:", expErr);

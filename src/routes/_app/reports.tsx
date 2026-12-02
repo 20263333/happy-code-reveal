@@ -21,7 +21,14 @@ import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 
 export const Route = createFileRoute("/_app/reports")({
-  head: () => ({ meta: [{ title: "Отчёт ОПУ — Binosoz.tj" }] }),
+  head: () => ({ meta: [
+    { title: "Отчёт ОПУ — Binosoz.tj" },
+    { name: "description", content: "Ҳисоботи даромад, хароҷот ва фоидаи ширкати сохтмонӣ." },
+    { property: "og:title", content: "Отчёт ОПУ — Binosoz.tj" },
+    { property: "og:description", content: "Ҳисоботи даромад, хароҷот ва фоидаи ширкати сохтмонӣ." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: ReportsPage,
 });
 
@@ -162,7 +169,7 @@ function ReportsPage() {
     return (
       <div className="space-y-6">
         <PageHeader title={tr("Отчёт ОПУ")} subtitle={tr("Отчёт о прибылях и убытках — формируется автоматически")} />
-        <EmptyState icon={FileText} title={t("common.accessDenied") || "Дастрасӣ маҳдуд аст"} description="Ин саҳифа танҳо барои роҳбарият ва муҳосибон дастрас аст." />
+        <EmptyState icon={FileText} title={tr("Доступ ограничен")} description={tr("Ин саҳифа танҳо барои роҳбарият ва муҳосибон дастрас аст.")} />
       </div>
     );
   }

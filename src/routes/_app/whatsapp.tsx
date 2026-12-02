@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
+import { withDeploymentSchema } from "@/lib/deployment-schema";
 import { useAuth } from "@/hooks/use-auth";
 import { PageHeader, EmptyState } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -429,6 +430,7 @@ function WhatsappSettings({ companyId }: { companyId: string | null }) {
 
   const save = useMutation({
     mutationFn: async () => {
+      if (!companyId) throw new Error("Ширкат ёфт нашуд");
       if (!profileId.trim()) {
         if (!account) throw new Error("Profile ID лозим аст");
         const { error } = await supabase.from("whatsapp_accounts").delete().eq("id", account.id);
@@ -436,7 +438,7 @@ function WhatsappSettings({ companyId }: { companyId: string | null }) {
         return;
       }
       const payload = {
-        company_id: companyId!,
+        company_id: companyId,
         profile_id: profileId.trim(),
         api_token: apiToken.trim() || null,
         label: label.trim() || null,
@@ -444,8 +446,8 @@ function WhatsappSettings({ companyId }: { companyId: string | null }) {
         enabled: true,
       };
       const { error } = account
-        ? await supabase.from("whatsapp_accounts").update(payload).eq("id", account.id)
-        : await supabase.from("whatsapp_accounts").insert(payload);
+        ? await withDeploymentSchema(supabase).from("whatsapp_accounts").update(payload).eq("id", account.id)
+        : await withDeploymentSchema(supabase).from("whatsapp_accounts").insert(payload);
       if (error) throw error;
     },
     onSuccess: () => {

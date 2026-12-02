@@ -133,6 +133,7 @@ function ContractsPage() {
       {canEdit && <ContractCapture
         onExtracted={(data: ContractExtractResult) => {
           setForm((f) => ({
+            ...f,
             contract_title: data.contract_title ?? f.contract_title,
             number_prefix: data.number_prefix ?? f.number_prefix,
             director_name: data.director_name ?? f.director_name,

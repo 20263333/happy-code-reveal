@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SuccessSplash } from "@/components/success-splash";
 import { PassportCapture } from "@/components/passport-capture";
+import type { PassportExtractResult } from "@/lib/passport.functions";
 import { getNextSaleNumber } from "@/lib/sale-number";
 import { formatMoney } from "@/lib/constants";
 import { NewBadge } from "@/components/new-badge";
@@ -122,21 +123,22 @@ export function NewBarterButton({
   const remaining = Math.max(price - totalDown, 0);
   const monthly = months > 0 && remaining > 0 ? remaining / months : 0;
 
-  const applyPassportParsed = (parsed: any) => {
+  const applyPassportParsed = (parsed: PassportExtractResult) => {
     if (parsed.fullname) setFullname(parsed.fullname);
-    if (parsed.firstName) setFirstName(parsed.firstName);
-    if (parsed.lastName) setLastName(parsed.lastName);
-    if (parsed.middleName) setMiddleName(parsed.middleName);
-    if (parsed.birthDate) setBirthDate(parsed.birthDate);
+    if (parsed.first_name) setFirstName(parsed.first_name);
+    if (parsed.last_name) setLastName(parsed.last_name);
+    if (parsed.middle_name) setMiddleName(parsed.middle_name);
+    if (parsed.birth_date) setBirthDate(parsed.birth_date);
     if (parsed.gender) setGender(parsed.gender);
     if (parsed.nationality) setNationality(parsed.nationality);
-    if (parsed.passportSeries) setPassportSeries(parsed.passportSeries);
-    if (parsed.passportNumber) setPassportNumber(parsed.passportNumber);
-    if (parsed.passport) setPassport(parsed.passport);
-    if (parsed.personalId) setPersonalId(parsed.personalId);
-    if (parsed.issuedBy) setPassportIssuedBy(parsed.issuedBy);
-    if (parsed.issuedDate) setPassportIssuedDate(parsed.issuedDate);
-    if (parsed.expiryDate) setPassportExpiryDate(parsed.expiryDate);
+    if (parsed.passport_series) setPassportSeries(parsed.passport_series);
+    if (parsed.passport_number) setPassportNumber(parsed.passport_number);
+    const passportText = [parsed.passport_series, parsed.passport_number].filter(Boolean).join(" ");
+    if (passportText) setPassport(passportText);
+    if (parsed.personal_id) setPersonalId(parsed.personal_id);
+    if (parsed.passport_issued_by) setPassportIssuedBy(parsed.passport_issued_by);
+    if (parsed.passport_issued_date) setPassportIssuedDate(parsed.passport_issued_date);
+    if (parsed.passport_expiry_date) setPassportExpiryDate(parsed.passport_expiry_date);
     if (parsed.inn) setInn(parsed.inn);
     if (parsed.address) setAddress(parsed.address);
   };
@@ -331,7 +333,7 @@ export function NewBarterButton({
       setFullname(""); setPhone(""); setPassport(""); setAddress("");
       setFirstName(""); setLastName(""); setMiddleName(""); setPersonalId(""); setInn("");
       setBirthDate(""); setPassportSeries(""); setPassportNumber(""); setPassportIssuedBy("");
-      setFloorId(""); setApartmentId(""); setSaleNumber(""); setSalesManagerId("");
+      setFloorId(""); setApartmentId(""); setSalesManagerId("");
       setStateNumber(""); setBrandModel(""); setCarVin(""); setCarYear(""); setCarColor("");
       setCarOwnerName(""); setCarAddress(""); setCarRegReason(""); setCarIssuedBy(""); setCarIssuedDate("");
       setCarEstimatedValue(""); setExtraCashPaid(""); setBarterNotes("");
@@ -691,7 +693,7 @@ export function NewBarterButton({
               </h3>
 
               {/* Сканери паспорт */}
-              <PassportCapture onParsed={applyPassportParsed} />
+              <PassportCapture onExtracted={applyPassportParsed} />
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">

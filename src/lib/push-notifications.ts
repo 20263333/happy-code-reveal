@@ -64,11 +64,11 @@ export async function sendLeadDeviceNotification(payload: DeviceNotificationPayl
   }
 
   const title = payload.title || "Лиди нав — Binosoz.tj";
-  const options: NotificationOptions = {
+  const options: NotificationOptions & { vibrate: number[] } = {
     body: payload.body,
     icon: payload.icon || "/icon-192.png",
     badge: "/icon-192.png",
-    vibrate: [200, 100, 200] as any,
+    vibrate: [200, 100, 200],
     tag: payload.tag || "lead-" + Date.now(),
     data: { url: payload.url || "/crm-funnel" },
   };

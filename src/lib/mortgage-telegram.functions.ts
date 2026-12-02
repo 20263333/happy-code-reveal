@@ -3,12 +3,13 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { companyName, requireOwner, tg } from "@/lib/telegram.functions";
 import { buildMortgageTelegramMessage, isMortgagePayment } from "@/lib/mortgage-telegram";
+import { withDeploymentSchema } from "@/lib/deployment-schema";
 
 export const getMortgageTelegramSettings = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const companyId = await requireOwner(context.supabase, context.userId);
-    const { data, error } = await context.supabase.from("company_telegram_settings")
+    const { data, error } = await withDeploymentSchema(context.supabase).from("company_telegram_settings")
       .select("mortgage_bot_token,mortgage_chat_id,mortgage_enabled").eq("company_id", companyId).maybeSingle();
     if (error) throw new Error(error.message);
     return { companyName: await companyName(context.supabase, companyId), hasToken: !!data?.mortgage_bot_token, chatId: data?.mortgage_chat_id ?? "", enabled: data?.mortgage_enabled ?? false };
@@ -19,7 +20,7 @@ export const saveMortgageTelegramSettings = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ bot_token: z.string().trim().max(200).optional(), chat_id: z.string().trim().max(40), enabled: z.boolean() }).parse(d))
   .handler(async ({ context, data }) => {
     const companyId = await requireOwner(context.supabase, context.userId);
-    const { error } = await context.supabase.from("company_telegram_settings").upsert({
+    const { error } = await withDeploymentSchema(context.supabase).from("company_telegram_settings").upsert({
       company_id: companyId, mortgage_chat_id: data.chat_id || null, mortgage_enabled: data.enabled,
       ...(data.bot_token ? { mortgage_bot_token: data.bot_token } : {}), updated_at: new Date().toISOString(),
     }, { onConflict: "company_id" });
@@ -31,7 +32,7 @@ export const testMortgageTelegram = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const companyId = await requireOwner(context.supabase, context.userId);
-    const { data, error } = await context.supabase.from("company_telegram_settings")
+    const { data, error } = await withDeploymentSchema(context.supabase).from("company_telegram_settings")
       .select("mortgage_bot_token,mortgage_chat_id").eq("company_id", companyId).maybeSingle();
     if (error) throw new Error(error.message);
     if (!data?.mortgage_bot_token || !data.mortgage_chat_id) throw new Error("Аввал токен ва гурӯҳи боти ипотекаро захира кунед");

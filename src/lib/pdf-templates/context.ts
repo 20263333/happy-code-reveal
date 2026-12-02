@@ -211,7 +211,7 @@ export async function buildContractContext(saleId: string, opts?: { usdRate?: nu
   return {
     contract_number: contractNum,
     contract_date: fmtDate(sale.created_at) || fmtDate(new Date().toISOString()),
-    client_full_name: formatCustomerFullName(c.fullname || ""), customer_full_name: formatCustomerFullName(c.fullname || ""), client_name: formatCustomerFullName(c.fullname || ""), customer_name: formatCustomerFullName(c.fullname || ""), fullName: formatCustomerFullName(c.fullname || ""), client_fullname: formatCustomerFullName(c.fullname || ""), customer_fullname: formatCustomerFullName(c.fullname || ""),
+    client_full_name: formatCustomerFullName(c.fullname || ""),
     client_birth_year: birthYear,
     client_birth_date: birthDate,
     client_tin: c.inn || "",

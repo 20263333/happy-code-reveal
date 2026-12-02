@@ -15,8 +15,7 @@ export const sellBarterCarFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => sellCarSchema.parse(d))
   .handler(async ({ data, context }) => {
-    const { supabase, user } = context;
-    if (!user) throw new Error("Аутентификатсия лозим аст");
+    const { supabase, userId } = context;
 
     // 1. Бартерро мегирем
     const { data: barter, error: bErr } = await (supabase as any)
@@ -68,7 +67,7 @@ export const sellBarterCarFn = createServerFn({ method: "POST" })
         vehicle: vehicleTitle,
         amount: loss,
         notes,
-        created_by: user.id,
+        created_by: userId,
       });
     }
 
