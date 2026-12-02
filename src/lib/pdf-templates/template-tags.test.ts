@@ -14,6 +14,21 @@ test("receipt payment amount stays distinct from apartment total price", () => {
   assert.equal(receipt.amount, "5 000,00"); assert.equal(receipt['total_price'], "880 000,00");
   assert.equal(receipt.amount_words, "Панҷ ҳазор сомонӣ 00 дирам");
 });
+test("amount_numeric resolves the right numeric amount for contracts, receipts, and expenses", () => {
+  const contractAmount = buildContractTags(ctx);
+  assert.equal(contractAmount.amount_numeric, "880 000,00");
+  assert.equal(contractAmount.amount, "880 000,00");
+  assert.equal(contractAmount.amount_numeric_integer, "880 000");
+
+  const receiptAmount = buildReceiptTags(tags, { receipt_number: "7", receipt_date: "28.11.2026", amount: 5000 });
+  assert.equal(receiptAmount.amount_numeric, "5 000,00");
+  assert.equal(receiptAmount.amount, "5 000,00");
+
+  const expenseAmount = buildExpenseReceiptTags({ amount: 1500 });
+  assert.equal(expenseAmount.amount_numeric, "1 500,00");
+  assert.equal(expenseAmount.amount, "1 500,00");
+});
+
 test("HTML double-brace tags are filled before legacy single-brace aliases", () => {
   assert.equal(fillDocumentTags("{{Issue_date}} {{rooms_number}} {client}", tags), "01.01.2020 3 {client}");
 });

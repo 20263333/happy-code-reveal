@@ -49,6 +49,8 @@ type ScheduleRow = {
   date: string;
   payment_date?: string;
   amount?: string;
+  amount_numeric?: string;
+  amount_numeric_integer?: string;
   amount_words?: string;
   amount_line: string;
 };
@@ -68,6 +70,8 @@ function buildScheduleRows(ctx: Awaited<ReturnType<typeof buildContractContext>>
       date: fmtDateTj(d),
       payment_date: fmtDateTj(d),
       amount: fmtMoney(monthly),
+      amount_numeric: fmtMoney(monthly),
+      amount_numeric_integer: fmtMoneyInt(monthly),
       amount_words: amountToTajikWords(Math.round(monthly)),
       amount_line: `${fmtMoney(monthly)} сомонӣ (${amountToTajikWords(Math.round(monthly))}) бо асъори миллӣ дар рӯзи пардохт`,
     });
@@ -219,6 +223,9 @@ export async function downloadContractDocx(kind: TemplateKind, saleId: string, u
     area: ctx.area,
     total_price: fmtMoney(ctx.total_price),
     total_price_words: ctx.total_price_words,
+    amount: fmtMoney(ctx.total_price),
+    amount_numeric: fmtMoney(ctx.total_price),
+    amount_numeric_integer: fmtMoneyInt(ctx.total_price),
     price_usd: ctx.price_usd,
     price_usd_integer: (ctx as any).price_usd_integer || fmtMoneyInt(ctx.usd_rate > 0 ? ctx.total_price / ctx.usd_rate : 0),
     price_usd_int: (ctx as any).price_usd_integer || fmtMoneyInt(ctx.usd_rate > 0 ? ctx.total_price / ctx.usd_rate : 0),
