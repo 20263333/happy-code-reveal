@@ -936,11 +936,21 @@ export const hasCompanyPartnerDistribution = createServerFn({ method: "GET" })
       .select("company_id")
       .eq("id", userId)
       .maybeSingle();
-    const companyId = prof?.company_id;
-    if (!companyId) return { hasPartners: false };
+    let companyId = prof?.company_id;
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const admin = supabaseAdmin as any;
+
+    if (!companyId) {
+      const { data: comp } = await admin
+        .from("companies")
+        .select("id")
+        .eq("owner_user_id", userId)
+        .maybeSingle();
+      companyId = comp?.id;
+    }
+
+    if (!companyId) return { hasPartners: false };
 
     const { data: projects } = await admin
       .from("projects")
@@ -949,15 +959,16 @@ export const hasCompanyPartnerDistribution = createServerFn({ method: "GET" })
     const pids = (projects ?? []).map((p: any) => p.id);
     if (!pids.length) return { hasPartners: false };
 
-    const { count, error } = await admin
-      .from("partner_shares")
-      .select("id", { count: "exact", head: true })
-      .in("project_id", pids);
+    // Тақсимоти даромад ва шарикон танҳо вақте фаъол дониста мешаванд, ки:
+    // 1) Сабти воқеии тақсимоти даромад гузаронида шуда бошад (partner_distributions)
+    // 2) Ё пардохт ба шарикон шуда бошад (partner_payouts)
+    // 3) Ё хароҷоте бо манбаи шарикон сабт шуда бошад (expenses)
+    const [{ count: distCount }, { count: payoutCount }, { count: expCount }] = await Promise.all([
+      admin.from("partner_distributions").select("id", { count: "exact", head: true }).in("project_id", pids),
+      admin.from("partner_payouts").select("id", { count: "exact", head: true }).in("project_id", pids),
+      admin.from("expenses").select("id", { count: "exact", head: true }).in("project_id", pids).in("funding_source", ["partner_sales", "partner_project"]),
+    ]);
 
-    if (error) {
-      console.error("hasCompanyPartnerDistribution error:", error);
-      return { hasPartners: false };
-    }
-
-    return { hasPartners: (count ?? 0) > 0 };
+    const hasActive = (distCount ?? 0) > 0 || (payoutCount ?? 0) > 0 || (expCount ?? 0) > 0;
+    return { hasPartners: hasActive };
   });

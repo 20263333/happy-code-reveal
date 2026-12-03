@@ -51,8 +51,8 @@ export const Route = createFileRoute("/_app/expenses")({
 // Манбаъи маблағи хароҷот — аз ҳисоби кӣ пардохта шудааст
 const FUNDING_SOURCES = [
   { value: "construction", label: "Ба хазинаи сохтмон" },
-  { value: "partner_project", label: "Шарики Лоиҳа — 70.0%" },
-  { value: "partner_sales", label: "Шарики фуруш — 30.0%" },
+  { value: "partner_project", label: "Шарики Лоиҳа" },
+  { value: "partner_sales", label: "Шарики фурӯш" },
 ] as const;
 
 function ExpensesPage() {
@@ -169,7 +169,12 @@ function ExpensesPage() {
     enabled: !!companyId,
     staleTime: 30_000,
   });
-  const hasPartners = !!partnerConfig?.hasPartners;
+  const hasPartnerExpenses = useMemo(() => {
+    return (expenses as any[]).some(
+      (e) => e.funding_source === "partner_sales" || e.funding_source === "partner_project"
+    );
+  }, [expenses]);
+  const showFunding = Boolean(partnerConfig?.hasPartners || hasPartnerExpenses);
 
   const { data: projects = [] } = useQuery({
     queryKey: ["projects-min-with-parent", companyId],
@@ -406,7 +411,7 @@ function ExpensesPage() {
             {EXPENSE_CATEGORIES.map(c => <SelectItem key={c.value} value={c.value}>{t(c.labelKey as any)}</SelectItem>)}
           </SelectContent>
         </Select>
-        {hasPartners && (
+        {showFunding && (
           <Select value={filterFunding} onValueChange={setFilterFunding}>
             <SelectTrigger className="w-52"><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -418,7 +423,7 @@ function ExpensesPage() {
         )}
       </div>
 
-      {hasPartners && (
+      {showFunding && (
         <div className="grid gap-3 sm:grid-cols-3">
           {fundingStats.map((f) => (
             <button
@@ -745,7 +750,7 @@ export function NewExpenseDialog({ projects, onClose }: { projects: any[]; onClo
         expense_date: date,
         created_by: user?.id,
         currency,
-        funding_source: fundingSource,
+        funding_source: hasPartners ? fundingSource : "construction",
         payment_method: paymentMethod,
         payment_bank: chosenBank,
       }));
@@ -764,7 +769,7 @@ export function NewExpenseDialog({ projects, onClose }: { projects: any[]; onClo
           expense_date: date,
           created_by: user?.id,
           currency,
-          funding_source: fundingSource,
+          funding_source: hasPartners ? fundingSource : "construction",
         }));
         insRes = await supabase.from("expenses").insert(fallbackRows as any);
       }
