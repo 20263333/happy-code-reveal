@@ -12,7 +12,7 @@ import { SuccessSplash } from "@/components/success-splash";
 import { PassportCapture } from "@/components/passport-capture";
 import type { PassportExtractResult } from "@/lib/passport.functions";
 import { getNextSaleNumber } from "@/lib/sale-number";
-import { formatMoney } from "@/lib/constants";
+import { usePrefs } from "@/lib/preferences";
 import { useAuth } from "@/hooks/use-auth";
 import { useT } from "@/lib/i18n";
 import { toast } from "sonner";
@@ -35,6 +35,8 @@ export function NewBarterButton({
   className?: string;
 }) {
   const { tr } = useT();
+  const { formatMoney, currency: prefCurrency } = usePrefs();
+  const activeCurrency = currency || prefCurrency || "TJS";
   const { user, companyId, isOwner, isAccountant, isManager } = useAuth();
   const staffOnly = !isOwner && !isAccountant && !isManager;
   const qc = useQueryClient();
@@ -385,7 +387,7 @@ export function NewBarterButton({
       setFullname(""); setPhone(""); setPassport(""); setAddress("");
       setFirstName(""); setLastName(""); setMiddleName(""); setPersonalId(""); setInn("");
       setBirthDate(""); setPassportSeries(""); setPassportNumber(""); setPassportIssuedBy("");
-      setFloorId(""); setApartmentId(""); setSalesManagerId("");
+      setFloorId(""); setApartmentId(""); setSalesManagerId(""); setSalePricePerM2("");
       setStateNumber(""); setBrandModel(""); setCarVin(""); setCarYear(""); setCarColor("");
       setCarOwnerName(""); setCarAddress(""); setCarRegReason(""); setCarIssuedBy(""); setCarIssuedDate("");
       setCarEstimatedValue(""); setExtraCashPaid(""); setBarterNotes("");
@@ -521,19 +523,47 @@ export function NewBarterButton({
               </div>
 
               {selectedApt && (
-                <div className="grid grid-cols-3 gap-2 rounded-lg bg-muted/40 p-2.5 text-xs">
-                  <div>
-                    <span className="text-muted-foreground">Масоҳат:</span>
-                    <p className="font-semibold">{aptArea} м²</p>
+                <div className="space-y-1.5 pt-1">
+                  <Label htmlFor="bSalePricePerM2">Цена продажи за 1 м² (нархи фурӯш барои 1 м²)</Label>
+                  <Input
+                    id="bSalePricePerM2"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    placeholder={basePerM2 > 0 ? String(basePerM2) : "0"}
+                    value={salePricePerM2}
+                    onChange={(e) => setSalePricePerM2(e.target.value)}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Базовая цена: {basePerM2.toLocaleString()} {activeCurrency}/м² · Площадь: {aptArea} м²
+                  </p>
+                </div>
+              )}
+
+              {selectedApt && (
+                <div className="rounded-lg bg-muted/40 p-3 text-xs space-y-1.5 border border-border">
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <span className="text-muted-foreground">Масоҳат:</span>
+                      <p className="font-semibold">{aptArea} м²</p>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">Нархи фурӯш (1 м²):</span>
+                      <p className="font-semibold">{formatMoney(perM2 || basePerM2)}/м²</p>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">Нархи умумии хона:</span>
+                      <p className="font-bold text-primary">{formatMoney(price)}</p>
+                    </div>
                   </div>
-                  <div>
-                    <span className="text-muted-foreground">Нархи 1 м²:</span>
-                    <p className="font-semibold">{formatMoney(perM2 || basePerM2)}</p>
-                  </div>
-                  <div>
-                    <span className="text-muted-foreground">Нархи умумии хона:</span>
-                    <p className="font-bold text-primary">{formatMoney(price)}</p>
-                  </div>
+                  {perM2 > 0 && basePerM2 > 0 && perM2 !== basePerM2 && (
+                    <div className={`pt-1 border-t border-border flex justify-between ${perM2 < basePerM2 ? "text-destructive" : "text-primary"}`}>
+                      <span>Отклонение от базовой цены:</span>
+                      <span className="font-semibold">
+                        {perM2 > basePerM2 ? "+" : "−"}{Math.abs(Math.round((perM2 - basePerM2) * 100) / 100).toLocaleString()} {activeCurrency}/м² ({(perM2 > basePerM2 ? "+" : "−")}{Math.abs(Math.round((perM2 - basePerM2) * aptArea)).toLocaleString()} {activeCurrency})
+                      </span>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
