@@ -16,3 +16,4 @@
 - Wappi deliveries expand all batch events into a private durable inbox and tenant-scoped transactional CRM processing; recovery runs on subsequent deliveries and outgoing send completion, and callback URLs use the current site origin instead of a fixed project host.
 - CRM customer, manager and sale reads are separate tenant-scoped queries so missing VPS foreign-key metadata cannot hide the entire funnel.
 - Contract and receipt placeholders share a typed tag registry; document prices use sale snapshots, receipt payment tags stay distinct from the total sale value, and company Word receipt templates reuse protected contract-template storage with a tested server-derived tenant-owner predicate.
+- Google sign-in uses the Lovable managed broker only against the Lovable Cloud backend; a self-hosted backend URL uses its own Google provider through the backend client, because the broker path does not exist on the VPS.

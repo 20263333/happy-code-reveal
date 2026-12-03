@@ -75,6 +75,19 @@ function AuthPage() {
 
   async function googleSignIn() {
     try { sessionStorage.setItem("binosoz_google_signup", "1"); } catch {}
+    // Self-hosted (VPS) backend has no Lovable sign-in broker: use its own Google provider.
+    const backendUrl = String(import.meta.env.VITE_SUPABASE_URL ?? "");
+    if (backendUrl && !/\.supabase\.co(\/|$)/.test(backendUrl)) {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo: window.location.origin, queryParams: { prompt: "select_account" } },
+      });
+      if (error) {
+        try { sessionStorage.removeItem("binosoz_google_signup"); } catch {}
+        toast.error(tr("Вход через Google пока не настроен на сервере"));
+      }
+      return;
+    }
     const result = await lovable.auth.signInWithOAuth("google", {
       redirect_uri: window.location.origin,
     });
