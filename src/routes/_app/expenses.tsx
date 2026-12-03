@@ -782,7 +782,7 @@ export function NewExpenseDialog({ projects, onClose }: { projects: any[]; onClo
 
 
   return (
-    <DialogContent>
+    <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto overscroll-contain">
       <DialogHeader><DialogTitle>{t("expense.new")}</DialogTitle></DialogHeader>
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); add.mutate(); }}>
         <div className="space-y-1.5">
