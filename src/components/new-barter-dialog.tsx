@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftRight, Car, Plus, DollarSign, Building2 } from "lucide-react";
+import { ArrowLeftRight, Car, Plus, DollarSign, Building2, User } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SuccessSplash } from "@/components/success-splash";
 import { PassportCapture } from "@/components/passport-capture";
+import { clearPassportPrefill, dataUrlToBlob, peekPassportPrefill } from "@/lib/passport-prefill";
+
 import type { PassportExtractResult } from "@/lib/passport.functions";
 import { getNextSaleNumber } from "@/lib/sale-number";
 import { usePrefs } from "@/lib/preferences";
@@ -111,6 +113,9 @@ export function NewBarterButton({
   const [passportExpiryDate, setPassportExpiryDate] = useState("");
   const [inn, setInn] = useState("");
   const [salesManagerId, setSalesManagerId] = useState("");
+  const [passportFrontFile, setPassportFrontFile] = useState<File | null>(null);
+  const [passportBackFile, setPassportBackFile] = useState<File | null>(null);
+
 
   // Квартира
   const [floorId, setFloorId] = useState("");
@@ -180,11 +185,16 @@ export function NewBarterButton({
   const remaining = Math.max(price - totalDown, 0);
   const monthly = months > 0 && remaining > 0 ? remaining / months : 0;
 
-  const applyPassportParsed = (parsed: PassportExtractResult) => {
+  const applyPassportParsed = (
+    parsed: PassportExtractResult,
+    files?: { front: File | null; back: File | null }
+  ) => {
     if (parsed.fullname) setFullname(parsed.fullname);
     if (parsed.first_name) setFirstName(parsed.first_name);
     if (parsed.last_name) setLastName(parsed.last_name);
     if (parsed.middle_name) setMiddleName(parsed.middle_name);
+    const combinedName = parsed.fullname || [parsed.last_name, parsed.first_name, parsed.middle_name].filter(Boolean).join(" ");
+    if (combinedName && !fullname) setFullname(combinedName);
     if (parsed.birth_date) setBirthDate(parsed.birth_date);
     if (parsed.gender) setGender(parsed.gender);
     if (parsed.nationality) setNationality(parsed.nationality);
@@ -194,17 +204,62 @@ export function NewBarterButton({
     if (passportText) setPassport(passportText);
     if (parsed.personal_id) setPersonalId(parsed.personal_id);
     if (parsed.passport_issued_by) setPassportIssuedBy(parsed.passport_issued_by);
+    if (parsed.issuing_authority && !parsed.passport_issued_by) setPassportIssuedBy(parsed.issuing_authority);
     if (parsed.passport_issued_date) setPassportIssuedDate(parsed.passport_issued_date);
     if (parsed.passport_expiry_date) setPassportExpiryDate(parsed.passport_expiry_date);
-    if (parsed.inn) setInn(parsed.inn);
+    if (parsed.inn) setInn(String(parsed.inn).replace(/\D/g, "").slice(0, 9));
     if (parsed.address) setAddress(parsed.address);
+    if (files?.front) setPassportFrontFile(files.front);
+    if (files?.back) setPassportBackFile(files.back);
   };
+
+  const applyScannerPrefill = (silent = false) => {
+    const p = peekPassportPrefill();
+    if (!p) {
+      if (!silent) toast.info("Натиҷаи скани паспорт ёфт нашуд");
+      return;
+    }
+    if (p.fullname) setFullname(p.fullname);
+    if (p.first_name) setFirstName(p.first_name);
+    if (p.last_name) setLastName(p.last_name);
+    if (p.middle_name) setMiddleName(p.middle_name);
+    if (p.birth_date) setBirthDate(p.birth_date);
+    if (p.gender) setGender(p.gender);
+    if (p.nationality) setNationality(p.nationality);
+    if (p.passport_series) setPassportSeries(p.passport_series);
+    if (p.passport_number) setPassportNumber(p.passport_number);
+    const passText = [p.passport_series, p.passport_number].filter(Boolean).join(" ");
+    if (passText) setPassport(passText);
+    if (p.personal_id) setPersonalId(p.personal_id);
+    if (p.passport_issued_by) setPassportIssuedBy(p.passport_issued_by);
+    if (p.passport_issued_date) setPassportIssuedDate(p.passport_issued_date);
+    if (p.passport_expiry_date) setPassportExpiryDate(p.passport_expiry_date);
+    if (p.address) setAddress(p.address);
+    if (p.image) {
+      try {
+        const blob = dataUrlToBlob(p.image);
+        setPassportFrontFile(new File([blob], "passport-front.jpg", { type: blob.type || "image/jpeg" }));
+      } catch { /* ignore */ }
+    }
+    clearPassportPrefill();
+    toast.success("Маълумоти паспорт аз сканер гузошта шуд");
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    applyScannerPrefill(true);
+    const onFocus = () => applyScannerPrefill(true);
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   const addBarterSale = useMutation({
     mutationFn: async () => {
       const targetProjId = activeTargetProjectId;
       if (!targetProjId) throw new Error("Лоиҳа ё блокро интихоб кунед");
-      if (!fullname.trim()) throw new Error("Номи пурраи муштарӣ ҳатмист");
+      const finalFullname = fullname.trim() || [lastName.trim(), firstName.trim(), middleName.trim()].filter(Boolean).join(" ");
+      if (!finalFullname) throw new Error("Номи пурраи муштарӣ ҳатмист");
       if (!selectedApt) throw new Error("Хонаро интихоб кунед");
       if (carValue <= 0) throw new Error("Арзиши қабули мошинро ворид кунед");
 
@@ -239,10 +294,28 @@ export function NewBarterButton({
         }
       }
 
+      // Боргирии суратҳои шиноснома (агар аз сканер бошанд)
+      let frontPath: string | null = null;
+      let backPath: string | null = null;
+      if (effectiveCompanyId && (passportFrontFile || passportBackFile)) {
+        const ts = Date.now();
+        const tmpId = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : String(ts);
+        if (passportFrontFile) {
+          const p = `${effectiveCompanyId}/${tmpId}/front-${ts}.jpg`;
+          const { error } = await supabase.storage.from("customer-passports").upload(p, passportFrontFile, { contentType: passportFrontFile.type || "image/jpeg", upsert: false });
+          if (!error) frontPath = p;
+        }
+        if (passportBackFile) {
+          const p = `${effectiveCompanyId}/${tmpId}/back-${ts}.jpg`;
+          const { error } = await supabase.storage.from("customer-passports").upload(p, passportBackFile, { contentType: passportBackFile.type || "image/jpeg", upsert: false });
+          if (!error) backPath = p;
+        }
+      }
+
       // 2. Сабти муштарӣ дар customers
       const { data: customer, error: cErr } = await (supabase as any).from("customers").insert({
         company_id: effectiveCompanyId,
-        fullname: fullname.trim(),
+        fullname: finalFullname,
         first_name: firstName.trim() || null,
         last_name: lastName.trim() || null,
         middle_name: middleName.trim() || null,
@@ -257,9 +330,12 @@ export function NewBarterButton({
         passport_number: passportNumber || null,
         personal_id: personalId || null,
         passport_issued_by: passportIssuedBy || null,
+        issuing_authority: passportIssuedBy || null,
         passport_issued_date: passportIssuedDate || null,
         passport_expiry_date: passportExpiryDate || null,
         inn: inn ? inn.replace(/\D/g, "").slice(0, 9) : null,
+        passport_front_path: frontPath,
+        passport_back_path: backPath,
       }).select().single();
       if (cErr) throw cErr;
 
@@ -350,7 +426,7 @@ export function NewBarterButton({
         apartment_id: selectedApt.id,
         sale_id: sale.id,
         customer_id: customer.id,
-        client_name: fullname.trim(),
+        client_name: finalFullname,
         client_phone: phone.trim() || null,
         asset_type: "car",
         asset_name: `${brandModel || 'Авто'} (${stateNumber || 'бе рақам'})`,
@@ -384,9 +460,12 @@ export function NewBarterButton({
       setSplash(true);
       setOpen(false);
       // Reset form
-      setFullname(""); setPhone(""); setPassport(""); setAddress("");
-      setFirstName(""); setLastName(""); setMiddleName(""); setPersonalId(""); setInn("");
-      setBirthDate(""); setPassportSeries(""); setPassportNumber(""); setPassportIssuedBy("");
+      setFullname(""); setFirstName(""); setLastName(""); setMiddleName("");
+      setGender(""); setPhone(""); setNationality(""); setBirthDate("");
+      setPassportSeries(""); setPassportNumber(""); setPersonalId("");
+      setPassportIssuedBy(""); setPassportIssuedDate(""); setPassportExpiryDate("");
+      setPassport(""); setInn(""); setAddress("");
+      setPassportFrontFile(null); setPassportBackFile(null);
       setFloorId(""); setApartmentId(""); setSalesManagerId(""); setSalePricePerM2("");
       setStateNumber(""); setBrandModel(""); setCarVin(""); setCarYear(""); setCarColor("");
       setCarOwnerName(""); setCarAddress(""); setCarRegReason(""); setCarIssuedBy(""); setCarIssuedDate("");
@@ -838,24 +917,87 @@ export function NewBarterButton({
             </div>
 
             {/* 4. Маълумоти муштарӣ */}
-            <div className="space-y-3 rounded-lg border border-border bg-card p-4">
-              <h3 className="font-semibold text-sm flex items-center gap-2">
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/20 text-xs text-primary font-bold">4</span>
-                Маълумоти муштарӣ
-              </h3>
+            <div className="space-y-4 rounded-lg border border-border bg-card p-4">
+              <div className="flex items-center justify-between">
+                <h3 className="font-semibold text-sm flex items-center gap-2">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/20 text-xs text-primary font-bold">4</span>
+                  <User className="h-4 w-4 text-primary" />
+                  Маълумоти муштарӣ ва шиноснома
+                </h3>
+              </div>
 
               {/* Сканери паспорт */}
-              <PassportCapture onExtracted={applyPassportParsed} />
+              <PassportCapture onExtracted={(d, files) => applyPassportParsed(d, files)} />
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Ном, Насаб, Номи падар */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="space-y-1">
-                  <Label htmlFor="bFullname">Ному насаби пурра *</Label>
+                  <Label htmlFor="bFirstName">Ном</Label>
                   <Input
-                    id="bFullname"
-                    placeholder="Масалан: Алиев Валӣ Самиевич"
-                    value={fullname}
-                    onChange={(e) => setFullname(e.target.value)}
+                    id="bFirstName"
+                    placeholder="Ном"
+                    value={firstName}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      setFirstName(v);
+                      const full = [lastName, v, middleName].filter(Boolean).join(" ");
+                      if (full) setFullname(full);
+                    }}
                   />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="bLastName">Насаб</Label>
+                  <Input
+                    id="bLastName"
+                    placeholder="Насаб"
+                    value={lastName}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      setLastName(v);
+                      const full = [v, firstName, middleName].filter(Boolean).join(" ");
+                      if (full) setFullname(full);
+                    }}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="bMiddleName">Номи падар</Label>
+                  <Input
+                    id="bMiddleName"
+                    placeholder="Номи падар"
+                    value={middleName}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      setMiddleName(v);
+                      const full = [lastName, firstName, v].filter(Boolean).join(" ");
+                      if (full) setFullname(full);
+                    }}
+                  />
+                </div>
+              </div>
+
+              {/* Ному насаби пурра */}
+              <div className="space-y-1">
+                <Label htmlFor="bFullname">Ному насаби пурра *</Label>
+                <Input
+                  id="bFullname"
+                  placeholder="Масалан: Шоймардонзода Раҳматулло Авазхон"
+                  value={fullname}
+                  onChange={(e) => setFullname(e.target.value)}
+                />
+              </div>
+
+              {/* Ҷинс, Телефон, Миллат, Санаи таваллуд */}
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                <div className="space-y-1">
+                  <Label htmlFor="bGender">Ҷинс</Label>
+                  <Select value={gender || "none"} onValueChange={(v) => setGender(v === "none" ? "" : v)}>
+                    <SelectTrigger id="bGender"><SelectValue placeholder="Интихоб кунед" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">— Муайян нашудааст —</SelectItem>
+                      <SelectItem value="Мард">Мард (M)</SelectItem>
+                      <SelectItem value="Зан">Зан (F)</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor="bPhone">Телефон</Label>
@@ -866,54 +1008,139 @@ export function NewBarterButton({
                     onChange={(e) => setPhone(e.target.value)}
                   />
                 </div>
+                <div className="space-y-1">
+                  <Label htmlFor="bNationality">Миллат</Label>
+                  <Input
+                    id="bNationality"
+                    placeholder="Тоҷик"
+                    value={nationality}
+                    onChange={(e) => setNationality(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="bBirthDate">Санаи таваллуд</Label>
+                  <Input
+                    id="bBirthDate"
+                    type="date"
+                    value={birthDate}
+                    onChange={(e) => setBirthDate(e.target.value)}
+                  />
+                </div>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              {/* Серияи паспорт, Рақами паспорт, Personal ID / JIS */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="space-y-1">
-                  <Label htmlFor="bSeries">Силсила ва рақами шиноснома</Label>
-                  <div className="flex gap-2">
-                    <Input
-                      className="w-20 uppercase font-mono"
-                      placeholder="A"
-                      value={passportSeries}
-                      onChange={(e) => setPassportSeries(e.target.value)}
-                    />
-                    <Input
-                      className="flex-1 font-mono"
-                      placeholder="1234567"
-                      value={passportNumber}
-                      onChange={(e) => setPassportNumber(e.target.value)}
-                    />
-                  </div>
+                  <Label htmlFor="bSeries">Серияи паспорт</Label>
+                  <Input
+                    id="bSeries"
+                    className="uppercase font-mono"
+                    placeholder="A"
+                    value={passportSeries}
+                    onChange={(e) => setPassportSeries(e.target.value.toUpperCase())}
+                  />
                 </div>
                 <div className="space-y-1">
-                  <Label htmlFor="bInn">РМА / ИНН</Label>
+                  <Label htmlFor="bPassNumber">Рақами паспорт</Label>
+                  <Input
+                    id="bPassNumber"
+                    className="font-mono"
+                    placeholder="1234567"
+                    value={passportNumber}
+                    onChange={(e) => setPassportNumber(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="bPersonalId">Personal ID / JIS</Label>
+                  <Input
+                    id="bPersonalId"
+                    className="font-mono"
+                    placeholder="14 рақам"
+                    value={personalId}
+                    onChange={(e) => setPersonalId(e.target.value.replace(/\D/g, ""))}
+                    inputMode="numeric"
+                  />
+                </div>
+              </div>
+
+              {/* Кӣ додаст */}
+              <div className="space-y-1">
+                <Label htmlFor="bIssuedBy">Кӣ додаст (Мақомоти додашуда)</Label>
+                <Input
+                  id="bIssuedBy"
+                  placeholder="ШВКД-и ноҳияи Сино ш. Душанбе"
+                  value={passportIssuedBy}
+                  onChange={(e) => setPassportIssuedBy(e.target.value)}
+                />
+              </div>
+
+              {/* Санаи додан, Санаи анҷоми эътибор */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label htmlFor="bIssuedDate">Санаи додан</Label>
+                  <Input
+                    id="bIssuedDate"
+                    type="date"
+                    value={passportIssuedDate}
+                    onChange={(e) => setPassportIssuedDate(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="bExpiryDate">Санаи анҷоми эътибор</Label>
+                  <Input
+                    id="bExpiryDate"
+                    type="date"
+                    value={passportExpiryDate}
+                    onChange={(e) => setPassportExpiryDate(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              {/* Паспорт (матн), ИНН */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label htmlFor="bPassportText">Паспорт (матн)</Label>
+                  <Input
+                    id="bPassportText"
+                    placeholder="Масалан: A 1234567 дода шудааст..."
+                    value={passport}
+                    onChange={(e) => setPassport(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="bInn">ИНН (РМА)</Label>
                   <Input
                     id="bInn"
+                    className="font-mono"
                     placeholder="9 рақам"
                     value={inn}
-                    onChange={(e) => setInn(e.target.value)}
+                    onChange={(e) => setInn(e.target.value.replace(/\D/g, "").slice(0, 9))}
+                    inputMode="numeric"
+                    maxLength={9}
                   />
                 </div>
-                <div className="space-y-1">
-                  <Label htmlFor="bAddress">Суроғаи истиқомат</Label>
-                  <Input
-                    id="bAddress"
-                    placeholder="Суроға..."
-                    value={address}
-                    onChange={(e) => setAddress(e.target.value)}
-                  />
-                </div>
+              </div>
+
+              {/* Адрес */}
+              <div className="space-y-1">
+                <Label htmlFor="bAddress">Адрес (Суроғаи истиқомат)</Label>
+                <Input
+                  id="bAddress"
+                  placeholder="ш. Душанбе, н. Сино, кӯчаи..."
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                />
               </div>
 
               {/* Менеҷер */}
               <div className="space-y-1 pt-1">
-                <Label>Менеҷери фурӯш</Label>
-                <Select value={salesManagerId} onValueChange={setSalesManagerId}>
+                <Label>Менеҷери фурӯш (ихтиёрӣ)</Label>
+                <Select value={salesManagerId || "none"} onValueChange={(v) => setSalesManagerId(v === "none" ? "" : v)}>
                   <SelectTrigger><SelectValue placeholder="Интихоб нашудааст" /></SelectTrigger>
                   <SelectContent>
+                    <SelectItem value="none">Бе менеҷер</SelectItem>
                     {salesManagers.map((m: any) => (
-                      <SelectItem key={m.id} value={m.id}>{m.fullname}</SelectItem>
+                      <SelectItem key={m.id} value={m.id}>{m.fullname} {m.percent ? `(${m.percent}%)` : ""}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -937,7 +1164,7 @@ export function NewBarterButton({
               Инкор
             </Button>
             <Button
-              disabled={addBarterSale.isPending || !fullname.trim() || !selectedApt || carValue <= 0}
+              disabled={addBarterSale.isPending || (!fullname.trim() && !firstName.trim()) || !selectedApt || carValue <= 0}
               onClick={() => addBarterSale.mutate()}
             >
               {addBarterSale.isPending ? "Сабт шуда истодааст..." : "Сабти муомилоти бартерӣ"}
