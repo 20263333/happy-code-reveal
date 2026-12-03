@@ -22,8 +22,8 @@ export function NewBarterButton({
   floors: initialFloors,
   currency = "TJS",
   onAdded,
-  buttonLabel = "Новая бартерная сделка",
-  variant = "default",
+  buttonLabel = "Муомилоти бартерӣ",
+  variant = "outline",
   className,
 }: {
   projectId?: string;
@@ -416,17 +416,13 @@ export function NewBarterButton({
       <SuccessSplash open={splash} onDone={() => setSplash(false)} title="Муомилоти бартерӣ бо муваффақият сабт шуд!" />
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogTrigger asChild>
-          {variant === "outline" ? (
-            <Button variant="outline" className={className || "border-primary/40 text-primary hover:bg-primary/10"}>
-              <Plus className="mr-2 h-4 w-4" />
-              {buttonLabel}
-            </Button>
-          ) : (
-            <Button className={className || "bg-primary text-primary-foreground hover:bg-primary/90 font-medium"}>
-              <Plus className="mr-2 h-4 w-4" />
-              {buttonLabel}
-            </Button>
-          )}
+          <Button
+            variant={variant}
+            className={className || "border-primary/40 text-primary hover:bg-primary/10 font-medium"}
+          >
+            <ArrowLeftRight className="mr-2 h-4 w-4" />
+            {buttonLabel}
+          </Button>
         </DialogTrigger>
         <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>

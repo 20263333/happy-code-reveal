@@ -1,3 +1,4 @@
+import { NewBarterButton } from "@/components/new-barter-dialog";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus, ArrowLeftRight, Trash2, FileText, Phone, Building2 } from "lucide-react";
@@ -71,7 +72,7 @@ async function regenSchedule(sale_id: string, remaining: number, months: number)
 
 export function BarterPanel({ projectId, canEdit, canDelete }: { projectId: string; canEdit: boolean; canDelete: boolean }) {
   const qc = useQueryClient();
-  const { formatMoney } = usePrefs();
+  const { formatMoney, currency } = usePrefs();
 
   const { data: rows = [] } = useQuery({
     queryKey: ["barter-deals", projectId],
@@ -95,11 +96,25 @@ export function BarterPanel({ projectId, canEdit, canDelete }: { projectId: stri
           Всего сделок: <b className="text-foreground">{rows.length}</b>
           {totalAssets > 0 && <> · Принятое имущество: <b className="text-foreground">{formatMoney(totalAssets)}</b></>}
         </div>
-        {canEdit && <BarterDialog projectId={projectId} onDone={refresh} />}
+        {canEdit && <NewBarterButton projectId={projectId} currency={currency} buttonLabel="Муомилоти бартерӣ" onAdded={refresh} />}
       </div>
 
       {rows.length === 0 ? (
-        <EmptyState icon={ArrowLeftRight} title="Нет бартерных сделок" description="Принимайте имущество клиента (авто, землю, дом и др.) в счёт оплаты недвижимости." />
+        <EmptyState
+          icon={ArrowLeftRight}
+          title="Нет бартерных сделок"
+          description="Принимайте имущество клиента (авто, землю, дом и др.) в счёт оплаты недвижимости."
+          action={
+            canEdit ? (
+              <NewBarterButton
+                projectId={projectId}
+                currency={currency}
+                buttonLabel="Муомилоти бартерӣ"
+                onAdded={refresh}
+              />
+            ) : undefined
+          }
+        />
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
           {rows.map((r: any) => (

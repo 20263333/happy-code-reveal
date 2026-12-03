@@ -27,8 +27,8 @@ export const Route = createFileRoute("/_app/barter")({
 
 function BarterPage() {
   const { tr } = useT();
-  const { companyId, isOwner, isAccountant, isManager } = useAuth();
-  const canModify = isOwner || isAccountant || isManager;
+  const { companyId, isWarehouse } = useAuth();
+  const canModify = !isWarehouse;
 
   const [search, setSearch] = useState("");
   const [selectedProjectId, setSelectedProjectId] = useState<string>("all");
@@ -112,7 +112,7 @@ function BarterPage() {
         actions={
           canModify ? (
             <NewBarterButton
-              buttonLabel="Новая бартерная сделка"
+              buttonLabel="Муомилоти бартерӣ"
               onAdded={() => {
                 refetch();
               }}
@@ -206,7 +206,7 @@ function BarterPage() {
           action={
             canModify ? (
               <NewBarterButton
-                buttonLabel="Новая бартерная сделка"
+                buttonLabel="Муомилоти бартерӣ"
                 onAdded={() => {
                   refetch();
                 }}
