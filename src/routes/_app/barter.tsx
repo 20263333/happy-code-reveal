@@ -1,3 +1,4 @@
+import { NewBarterButton } from "@/components/new-barter-dialog";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState, useMemo } from "react";
@@ -108,6 +109,16 @@ function BarterPage() {
       <PageHeader
         title="Муомилоти бартерӣ"
         subtitle="Мошинҳои қабулшуда, тавозуни мошинҳои мавҷуда, фурӯш ва ҳисоби зарар."
+        actions={
+          canModify ? (
+            <NewBarterButton
+              buttonLabel="Новая бартерная сделка"
+              onAdded={() => {
+                refetch();
+              }}
+            />
+          ) : undefined
+        }
       />
 
       {/* KPI карточкаҳо */}
@@ -192,6 +203,16 @@ function BarterPage() {
           icon={Car}
           title={isLoading ? "Боргирӣ..." : "Ҳеҷ муомилаи бартерӣ ёфт нашуд"}
           description="Муомилоти бартерӣ ҳангоми фурӯши хона бо қабули мошин сабт мешаванд."
+          action={
+            canModify ? (
+              <NewBarterButton
+                buttonLabel="Новая бартерная сделка"
+                onAdded={() => {
+                  refetch();
+                }}
+              />
+            ) : undefined
+          }
         />
       ) : (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">

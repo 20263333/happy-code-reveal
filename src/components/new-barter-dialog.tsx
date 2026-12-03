@@ -1,6 +1,6 @@
-import { useState, useEffect } from "react";
-import { useQuery, useMutation } from "@tanstack/react-query";
-import { ArrowLeftRight, Car, Plus, Upload, CheckCircle2, DollarSign } from "lucide-react";
+import { useState, useEffect, useMemo } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeftRight, Car, Plus, DollarSign, Building2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -13,28 +13,82 @@ import { PassportCapture } from "@/components/passport-capture";
 import type { PassportExtractResult } from "@/lib/passport.functions";
 import { getNextSaleNumber } from "@/lib/sale-number";
 import { formatMoney } from "@/lib/constants";
-import { NewBadge } from "@/components/new-badge";
 import { useAuth } from "@/hooks/use-auth";
 import { useT } from "@/lib/i18n";
 import { toast } from "sonner";
 
 export function NewBarterButton({
   projectId,
-  floors,
-  currency,
+  floors: initialFloors,
+  currency = "TJS",
   onAdded,
+  buttonLabel = "Новая бартерная сделка",
+  variant = "default",
+  className,
 }: {
-  projectId: string;
-  floors: any[];
+  projectId?: string;
+  floors?: any[];
   currency?: string;
-  onAdded: () => void;
+  onAdded?: () => void;
+  buttonLabel?: string;
+  variant?: "default" | "outline";
+  className?: string;
 }) {
   const { tr } = useT();
-  const { user, isOwner, isAccountant, isManager } = useAuth();
+  const { user, companyId, isOwner, isAccountant, isManager } = useAuth();
   const staffOnly = !isOwner && !isAccountant && !isManager;
+  const qc = useQueryClient();
 
   const [open, setOpen] = useState(false);
   const [splash, setSplash] = useState(false);
+
+  // Интихоби лоиҳа ва блок (агар projectId муайян набошад)
+  const [selectedProjectId, setSelectedProjectId] = useState<string>(projectId || "");
+  const [selectedBlockId, setSelectedBlockId] = useState<string>("");
+
+  const { data: allProjects = [] } = useQuery({
+    queryKey: ["all-projects-for-barter-dialog", companyId],
+    queryFn: async () => {
+      if (!companyId) return [];
+      const { data } = await supabase
+        .from("projects")
+        .select("id, name, parent_id")
+        .eq("company_id", companyId)
+        .order("name");
+      return data ?? [];
+    },
+    enabled: !projectId && !!companyId && open,
+  });
+
+  const parentProjects = useMemo(() => allProjects.filter((p: any) => !p.parent_id), [allProjects]);
+  const blockOptions = useMemo(
+    () => allProjects.filter((p: any) => p.parent_id === selectedProjectId),
+    [allProjects, selectedProjectId]
+  );
+
+  const activeTargetProjectId = useMemo(() => {
+    if (projectId) return projectId;
+    if (blockOptions.length > 0) return selectedBlockId || "";
+    return selectedProjectId || "";
+  }, [projectId, blockOptions, selectedBlockId, selectedProjectId]);
+
+  // Боргирии ошёнаҳо ва хонаҳо агар initialFloors дода нашуда бошад
+  const { data: fetchedFloors = [] } = useQuery({
+    queryKey: ["floors-for-barter-dialog", activeTargetProjectId],
+    queryFn: async () => {
+      if (!activeTargetProjectId) return [];
+      const { data, error } = await supabase
+        .from("floors")
+        .select("*, apartments(*)")
+        .eq("project_id", activeTargetProjectId)
+        .order("floor_number");
+      if (error) throw error;
+      return data ?? [];
+    },
+    enabled: !initialFloors && !!activeTargetProjectId && open,
+  });
+
+  const floors = initialFloors || fetchedFloors;
 
   // Муштарӣ
   const [fullname, setFullname] = useState("");
@@ -95,6 +149,7 @@ export function NewBarterButton({
         .select("id, fullname, percent, is_active")
         .eq("is_active", true)
         .order("fullname")).data ?? [],
+    enabled: open,
   });
   const selectedManager = salesManagers.find((m: any) => m.id === salesManagerId);
 
@@ -145,6 +200,8 @@ export function NewBarterButton({
 
   const addBarterSale = useMutation({
     mutationFn: async () => {
+      const targetProjId = activeTargetProjectId;
+      if (!targetProjId) throw new Error("Лоиҳа ё блокро интихоб кунед");
       if (!fullname.trim()) throw new Error("Номи пурраи муштарӣ ҳатмист");
       if (!selectedApt) throw new Error("Хонаро интихоб кунед");
       if (carValue <= 0) throw new Error("Арзиши қабули мошинро ворид кунед");
@@ -152,9 +209,9 @@ export function NewBarterButton({
       const { data: proj } = await (supabase as any)
         .from("projects")
         .select("company_id")
-        .eq("id", projectId)
+        .eq("id", targetProjId)
         .maybeSingle();
-      const companyId = proj?.company_id ?? null;
+      const effectiveCompanyId = companyId || proj?.company_id || null;
 
       // 1. Боргирии файлҳои техпаспорт ва мошин
       let carPhotoUrl: string | null = null;
@@ -182,7 +239,7 @@ export function NewBarterButton({
 
       // 2. Сабти муштарӣ дар customers
       const { data: customer, error: cErr } = await (supabase as any).from("customers").insert({
-        company_id: companyId,
+        company_id: effectiveCompanyId,
         fullname: fullname.trim(),
         first_name: firstName.trim() || null,
         last_name: lastName.trim() || null,
@@ -212,12 +269,12 @@ export function NewBarterButton({
         computedDeadline = d.toISOString().slice(0, 10);
       }
 
-      const finalSaleNumber = await getNextSaleNumber(supabase, { companyId, projectId });
+      const finalSaleNumber = await getNextSaleNumber(supabase, { companyId: effectiveCompanyId, projectId: targetProjId });
 
       // 3. Сабти шартнома дар sales
       const { data: sale, error: sErr } = await (supabase as any).from("sales").insert({
-        company_id: companyId,
-        project_id: projectId,
+        company_id: effectiveCompanyId,
+        project_id: targetProjId,
         apartment_id: selectedApt.id,
         customer_id: customer.id,
         full_price: price,
@@ -249,10 +306,8 @@ export function NewBarterButton({
         created_by: user?.id,
         currency,
         status: payStatus,
-        confirmed_by: payStatus === "confirmed" ? user?.id : null,
-        confirmed_at: payStatus === "confirmed" ? new Date().toISOString() : null,
       });
-      if (pErr1) console.error("Barter payment error:", pErr1);
+      if (pErr1) console.error("Payment insert error:", pErr1);
 
       // 5. Агар пули нақди иловагӣ бошад
       if (extraCash > 0) {
@@ -260,23 +315,20 @@ export function NewBarterButton({
           sale_id: sale.id,
           amount: extraCash,
           payment_method: "cash",
-          note: "Пардохти иловагии нақдӣ (дар муомилоти бартерӣ)",
+          note: `Пардохти нақдӣ ҳангоми созиши бартерӣ (${brandModel || 'мошин'})`,
           created_by: user?.id,
           currency,
           status: payStatus,
-          confirmed_by: payStatus === "confirmed" ? user?.id : null,
-          confirmed_at: payStatus === "confirmed" ? new Date().toISOString() : null,
         });
-        if (pErr2) console.error("Cash payment error:", pErr2);
+        if (pErr2) console.error("Cash payment insert error:", pErr2);
       }
 
-      // 6. Графики пардохт барои бақия
+      // 6. Ҷадвали рассрочка агар бақия бошад
       if (months > 0 && remaining > 0) {
-        const monthlyAmt = Math.floor(remaining / months);
-        const nextMonth = (() => { const d = new Date(); d.setMonth(d.getMonth() + 1); return d; })();
-        const chosen = deadline ? new Date(deadline) : nextMonth;
-        const baseDate = chosen.getTime() < nextMonth.getTime() ? nextMonth : chosen;
-        const rows = [];
+        const rows: any[] = [];
+        const monthlyAmt = Math.round(remaining / months);
+        const baseDate = new Date();
+        baseDate.setMonth(baseDate.getMonth() + 1);
         for (let i = 0; i < months; i++) {
           const d = new Date(baseDate);
           d.setMonth(d.getMonth() + i);
@@ -291,8 +343,8 @@ export function NewBarterButton({
 
       // 7. Сабти муомилаи бартерӣ дар barter_deals бо тамоми маълумоти техпаспорт
       const { error: bErr } = await (supabase as any).from("barter_deals").insert({
-        company_id: companyId,
-        project_id: projectId,
+        company_id: effectiveCompanyId,
+        project_id: targetProjId,
         apartment_id: selectedApt.id,
         sale_id: sale.id,
         customer_id: customer.id,
@@ -306,7 +358,7 @@ export function NewBarterButton({
         property_value: price,
         cash_paid: extraCash,
         remaining,
-        status: "in_stock", // Мошин дар тавозун аст (нафурӯхта)
+        status: "in_stock",
         car_vin: carVin.trim().toUpperCase() || null,
         car_year: carYear ? parseInt(carYear, 10) : null,
         car_color: carColor.trim() || null,
@@ -338,9 +390,25 @@ export function NewBarterButton({
       setCarOwnerName(""); setCarAddress(""); setCarRegReason(""); setCarIssuedBy(""); setCarIssuedDate("");
       setCarEstimatedValue(""); setExtraCashPaid(""); setBarterNotes("");
       setCarPhotoFile(null); setTechPassportFile(null);
-      onAdded();
+      if (!projectId) {
+        setSelectedProjectId("");
+        setSelectedBlockId("");
+      }
+
+      qc.invalidateQueries({ queryKey: ["barter-deals"] });
+      qc.invalidateQueries({ queryKey: ["dashboard-barter"] });
+      qc.invalidateQueries({ queryKey: ["dashboard-stats-v2"] });
+      qc.invalidateQueries({ queryKey: ["project-sales"] });
+      qc.invalidateQueries({ queryKey: ["floors"] });
+      qc.invalidateQueries({ queryKey: ["payments"] });
+
+      toast.success("Муомилоти бартерӣ бо муваффақият сабт шуд");
+      onAdded?.();
     },
-    onError: (e: any) => toast.error(e.message || "Хатогӣ ҳангоми сабти бартер"),
+    onError: (err: any) => {
+      console.error("Barter sale error:", err);
+      toast.error(err?.message || "Хатогӣ ҳангоми сабти бартер");
+    },
   });
 
   return (
@@ -348,11 +416,17 @@ export function NewBarterButton({
       <SuccessSplash open={splash} onDone={() => setSplash(false)} title="Муомилоти бартерӣ бо муваффақият сабт шуд!" />
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogTrigger asChild>
-          <Button variant="outline" className="relative border-primary/40 text-primary hover:bg-primary/10">
-            <ArrowLeftRight className="mr-2 h-4 w-4" />
-            Муомилоти бартерӣ
-            <NewBadge since="2026-11-29T14:00:00Z" durationHours={24} />
-          </Button>
+          {variant === "outline" ? (
+            <Button variant="outline" className={className || "border-primary/40 text-primary hover:bg-primary/10"}>
+              <Plus className="mr-2 h-4 w-4" />
+              {buttonLabel}
+            </Button>
+          ) : (
+            <Button className={className || "bg-primary text-primary-foreground hover:bg-primary/90 font-medium"}>
+              <Plus className="mr-2 h-4 w-4" />
+              {buttonLabel}
+            </Button>
+          )}
         </DialogTrigger>
         <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
@@ -363,21 +437,73 @@ export function NewBarterButton({
           </DialogHeader>
 
           <div className="space-y-6 py-2">
-            {/* 1. Интихоби хона */}
+            {/* 1. Интихоби лоиҳа ва хона */}
             <div className="space-y-3 rounded-lg border border-border bg-card p-4">
               <h3 className="font-semibold text-sm flex items-center gap-2">
                 <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/20 text-xs text-primary font-bold">1</span>
-                Интихоби ошёна ва хона
+                Интихоби лоиҳа ва хона
               </h3>
+
+              {!projectId && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pb-3 border-b border-border">
+                  <div className="space-y-1">
+                    <Label>Лоиҳа (ЖК) *</Label>
+                    <Select
+                      value={selectedProjectId}
+                      onValueChange={(v) => {
+                        setSelectedProjectId(v);
+                        setSelectedBlockId("");
+                        setFloorId("");
+                        setApartmentId("");
+                      }}
+                    >
+                      <SelectTrigger><SelectValue placeholder="Интихоби лоиҳа" /></SelectTrigger>
+                      <SelectContent>
+                        {parentProjects.map((p: any) => (
+                          <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {blockOptions.length > 0 && (
+                    <div className="space-y-1">
+                      <Label>Блок *</Label>
+                      <Select
+                        value={selectedBlockId}
+                        onValueChange={(v) => {
+                          setSelectedBlockId(v);
+                          setFloorId("");
+                          setApartmentId("");
+                        }}
+                      >
+                        <SelectTrigger><SelectValue placeholder="Интихоби блок" /></SelectTrigger>
+                        <SelectContent>
+                          {blockOptions.map((b: any) => (
+                            <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <Label>Ошёна *</Label>
-                  <Select value={floorId} onValueChange={(v) => { setFloorId(v); setApartmentId(""); }}>
-                    <SelectTrigger><SelectValue placeholder="Интихоби ошёна" /></SelectTrigger>
+                  <Select
+                    value={floorId}
+                    onValueChange={(v) => { setFloorId(v); setApartmentId(""); }}
+                    disabled={!activeTargetProjectId || floors.length === 0}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder={!activeTargetProjectId ? "Аввал лоиҳаро интихоб кунед" : "Интихоби ошёна"} />
+                    </SelectTrigger>
                     <SelectContent>
                       {floors.map((f: any) => (
                         <SelectItem key={f.id} value={f.id}>
-                          {f.floor_number} ошёна ({f.apartments?.filter((a: any) => a.status === "empty").length} холӣ)
+                          {f.floor_number} ошёна ({f.apartments?.filter((a: any) => a.status === "empty").length || 0} холӣ)
                         </SelectItem>
                       ))}
                     </SelectContent>

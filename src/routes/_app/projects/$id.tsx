@@ -34,7 +34,6 @@ import { cn } from "@/lib/utils";
 import { EstimatePanel } from "@/components/estimate-panel";
 import { ResettlementPanel } from "@/components/resettlement-panel";
 import { BarterPanel } from "@/components/barter-panel";
-import { NewBarterButton } from "@/components/new-barter-dialog";
 import { SaleNumberSelect } from "@/components/sale-number-select";
 import { getNextSaleNumber } from "@/lib/sale-number";
 import { CarDamagesPanel } from "@/components/car-damages-panel";
@@ -344,15 +343,7 @@ function ProjectDetail() {
                 qc.invalidateQueries({ queryKey: ["upcoming-sales"] });
                 qc.invalidateQueries({ queryKey: ["dashboard-stats-v2"] });
               }} />
-              <NewBarterButton projectId={id} floors={orderedFloors} currency={currency} onAdded={() => {
-                qc.invalidateQueries({ queryKey: ["project-sales", id] });
-                qc.invalidateQueries({ queryKey: ["floors", id] });
-                qc.invalidateQueries({ queryKey: ["payments"] });
-                qc.invalidateQueries({ queryKey: ["upcoming-sales"] });
-                qc.invalidateQueries({ queryKey: ["dashboard-stats-v2"] });
-                qc.invalidateQueries({ queryKey: ["dashboard-barter"] });
-                qc.invalidateQueries({ queryKey: ["barter-deals"] });
-              }} />
+
             </div>
           )}
           {sales.length === 0 ? (
