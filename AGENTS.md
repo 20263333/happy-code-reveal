@@ -17,3 +17,4 @@
 - CRM customer, manager and sale reads are separate tenant-scoped queries so missing VPS foreign-key metadata cannot hide the entire funnel.
 - Contract and receipt placeholders share a typed tag registry; document prices use sale snapshots, receipt payment tags stay distinct from the total sale value, and company Word receipt templates reuse protected contract-template storage with a tested server-derived tenant-owner predicate.
 - Google sign-in uses the Lovable managed broker only against the Lovable Cloud backend; a self-hosted backend URL uses its own Google provider through the backend client, because the broker path does not exist on the VPS.
+- Receipt QR codes are generated locally and embedded before printing; never send receipt payloads to an external QR service, so private data stays local and offline printing works.

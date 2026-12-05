@@ -1,4 +1,7 @@
 import { esc } from "./print";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { QRCodeSVG } from "qrcode.react";
 
 export type ReceiptTemplate = {
   bg?: string | null;
@@ -26,8 +29,11 @@ export type ReceiptData = {
   remainingText?: string | null;
 };
 
-function qrUrl(text: string, size = 90) {
-  return `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&data=${encodeURIComponent(text)}`;
+function qrUrl(text: string) {
+  const svg = renderToStaticMarkup(createElement(QRCodeSVG, {
+    value: text, size: 256, level: "M", marginSize: 4, xmlns: "http://www.w3.org/2000/svg",
+  }));
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
 /** Opens print window with a filled receipt (uses company template background if set). */
@@ -90,9 +96,14 @@ export function openReceiptPrint(opts: {
     ? `<img class="stamp" src="${esc(template.stamp)}" alt="stamp" />`
     : "";
 
-  const qrHtml = qrPayload
-    ? `<div class="qr"><img src="${esc(qrUrl(qrPayload))}" alt="qr"/><div class="qr-txt">${esc(labels.verify)}</div></div>`
-    : "";
+  const qrText = qrPayload?.trim() || [
+    `${labels.title} № ${data.receiptNo}`,
+    `${labels.date}: ${data.date}`,
+    `${labels.client}: ${data.customerName}`,
+    `${labels.amount}: ${data.amountText}`,
+    template.companyName,
+  ].filter(Boolean).join("\n");
+  const qrHtml = `<div class="qr"><img src="${esc(qrUrl(qrText))}" alt="QR"/><div class="qr-txt">${esc(labels.verify)}</div></div>`;
 
   const bodyContent = background
     ? `
@@ -161,7 +172,7 @@ export function openReceiptPrint(opts: {
       .signer-name { font-weight: bold; margin-bottom: 4px; }
       .stamp { max-width: 60px; max-height: 60px; opacity: 0.85; }
       .qr { text-align: center; }
-      .qr img { display: block; width: 60px; height: 60px; }
+      .qr img { display: block; width: 22mm; height: 22mm; }
       .qr-txt { font-size: 8px; color: #888; margin-top: 2px; }
       .amount-words { margin-top: 3px; font-size: 10px; font-style: italic; color: #333; }
 
@@ -198,7 +209,7 @@ export function openReceiptPrint(opts: {
     </section>
     <div class="cut-bottom"><span>${esc(labels.cutHere || "✂ буред")}</span></div>
     </main>
-    <script>window.onload = function(){ setTimeout(function(){ window.print(); }, 400); }</script>
+    <script>window.onload = async function(){ await Promise.all(Array.from(document.images, function(img){ return img.decode().catch(function(){}); })); window.print(); }</script>
     </body></html>`;
 
   const w = window.open("", "_blank");
