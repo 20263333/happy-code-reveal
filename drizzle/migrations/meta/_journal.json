@@ -71,6 +71,13 @@
       "when": 1796470628290,
       "tag": "0009_cancelled_contracts_archive_prerequisite",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796472094532,
+      "tag": "0010_sale_number_per_block",
+      "breakpoints": true
     }
   ]
 }

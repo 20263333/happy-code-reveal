@@ -194,8 +194,8 @@ export async function buildContractContext(saleId: string, opts?: { usdRate?: nu
       .from("sales")
       .select("id", { count: "exact", head: true })
       .lte("created_at", sale.created_at || new Date().toISOString());
-    if (compId) countQ = countQ.eq("company_id", compId);
-    else if (sale.project_id) countQ = countQ.eq("project_id", sale.project_id);
+    if (sale.project_id) countQ = countQ.eq("project_id", sale.project_id);
+    else if (compId) countQ = countQ.eq("company_id", compId);
     const { count } = await countQ;
 
     const assigned = (count && count > 0) ? count : (a?.apartment_number ? parseInt(String(a.apartment_number), 10) || 1 : 1);

@@ -1533,7 +1533,7 @@ function NewClientButton({ projectId, floors, currency, onAdded }: any) {
       let finalSaleNumber: number;
       if (manualNum) {
         let dupQ = (supabase as any).from("sales").select("id").eq("sale_number", manualNum).neq("status", "cancelled");
-        dupQ = companyId ? dupQ.eq("company_id", companyId) : dupQ.eq("project_id", projectId);
+        dupQ = projectId ? dupQ.eq("project_id", projectId) : dupQ.eq("company_id", companyId);
         const { data: dup, error: dupError } = await dupQ.limit(1);
         if (dupError) throw dupError;
         if (dup?.length) throw new Error(`Рақами шартнома #${manualNum} аллакай истифода шудааст`);

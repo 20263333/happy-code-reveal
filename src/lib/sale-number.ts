@@ -2,7 +2,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { firstAvailableSaleNumber } from "./sale-number-rules";
 
 /**
- * Returns the first free contract number for a company or project.
+ * Returns the first free contract number inside a block (project).
  * Guaranteed to return an integer >= 1.
  */
 export async function getNextSaleNumber(
@@ -10,10 +10,11 @@ export async function getNextSaleNumber(
   params: { companyId?: string | null; projectId?: string | null } = {}
 ): Promise<number> {
     let query = client.from("sales").select("sale_number").neq("status", "cancelled").order("sale_number", { ascending: true });
-    if (params.companyId) {
-      query = query.eq("company_id", params.companyId);
-    } else if (params.projectId) {
+    // Numbering is per block (project); the company is only a fallback scope.
+    if (params.projectId) {
       query = query.eq("project_id", params.projectId);
+    } else if (params.companyId) {
+      query = query.eq("company_id", params.companyId);
     }
     // Read all pages: a busy number beyond the API row limit must not look free.
     const numbers: number[] = [];

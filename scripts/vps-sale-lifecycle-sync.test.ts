@@ -102,11 +102,22 @@ test("repeatable migration preserves historical rows and VPS fallback reuses can
   } finally { await db.close(); }
 });
 
-test("occupied number 1 in another block of the same company forces automatic number 2", async () => {
+test("every block numbers its own contracts from 1, even when another block of the company uses 1", async () => {
   const db = await fixture();
   try {
-    await db.exec(`INSERT INTO sales VALUES ('${id(43)}',NULL,'${id(13)}',NULL,'${id(23)}','active',NULL);`);
-    assert.equal((await db.query<{ sale_number: number }>("SELECT sale_number FROM sales WHERE id=$1", [id(43)])).rows[0]?.sale_number, 2);
+    await db.exec(`INSERT INTO sales VALUES ('${id(43)}',NULL,'${id(13)}',NULL,'${id(23)}','active',NULL),
+      ('${id(44)}',NULL,'${id(11)}',NULL,'${id(23)}','active',NULL),
+      ('${id(45)}',NULL,'${id(13)}',NULL,'${id(23)}','active',NULL);`);
+    const rows = (await db.query<{ id: string; sale_number: number }>("SELECT id, sale_number FROM sales WHERE id IN ($1,$2,$3) ORDER BY id", [id(43), id(44), id(45)])).rows;
+    assert.deepEqual(rows.map((r) => r.sale_number), [1, 2, 2]);
+  } finally { await db.close(); }
+});
+test("a cancelled contract frees its number inside the same block", async () => {
+  const db = await fixture();
+  try {
+    await db.exec(`UPDATE sales SET status='cancelled' WHERE id='${id(41)}';
+      INSERT INTO sales VALUES ('${id(43)}',NULL,'${id(11)}',NULL,'${id(23)}','active',NULL);`);
+    assert.equal((await db.query<{ sale_number: number }>("SELECT sale_number FROM sales WHERE id=$1", [id(43)])).rows[0]?.sale_number, 1);
   } finally { await db.close(); }
 });
 

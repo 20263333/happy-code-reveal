@@ -16,10 +16,10 @@ export function SaleNumberSelect({ projectId, companyId, value, onChange, classN
     queryKey: ["sale-numbers", projectId, companyId],
     queryFn: async () => {
       let q = (supabase as any).from("sales").select("sale_number").neq("status", "cancelled").order("sale_number");
-      if (companyId) {
-        q = q.eq("company_id", companyId);
-      } else if (projectId) {
+      if (projectId) {
         q = q.eq("project_id", projectId);
+      } else if (companyId) {
+        q = q.eq("company_id", companyId);
       } else {
         return [];
       }
