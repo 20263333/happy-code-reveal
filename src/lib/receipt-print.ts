@@ -168,7 +168,6 @@ export function openReceiptPrint(opts: {
       /* Duplicate copies with a cut line between */
       .receipt-sheet { display: grid; grid-template-columns: minmax(0, 1fr) 10mm minmax(0, 1fr); width: 277mm; max-width: 100%; margin: 0 auto; align-items: stretch; }
       .receipt-copy { min-width: 0; break-inside: avoid; page-break-inside: avoid; }
-      .copy-label { text-align: right; font-size: 8px; color: #888; text-transform: uppercase; letter-spacing: 0; margin: 0 auto 3px; max-width: 160mm; }
       .cut { position: relative; align-self: stretch; margin: 0 auto; border-left: 1px dashed #999; width: 0; }
       .cut span { position: absolute; top: 50%; left: 0; transform: translate(-50%, -50%); writing-mode: vertical-rl; white-space: nowrap; background: #f4f4f4; padding: 8px 0; font-size: 8px; color: #888; letter-spacing: 0; }
       .cut-bottom { position: relative; grid-column: 1 / -1; border-top: 1px dashed #999; margin-top: 4mm; height: 3mm; }
@@ -189,12 +188,10 @@ export function openReceiptPrint(opts: {
     </style></head><body>
     <main class="receipt-sheet">
     <section class="receipt-copy">
-    <div class="copy-label">${esc(labels.copyOffice || "Нусхаи ширкат")}</div>
     ${bodyContent}
     </section>
     <div class="cut"><span>${esc(labels.cutHere || "✂ буред")}</span></div>
     <section class="receipt-copy">
-    <div class="copy-label">${esc(labels.copyClient || "Нусхаи муштарӣ")}</div>
     ${bodyContent}
     </section>
     <div class="cut-bottom"><span>${esc(labels.cutHere || "✂ буред")}</span></div>
