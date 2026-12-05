@@ -39,6 +39,10 @@ run_sql "$DIR/vps-add-fixed-usd-rate.sql"
 echo "==> 3.8/5 Рақами автоматикии шартномаҳо ва пур кардани фурӯшҳои пешина"
 run_sql "$DIR/vps-fix-sale-numbers.sql"
 echo "==> 3.9/5 Ислоҳи фурӯшҳои 100% ва триггери автоматикии пардохт"
+if ! docker exec -i --user root supabase-db psql -v ON_ERROR_STOP=1 -U supabase_admin -d postgres < "$DIR/vps-payment-schedule-sync.sql" >> "$LOG" 2>&1; then
+  echo "ERROR: Санаи пардохти рассрочка илова нашуд."
+  exit 1
+fi
 run_sql "$DIR/vps-fix-full-payment-sales.sql"
 
 echo "==> 4/5 Барқарор кардани кредити сканери паспорт"

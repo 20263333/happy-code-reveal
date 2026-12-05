@@ -3,6 +3,7 @@
 -- ==============================================================================
 
 -- 1. Таъмини мавҷудияти функсияи sync_sale_payments
+ALTER TABLE public.payment_schedule ADD COLUMN IF NOT EXISTS paid_date date;
 CREATE OR REPLACE FUNCTION public.sync_sale_payments(_sale_id uuid)
 RETURNS void
 LANGUAGE plpgsql
@@ -74,7 +75,7 @@ BEGIN
       UPDATE public.payment_schedule
       SET status = CASE
             WHEN _allocated >= running_sum THEN 'paid'
-            WHEN _allocated > running_sum - amount THEN 'partial'
+            WHEN _allocated > running_sum - s.amount THEN 'partial'
             ELSE 'pending'
           END,
           paid_date = CASE

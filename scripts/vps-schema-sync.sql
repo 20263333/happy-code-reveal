@@ -701,6 +701,7 @@ ALTER TABLE public.payment_schedule ADD COLUMN IF NOT EXISTS sale_id uuid;
 ALTER TABLE public.payment_schedule ADD COLUMN IF NOT EXISTS due_date date;
 ALTER TABLE public.payment_schedule ADD COLUMN IF NOT EXISTS amount numeric;
 ALTER TABLE public.payment_schedule ADD COLUMN IF NOT EXISTS paid_amount numeric DEFAULT 0;
+ALTER TABLE public.payment_schedule ADD COLUMN IF NOT EXISTS paid_date date;
 ALTER TABLE public.payment_schedule ADD COLUMN IF NOT EXISTS status text DEFAULT 'pending'::text;
 ALTER TABLE public.payment_schedule ADD COLUMN IF NOT EXISTS created_at timestamp with time zone DEFAULT now();
 ALTER TABLE public.payments ADD COLUMN IF NOT EXISTS id uuid DEFAULT gen_random_uuid();
