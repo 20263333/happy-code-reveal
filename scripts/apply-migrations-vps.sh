@@ -97,6 +97,17 @@ if ! docker exec -i --user root supabase-db psql -v ON_ERROR_STOP=1 -U supabase_
   exit 1
 fi
 
+echo "==> Озод кардани хона ва рақам баъди қатъи шартнома ё ҳазфи муштарӣ"
+if ! docker exec -i --user root supabase-db psql -v ON_ERROR_STOP=1 -U supabase_admin -d postgres --single-transaction < "$DIR/vps-cancelled-contracts-archive-sync.sql" >> "$LOG" 2>&1; then
+  echo "ERROR: Бойгонии шартномаҳои қатъшуда татбиқ нашуд."
+  exit 1
+fi
+# Run after legacy numbering scripts, which otherwise replace the free-number rule.
+if ! docker exec -i --user root supabase-db psql -v ON_ERROR_STOP=1 -U supabase_admin -d postgres --single-transaction < "$DIR/vps-sale-lifecycle-sync.sql" >> "$LOG" 2>&1; then
+  echo "ERROR: Озодкунии хона ва рақами шартнома татбиқ нашуд."
+  exit 1
+fi
+
 echo "==> Хатогиҳо (агар бошанд):"
 grep -i '^ERROR' "$LOG" | sort | uniq -c | sort -rn | head -25
 echo "==> Тайёр. Лог: $LOG"

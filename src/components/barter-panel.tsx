@@ -166,9 +166,10 @@ function BarterCard({ row, projectId, canEdit, canDelete, onDone }: any) {
               if (!confirm("Удалить бартерную сделку? Связанная продажа и квартира будут освобождены.")) return;
               if (row.sale_id) {
                 await supabase.from("payments").delete().eq("sale_id", row.sale_id);
-                await supabase.from("sales").delete().eq("id", row.sale_id);
+                const { error: saleError } = await supabase.from("sales").delete().eq("id", row.sale_id);
+                if (saleError) { toast.error(saleError.message); return; }
               }
-              if (row.apartment_id) await supabase.from("apartments").update({ status: "empty" }).eq("id", row.apartment_id);
+              if (!row.sale_id && row.apartment_id) await supabase.from("apartments").update({ status: "empty" }).eq("id", row.apartment_id);
               const { error } = await supabase.from("barter_deals").delete().eq("id", row.id);
               if (error) toast.error(error.message); else { toast.success("Удалено"); onDone(); }
             }}><Trash2 className="h-4 w-4" /></Button>

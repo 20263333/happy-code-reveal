@@ -76,6 +76,7 @@ export function CancelContractDialog({
       setFile(null);
       // Invalidate queries
       qc.invalidateQueries({ queryKey: ["customers"] });
+      qc.invalidateQueries({ queryKey: ["sale-numbers"] });
       qc.invalidateQueries({ queryKey: ["cancelled-contracts"] });
       qc.invalidateQueries({ queryKey: ["expenses"] });
       qc.invalidateQueries({ queryKey: ["upcoming-schedule"] });

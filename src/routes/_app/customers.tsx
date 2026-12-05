@@ -60,10 +60,16 @@ function CustomersPage() {
 
   const delCustomer = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("customers").delete().eq("id", id);
+      if (!companyId) throw new Error("Ширкат муайян нашуд");
+      const { error } = await supabase.from("customers").delete().eq("id", id).eq("company_id", companyId);
       if (error) throw error;
     },
-    onSuccess: () => { toast.success(tr("Удалено")); qc.invalidateQueries({ queryKey: ["customers"] }); },
+    onSuccess: () => {
+      toast.success(tr("Удалено"));
+      for (const key of ["customers", "sale-numbers", "floors", "project-sales", "project-payments", "payments", "payment-schedule", "upcoming-sales", "dashboard-stats-v2", "dashboard_company_stats"]) {
+        qc.invalidateQueries({ queryKey: [key] });
+      }
+    },
     onError: (e: any) => toast.error(e.message),
   });
 

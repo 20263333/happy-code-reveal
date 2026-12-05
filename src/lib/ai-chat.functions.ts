@@ -664,7 +664,7 @@ async function execTool(name: string, args: any, supabase: any, companyId: strin
       if (!sale) return JSON.stringify({ error: "Фурӯш ёфт нашуд" });
       const { error } = await supabase.from("sales").update({ status: "cancelled" }).eq("id", args.sale_id);
       if (error) return JSON.stringify({ error: error.message });
-      await supabase.from("apartments").update({ status: "empty" }).eq("id", sale.apartment_id);
+      // The sales trigger releases the apartment without overriding another live contract.
       return JSON.stringify({ ok: true, updated: 1 });
     }
     if (name === "record_payment") {

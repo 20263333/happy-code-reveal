@@ -73,13 +73,7 @@ export const cancelContractFn = createServerFn({ method: "POST" })
       .eq("id", sale.id);
     if (updSaleErr) throw updSaleErr;
 
-    // 5. Квартираро озод мекунем (status = 'empty')
-    if (sale.apartment_id) {
-      await (supabase as any)
-        .from("apartments")
-        .update({ status: "empty", updated_at: new Date().toISOString() })
-        .eq("id", sale.apartment_id);
-    }
+    // 5. The sales trigger releases the apartment atomically, only if no live sale remains.
 
     // 6. Графики пардохтҳои ояндаи ин шартномаро тоза мекунем
     await (supabase as any)

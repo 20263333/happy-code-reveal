@@ -584,6 +584,103 @@ export type Database = {
           },
         ]
       }
+      cancelled_contracts: {
+        Row: {
+          apartment_id: string | null
+          apartment_number: string | null
+          cancelled_by: string | null
+          company_id: string | null
+          created_at: string | null
+          customer_id: string | null
+          customer_name: string | null
+          customer_phone: string | null
+          full_price: number | null
+          id: string
+          paid_amount: number | null
+          penalty_amount: number | null
+          project_id: string | null
+          reason: string | null
+          receipt_photo_url: string | null
+          refund_amount: number | null
+          sale_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          apartment_id?: string | null
+          apartment_number?: string | null
+          cancelled_by?: string | null
+          company_id?: string | null
+          created_at?: string | null
+          customer_id?: string | null
+          customer_name?: string | null
+          customer_phone?: string | null
+          full_price?: number | null
+          id?: string
+          paid_amount?: number | null
+          penalty_amount?: number | null
+          project_id?: string | null
+          reason?: string | null
+          receipt_photo_url?: string | null
+          refund_amount?: number | null
+          sale_id?: string | null
+        }
+        Update: {
+          apartment_id?: string | null
+          apartment_number?: string | null
+          cancelled_by?: string | null
+          company_id?: string | null
+          created_at?: string | null
+          customer_id?: string | null
+          customer_name?: string | null
+          customer_phone?: string | null
+          full_price?: number | null
+          id?: string
+          paid_amount?: number | null
+          penalty_amount?: number | null
+          project_id?: string | null
+          reason?: string | null
+          receipt_photo_url?: string | null
+          refund_amount?: number | null
+          sale_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cancelled_contracts_apartment_id_fkey"
+            columns: ["apartment_id"]
+            isOneToOne: false
+            referencedRelation: "apartments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cancelled_contracts_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cancelled_contracts_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cancelled_contracts_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cancelled_contracts_sale_id_fkey"
+            columns: ["sale_id"]
+            isOneToOne: false
+            referencedRelation: "sales"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       car_damages: {
         Row: {
           amount: number

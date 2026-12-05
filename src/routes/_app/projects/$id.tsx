@@ -1532,10 +1532,11 @@ function NewClientButton({ projectId, floors, currency, onAdded }: any) {
       }
       let finalSaleNumber: number;
       if (manualNum) {
-        let dupQ = (supabase as any).from("sales").select("id").eq("sale_number", manualNum);
+        let dupQ = (supabase as any).from("sales").select("id").eq("sale_number", manualNum).neq("status", "cancelled");
         dupQ = companyId ? dupQ.eq("company_id", companyId) : dupQ.eq("project_id", projectId);
-        const { data: dup } = await dupQ.maybeSingle();
-        if (dup) throw new Error(`Рақами шартнома #${manualNum} аллакай истифода шудааст`);
+        const { data: dup, error: dupError } = await dupQ.limit(1);
+        if (dupError) throw dupError;
+        if (dup?.length) throw new Error(`Рақами шартнома #${manualNum} аллакай истифода шудааст`);
         finalSaleNumber = manualNum;
       } else {
         finalSaleNumber = await getNextSaleNumber(supabase, { companyId, projectId });
@@ -2384,7 +2385,7 @@ function CancelSaleBtn({ sale, onDone }: { sale: any; onDone?: () => void }) {
       await supabase.from("payments").delete().eq("sale_id", sale.id);
       const { error } = await supabase.from("sales").delete().eq("id", sale.id);
       if (error) throw error;
-      await supabase.from("apartments").update({ status: "empty" }).eq("id", sale.apartment_id);
+      // Apartment release is transactional in the sales trigger, including customer cascades.
       toast.success(tr("Продажа отменена, квартира снова выставлена на продажу"));
       setOpen(false);
       onDone?.();

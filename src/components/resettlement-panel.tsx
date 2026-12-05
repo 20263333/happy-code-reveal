@@ -184,9 +184,10 @@ function ResettlementCard({ row, projectId, canEdit, canDelete, onDone }: any) {
               if (!confirm("Удалить карточку переселения? Связанная продажа и квартира будут освобождены.")) return;
               if (row.sale_id) {
                 await supabase.from("payments").delete().eq("sale_id", row.sale_id);
-                await supabase.from("sales").delete().eq("id", row.sale_id);
+                const { error: saleError } = await supabase.from("sales").delete().eq("id", row.sale_id);
+                if (saleError) { toast.error(saleError.message); return; }
               }
-              if (row.apartment_id) await supabase.from("apartments").update({ status: "empty" }).eq("id", row.apartment_id);
+              if (!row.sale_id && row.apartment_id) await supabase.from("apartments").update({ status: "empty" }).eq("id", row.apartment_id);
               if (row.expense_id) await supabase.from("expenses").delete().eq("id", row.expense_id);
               const { error } = await supabase.from("resettlements").delete().eq("id", row.id);
               if (error) toast.error(error.message); else { toast.success("Удалено"); onDone(); }
@@ -323,10 +324,11 @@ function ResettlementDialog({ projectId, row, onDone, trigger }: { projectId: st
         // Release any previously linked apartment / sale if the card was switched to cash.
         if (row?.sale_id) {
           await supabase.from("payments").delete().eq("sale_id", row.sale_id);
-          await supabase.from("sales").delete().eq("id", row.sale_id);
+          const { error: saleError } = await supabase.from("sales").delete().eq("id", row.sale_id);
+          if (saleError) throw saleError;
           sale_id = null;
         }
-        if (row?.apartment_id) {
+        if (!row?.sale_id && row?.apartment_id) {
           await supabase.from("apartments").update({ status: "empty" }).eq("id", row.apartment_id);
         }
       } else {
