@@ -171,6 +171,7 @@ export function openReceiptPrint(opts: {
       .copy-label { text-align: right; font-size: 8px; color: #888; text-transform: uppercase; letter-spacing: 0; margin: 0 auto 3px; max-width: 160mm; }
       .cut { position: relative; align-self: stretch; margin: 0 auto; border-left: 1px dashed #999; width: 0; }
       .cut span { position: absolute; top: 50%; left: 0; transform: translate(-50%, -50%); writing-mode: vertical-rl; white-space: nowrap; background: #f4f4f4; padding: 8px 0; font-size: 8px; color: #888; letter-spacing: 0; }
+      .cut-bottom { grid-column: 1 / -1; border-top: 1px dashed #999; margin-top: 4mm; height: 0; }
 
       /* Overlay mode (custom background) */
       .overlay-wrap { position: relative; width: 100%; max-width: 160mm; margin: 0 auto; }
@@ -195,6 +196,7 @@ export function openReceiptPrint(opts: {
     <div class="copy-label">${esc(labels.copyClient || "Нусхаи муштарӣ")}</div>
     ${bodyContent}
     </section>
+    <div class="cut-bottom" aria-hidden="true"></div>
     </main>
     <script>window.onload = function(){ setTimeout(function(){ window.print(); }, 400); }</script>
     </body></html>`;
