@@ -166,10 +166,11 @@ export function openReceiptPrint(opts: {
       .amount-words { margin-top: 3px; font-size: 10px; font-style: italic; color: #333; }
 
       /* Duplicate copies with a cut line between */
-      .receipt-copy { break-inside: avoid; page-break-inside: avoid; }
+      .receipt-sheet { display: grid; grid-template-columns: minmax(0, 1fr) 10mm minmax(0, 1fr); width: 277mm; max-width: 100%; margin: 0 auto; align-items: stretch; }
+      .receipt-copy { min-width: 0; break-inside: avoid; page-break-inside: avoid; }
       .copy-label { text-align: right; font-size: 8px; color: #888; text-transform: uppercase; letter-spacing: 0; margin: 0 auto 3px; max-width: 160mm; }
-      .cut { max-width: 160mm; margin: 10px auto; border-top: 1px dashed #999; position: relative; text-align: center; height: 4px; }
-      .cut span { position: relative; top: -8px; background: #f4f4f4; padding: 0 8px; font-size: 8px; color: #888; letter-spacing: 0; }
+      .cut { position: relative; align-self: stretch; margin: 0 auto; border-left: 1px dashed #999; width: 0; }
+      .cut span { position: absolute; top: 50%; left: 0; transform: translate(-50%, -50%); writing-mode: vertical-rl; white-space: nowrap; background: #f4f4f4; padding: 8px 0; font-size: 8px; color: #888; letter-spacing: 0; }
 
       /* Overlay mode (custom background) */
       .overlay-wrap { position: relative; width: 100%; max-width: 160mm; margin: 0 auto; }
@@ -177,22 +178,24 @@ export function openReceiptPrint(opts: {
       .overlay { position: relative; padding: 4mm; }
       .overlay .content { background: rgba(255,255,255,0.85); padding: 6px; border-radius: 4px; }
 
-      @page { size: A4 portrait; margin: 10mm; }
+      @page { size: A4 landscape; margin: 10mm; }
       @media print {
         body { background: #fff; padding: 0; margin: 0; }
         .card { border: none; box-shadow: none; }
         .cut span { background: #fff; }
       }
     </style></head><body>
-    <section class="receipt-copy">
-    <div class="copy-label">${esc(labels.copyClient || "Нусхаи муштарӣ")}</div>
-    ${bodyContent}
-    </section>
-    <div class="cut"><span>${esc(labels.cutHere || "✂ буред")}</span></div>
+    <main class="receipt-sheet">
     <section class="receipt-copy">
     <div class="copy-label">${esc(labels.copyOffice || "Нусхаи ширкат")}</div>
     ${bodyContent}
     </section>
+    <div class="cut"><span>${esc(labels.cutHere || "✂ буред")}</span></div>
+    <section class="receipt-copy">
+    <div class="copy-label">${esc(labels.copyClient || "Нусхаи муштарӣ")}</div>
+    ${bodyContent}
+    </section>
+    </main>
     <script>window.onload = function(){ setTimeout(function(){ window.print(); }, 400); }</script>
     </body></html>`;
 
