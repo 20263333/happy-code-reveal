@@ -144,7 +144,6 @@ function PaymentsPage() {
   const printReceipt = (p: any) => {
     const fullPrice = Number(p.sale?.full_price ?? 0);
     const paidTotal = Number(p.sale?.paid_amount ?? 0);
-    const remaining = Math.max(fullPrice - paidTotal, 0);
     const methodMap: Record<string, string> = {
       cash: tr("Нақдӣ"), card: tr("Корт"), transfer: tr("Гузаронидан"), other: tr("Дигар"),
     };
@@ -171,7 +170,6 @@ function PaymentsPage() {
         note: p.note,
         fullPriceText: fullPrice > 0 ? formatMoney(fullPrice) : null,
         paidTotalText: fullPrice > 0 ? formatMoney(paidTotal) : null,
-        remainingText: fullPrice > 0 ? formatMoney(remaining) : null,
       },
       qrPayload: [
         `${tr("Квитанция")} № ${p.check_number ?? String(p.id).slice(0, 8).toUpperCase()}`,
@@ -184,7 +182,7 @@ function PaymentsPage() {
       labels: {
         title: tr("Квитанция"), no: tr("№"), date: tr("Дата"), client: tr("Клиент"),
         phone: tr("Телефон"), project: tr("Проект"), apt: tr("кв."), method: tr("Способ"),
-        amount: tr("Сумма"), fullPrice: tr("Ҷамъи умумӣ"), paidTotal: tr("Пардохтшуда"),
+        amount: tr("Сумма"), fullPrice: tr("Маблағи умумӣ"), paidTotal: tr("Пардохтшуда"),
         remaining: tr("Бақия"), signer: tr("Имзогузор"), signature: tr("Имзо"),
         inn: tr("ИНН"), address: tr("Суроға"), note: tr("Эзоҳ"), verify: tr("Санҷиш"),
         copyClient: tr("Нусхаи муштарӣ"), copyOffice: tr("Нусхаи ширкат"), cutHere: tr("✂ буред"),

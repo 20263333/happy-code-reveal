@@ -84,11 +84,10 @@ export function openReceiptPrint(opts: {
       <div class="amount-value">${esc(data.amountText)}</div>
       ${data.amountWords ? `<div class="amount-words">${esc(data.amountWords)}</div>` : ""}
     </div>
-    ${(data.fullPriceText || data.paidTotalText || data.remainingText) ? `
+    ${(data.fullPriceText || data.paidTotalText) ? `
     <table class="totals">
       ${data.fullPriceText ? `<tr><td>${esc(labels.fullPrice)}</td><td class="num">${esc(data.fullPriceText)}</td></tr>` : ""}
       ${data.paidTotalText ? `<tr><td>${esc(labels.paidTotal)}</td><td class="num">${esc(data.paidTotalText)}</td></tr>` : ""}
-      ${data.remainingText ? `<tr class="remain"><td>${esc(labels.remaining)}</td><td class="num">${esc(data.remainingText)}</td></tr>` : ""}
     </table>` : ""}
   `;
 
@@ -166,7 +165,6 @@ export function openReceiptPrint(opts: {
       table.totals { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 10px; }
       table.totals td { padding: 3px 6px; border: 1px solid #ccc; }
       table.totals td.num { text-align: right; font-weight: 600; }
-      table.totals tr.remain td { background: #fff5f5; color: #b00; font-weight: bold; }
       .foot { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 8px; gap: 12px; }
       .signer { flex: 1; min-width: 0; font-size: 10px; overflow-wrap: anywhere; }
       .signer-name { font-weight: bold; margin-bottom: 4px; }
@@ -181,7 +179,7 @@ export function openReceiptPrint(opts: {
       .receipt-copy { min-width: 0; break-inside: avoid; page-break-inside: avoid; }
       .cut { position: relative; align-self: stretch; margin: 0 auto; border-left: 1px dashed #999; width: 0; }
       .cut span { position: absolute; top: 50%; left: 0; transform: translate(-50%, -50%); writing-mode: vertical-rl; white-space: nowrap; background: #f4f4f4; padding: 8px 0; font-size: 8px; color: #888; letter-spacing: 0; }
-      .cut-bottom { position: relative; grid-column: 1 / -1; border-top: 1px dashed #999; margin-top: 4mm; height: 3mm; }
+      .cut-bottom { position: relative; grid-column: 1 / -1; border-top: 1px dashed #999; margin-top: 15mm; height: 3mm; }
       .cut-bottom span { position: absolute; top: 0; left: 50%; transform: translate(-50%, -50%); white-space: nowrap; background: #f4f4f4; padding: 0 8px; font-size: 8px; color: #888; letter-spacing: 0; }
 
       /* Overlay mode (custom background) */
