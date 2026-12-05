@@ -179,9 +179,11 @@ export function openReceiptPrint(opts: {
       .overlay { position: relative; padding: 4mm; }
       .overlay .content { background: rgba(255,255,255,0.85); padding: 6px; border-radius: 4px; }
 
-      @page { size: A4 landscape; margin: 10mm; }
+      /* Let the print dialog choose paper size and orientation. */
+      @page { size: auto; margin: 10mm; }
       @media print {
         body { background: #fff; padding: 0; margin: 0; }
+        .receipt-sheet { width: 100%; }
         .card { border: none; box-shadow: none; }
         .cut span, .cut-bottom span { background: #fff; }
       }
