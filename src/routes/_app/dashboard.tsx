@@ -27,7 +27,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ZhkBlockFilter, useZhkBlockFilter, type ZhkBlockValue, type ZhkBlockProject } from "@/components/zhk-block-filter";
 import type { Department } from "@/hooks/use-auth";
 import { getDashboardStats } from "@/lib/dashboard.functions";
-import { BlockMonitoring } from "@/components/block-monitoring";
 
 export const Route = createFileRoute("/_app/dashboard")({
   head: () => ({
@@ -321,7 +320,6 @@ function DashboardPage() {
       )}
       <DashboardMetrics mode={viewMode} metrics={metrics} />
 
-      {dept === "all" && <BlockMonitoring companyId={companyId} projectIds={projectIdsFilter} />}
 
 
       

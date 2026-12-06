@@ -37,6 +37,7 @@ import { Route as AppEquipmentRouteImport } from './routes/_app/equipment'
 import { Route as AppExpensesRouteImport } from './routes/_app/expenses'
 import { Route as AppGanttRouteImport } from './routes/_app/gantt'
 import { Route as AppKioskRouteImport } from './routes/_app/kiosk'
+import { Route as AppMonitoringRouteImport } from './routes/_app/monitoring'
 import { Route as AppMyEarningsRouteImport } from './routes/_app/my-earnings'
 import { Route as AppMySharesRouteImport } from './routes/_app/my-shares'
 import { Route as AppNotificationsRouteImport } from './routes/_app/notifications'
@@ -210,6 +211,11 @@ const AppGanttRoute = AppGanttRouteImport.update({
 const AppKioskRoute = AppKioskRouteImport.update({
   id: '/kiosk',
   path: '/kiosk',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMonitoringRoute = AppMonitoringRouteImport.update({
+  id: '/monitoring',
+  path: '/monitoring',
   getParentRoute: () => AppRoute,
 } as any)
 const AppMyEarningsRoute = AppMyEarningsRouteImport.update({
@@ -421,6 +427,7 @@ export interface FileRoutesByFullPath {
   '/expenses': typeof AppExpensesRoute
   '/gantt': typeof AppGanttRoute
   '/kiosk': typeof AppKioskRouteWithChildren
+  '/monitoring': typeof AppMonitoringRoute
   '/my-earnings': typeof AppMyEarningsRoute
   '/my-shares': typeof AppMySharesRoute
   '/notifications': typeof AppNotificationsRoute
@@ -484,6 +491,7 @@ export interface FileRoutesByTo {
   '/equipment': typeof AppEquipmentRoute
   '/expenses': typeof AppExpensesRoute
   '/gantt': typeof AppGanttRoute
+  '/monitoring': typeof AppMonitoringRoute
   '/my-earnings': typeof AppMyEarningsRoute
   '/my-shares': typeof AppMySharesRoute
   '/notifications': typeof AppNotificationsRoute
@@ -550,6 +558,7 @@ export interface FileRoutesById {
   '/_app/expenses': typeof AppExpensesRoute
   '/_app/gantt': typeof AppGanttRoute
   '/_app/kiosk': typeof AppKioskRouteWithChildren
+  '/_app/monitoring': typeof AppMonitoringRoute
   '/_app/my-earnings': typeof AppMyEarningsRoute
   '/_app/my-shares': typeof AppMySharesRoute
   '/_app/notifications': typeof AppNotificationsRoute
@@ -616,6 +625,7 @@ export interface FileRouteTypes {
     | '/expenses'
     | '/gantt'
     | '/kiosk'
+    | '/monitoring'
     | '/my-earnings'
     | '/my-shares'
     | '/notifications'
@@ -679,6 +689,7 @@ export interface FileRouteTypes {
     | '/equipment'
     | '/expenses'
     | '/gantt'
+    | '/monitoring'
     | '/my-earnings'
     | '/my-shares'
     | '/notifications'
@@ -744,6 +755,7 @@ export interface FileRouteTypes {
     | '/_app/expenses'
     | '/_app/gantt'
     | '/_app/kiosk'
+    | '/_app/monitoring'
     | '/_app/my-earnings'
     | '/_app/my-shares'
     | '/_app/notifications'
@@ -1004,6 +1016,13 @@ declare module '@tanstack/react-router' {
       path: '/kiosk'
       fullPath: '/kiosk'
       preLoaderRoute: typeof AppKioskRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/monitoring': {
+      id: '/_app/monitoring'
+      path: '/monitoring'
+      fullPath: '/monitoring'
+      preLoaderRoute: typeof AppMonitoringRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/my-earnings': {
@@ -1286,6 +1305,7 @@ interface AppRouteChildren {
   AppExpensesRoute: typeof AppExpensesRoute
   AppGanttRoute: typeof AppGanttRoute
   AppKioskRoute: typeof AppKioskRouteWithChildren
+  AppMonitoringRoute: typeof AppMonitoringRoute
   AppMyEarningsRoute: typeof AppMyEarningsRoute
   AppMySharesRoute: typeof AppMySharesRoute
   AppNotificationsRoute: typeof AppNotificationsRoute
@@ -1326,6 +1346,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppExpensesRoute: AppExpensesRoute,
   AppGanttRoute: AppGanttRoute,
   AppKioskRoute: AppKioskRouteWithChildren,
+  AppMonitoringRoute: AppMonitoringRoute,
   AppMyEarningsRoute: AppMyEarningsRoute,
   AppMySharesRoute: AppMySharesRoute,
   AppNotificationsRoute: AppNotificationsRoute,

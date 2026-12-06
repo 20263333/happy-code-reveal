@@ -22,3 +22,4 @@
 - Receipt QR codes are generated locally and embedded before printing; never send receipt payloads to an external QR service, so private data stays local and offline printing works.
 - VPS payment-trigger schema prerequisites must be added idempotently before installing the trigger; additive repairs never recalculate historical payment records.
 - Block monitoring reuses dashboard_company_stats through the authenticated tenant client, limits concurrent reads, and shows failed metrics as unavailable; this keeps dashboard eligibility and financial calculations consistent without altering records.
+- Block monitoring lives at /monitoring and inherits dashboard page/module access unless explicitly overridden; separating presentation must not expand existing staff access.

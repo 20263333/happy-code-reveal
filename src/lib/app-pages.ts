@@ -88,6 +88,7 @@ export const EXPENSES_GROUP_LABEL = "Даруни Расходҳо";
 export const APP_PAGES: AppPage[] = [
   // Sales
   { url: "/dashboard", label: "Дашборд", department: "sales" },
+  { url: "/monitoring", label: "Мониторинг", department: "sales", actionOnly: true },
   {
     url: DASHBOARD_TAB_KEYS.distribution,
     label: "💸 Тақсими даромад",
@@ -371,6 +372,8 @@ export function computeAllowedPages(
   const base = department ? defaultPagesForDepartment(department) : [];
   const set = new Set<string>(base);
   for (const u of extra) set.add(u);
+  // Monitoring was part of the dashboard; moving its UI must preserve access.
+  if (set.has("/dashboard") && !denied.includes("/dashboard")) set.add("/monitoring");
   for (const u of denied) set.delete(u);
   return set;
 }

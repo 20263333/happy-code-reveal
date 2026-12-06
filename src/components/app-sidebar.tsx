@@ -176,6 +176,7 @@ export function AppSidebar() {
             icon: LayoutDashboard,
             show: isOwner || isDirector,
           },
+          { title: tr("Мониторинг"), url: "/monitoring", icon: TrendingUp, show: (isOwner || isDirector) && mod("dashboard") },
           { title: t("nav.projects"), url: "/projects", icon: Building2, show: mod("projects") },
           { title: t("nav.customers"), url: "/customers", icon: Users, show: mod("customers") },
           {
@@ -353,6 +354,7 @@ export function AppSidebar() {
         icon: ShoppingCart,
         items: [
           { title: tr("Дашборд"), url: "/dashboard", icon: LayoutDashboard, show: true },
+          { title: tr("Мониторинг"), url: "/monitoring", icon: TrendingUp, show: mod("dashboard") },
           { title: t("nav.projects"), url: "/projects", icon: Building2, show: mod("projects") },
           { title: t("nav.customers"), url: "/customers", icon: Users, show: mod("customers") },
           {
@@ -435,7 +437,9 @@ export function AppSidebar() {
     const allowed = new Set<string>();
     if (mine) for (const it of mine.items) allowed.add(it.url);
     for (const u of extraPages) allowed.add(u);
+    if (allowed.has("/dashboard") && !deniedPages.includes("/dashboard")) allowed.add("/monitoring");
     for (const u of deniedPages) allowed.delete(u);
+    if (deniedPages.includes("/dashboard") && !extraPages.includes("/monitoring")) allowed.delete("/monitoring");
 
     groups = [];
     for (const key of Object.keys(deptGroups) as (keyof typeof deptGroups)[]) {

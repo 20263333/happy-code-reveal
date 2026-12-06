@@ -122,7 +122,7 @@ function AppLayout() {
       // Block direct navigation to a module disabled by the Super Admin.
       // "kiosk" and "directors" are always allowed (not company modules —
       // kiosk gated by its own PIN; directors is owner-only management).
-      if (mods && seg && seg !== "kiosk" && seg !== "directors" && !companyModuleEnabled(mods, seg)) {
+      if (mods && seg && seg !== "kiosk" && seg !== "directors" && !companyModuleEnabled(mods, seg === "monitoring" ? "dashboard" : seg)) {
         navigate({ to: billingAllowed ? "/projects" as any : "/projects" as any });
       }
     }
