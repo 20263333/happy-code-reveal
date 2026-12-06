@@ -1,9 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
 import type { DashboardStats } from './dashboard.functions';
-import { mapLimited, monthlyCashflow, weightedProgress, type BlockMonitoringData } from './block-monitoring';
+import { isOverdue, mapLimited, monthlyCashflow, periodRanges, scheduleRemaining, weightedProgress, type BlockDetail, type BlockMonitoringData, type MonitoringDetail, type PeriodFigures, type PeriodKey } from './block-monitoring';
 
-export async function loadBlockMonitoring(client: SupabaseClient<Database>, userId: string, input: { project_ids?: string[] | null; year: number }): Promise<BlockMonitoringData> {
+export async function loadBlockMonitoring(client: SupabaseClient<Database>, userId: string, input: { project_ids?: string[] | null; year: number; today: string }): Promise<BlockMonitoringData> {
   const [profile, owned] = await Promise.all([
     client.from('profiles').select('company_id').eq('id', userId).maybeSingle(),
     client.from('companies').select('id').eq('owner_user_id', userId).maybeSingle(),
@@ -16,7 +16,8 @@ export async function loadBlockMonitoring(client: SupabaseClient<Database>, user
   const scoped = (projects.data ?? []).filter(p => p.company_id === companyId);
   const rootsWithBlocks = new Set(scoped.flatMap(p => p.parent_id ? [p.parent_id] : []));
   const blocks = scoped.filter(p => (p.parent_id || !rootsWithBlocks.has(p.id)) && (!input.project_ids || input.project_ids.includes(p.id)));
-  if (!blocks.length) return { blocks: [], months: [] };
+  const noPeriods: Record<PeriodKey, PeriodFigures | null> = { today: null, yesterday: null, week: null, month: null, prevMonth: null };
+  if (!blocks.length) return { blocks: [], months: [], detail: null, periods: noPeriods };
   const ids = blocks.map(p => p.id);
   const stages = await client.from('project_stages').select('project_id,name,progress,weight').eq('company_id', companyId).in('project_id', ids).order('sort_order');
   const readStats = async (projectIds: string[], from?: string, to?: string) => {
@@ -40,5 +41,104 @@ export async function loadBlockMonitoring(client: SupabaseClient<Database>, user
       return stats ? monthlyCashflow(month, stats) : null;
     }),
   ]);
-  return { blocks: rows, months: months.every(m => m !== null) ? months.filter(m => m !== null) : null };
+  // Second wave only after the first has finished, so no more than six reads are ever waiting at once.
+  const ranges = periodRanges(input.today);
+  const keys = Object.keys(ranges) as PeriodKey[];
+  const [figures, detail] = await Promise.all([
+    mapLimited(keys, 3, async key => {
+      const stats = await readStats(ids, ranges[key][0], ranges[key][1]);
+      return stats ? { contracts: stats.revenue, received: stats.paymentsSum, spent: stats.expensesSum } : null;
+    }),
+    loadDetail(client, companyId, ids, input.today),
+  ]);
+  const periods = { ...noPeriods };
+  keys.forEach((key, i) => { periods[key] = figures[i] ?? null; });
+  return { blocks: rows, months: months.every(m => m !== null) ? months.filter(m => m !== null) : null, detail, periods };
+}
+
+type Page<T> = PromiseLike<{ data: T[] | null; error: unknown }>;
+/** Reads a query a page at a time and hands each row to onRow, so no whole table is held in memory. */
+async function readPages<T>(page: (from: number, to: number) => Page<T>, onRow: (row: T) => void): Promise<boolean> {
+  for (let from = 0; from < 200_000; from += 1000) {
+    const { data, error } = await page(from, from + 999);
+    if (error || !data) return false;
+    data.forEach(onRow);
+    if (data.length < 1000) return true;
+  }
+  return false;
+}
+
+/** Area, overdue debt, expected receipts and daily sales/receipts; same eligibility as the dashboard (live sales, confirmed payments). */
+async function loadDetail(client: SupabaseClient<Database>, companyId: string, ids: string[], today: string): Promise<MonitoringDetail | null> {
+  const blocks: Record<string, BlockDetail> = {};
+  for (const id of ids) blocks[id] = { contracts: 0, areaSold: 0, areaTotal: 0, overdue: 0, floors: 0 };
+  const area = new Map<string, number>();
+  const saleProject = new Map<string, string>();
+  const sales = new Map<string, { count: number; amount: number }>();
+  const pending: { project: string; apartment: string; snapshot: number | null }[] = [];
+  const first = await Promise.all([
+    readPages((from, to) => client.from('apartments').select('id,project_id,area').in('project_id', ids).order('id').range(from, to), row => {
+      area.set(row.id, Number(row.area) || 0);
+      const block = blocks[row.project_id];
+      if (block) block.areaTotal += Number(row.area) || 0;
+    }),
+    readPages((from, to) => client.from('floors').select('id,project_id').in('project_id', ids).order('id').range(from, to), row => {
+      const block = blocks[row.project_id];
+      if (block) block.floors += 1;
+    }),
+    readPages((from, to) => client.from('sales').select('id,project_id,apartment_id,full_price,area_snapshot,created_at').eq('company_id', companyId).in('project_id', ids).neq('status', 'cancelled').order('id').range(from, to), row => {
+      const block = blocks[row.project_id];
+      if (!block) return;
+      saleProject.set(row.id, row.project_id);
+      block.contracts += 1;
+      pending.push({ project: row.project_id, apartment: row.apartment_id, snapshot: row.area_snapshot });
+      const date = row.created_at.slice(0, 10);
+      const day = sales.get(date) ?? { count: 0, amount: 0 };
+      day.count += 1; day.amount += Number(row.full_price) || 0;
+      sales.set(date, day);
+    }),
+  ]);
+  if (first.includes(false)) return null;
+  for (const sale of pending) {
+    const block = blocks[sale.project];
+    if (block) block.areaSold += Number(sale.snapshot ?? area.get(sale.apartment) ?? 0);
+  }
+  const saleIds = Array.from(saleProject.keys());
+  const chunks: string[][] = [];
+  for (let i = 0; i < saleIds.length; i += 100) chunks.push(saleIds.slice(i, i + 100));
+  let overdue = 0;
+  const expected = new Map<string, number>();
+  const receipts = new Map<string, { first: number; repayment: number }>();
+  const done = await mapLimited(chunks, 3, async chunk => {
+    const schedule = await readPages((from, to) => client.from('payment_schedule').select('id,sale_id,amount,paid_amount,due_date,status').in('sale_id', chunk).order('id').range(from, to), row => {
+      const left = scheduleRemaining(row);
+      if (!left) return;
+      if (isOverdue(row.due_date, today)) {
+        overdue += left;
+        const block = blocks[saleProject.get(row.sale_id) ?? ''];
+        if (block) block.overdue += left;
+      } else {
+        const month = row.due_date.slice(0, 7);
+        expected.set(month, (expected.get(month) ?? 0) + left);
+      }
+    });
+    if (!schedule) return false;
+    // Ordered by sale and date, so the first row seen for a sale is its first payment.
+    const seen = new Set<string>();
+    return readPages((from, to) => client.from('payments').select('id,sale_id,amount,payment_date').in('sale_id', chunk).eq('status', 'confirmed').order('sale_id').order('payment_date').order('id').range(from, to), row => {
+      const date = row.payment_date.slice(0, 10);
+      const day = receipts.get(date) ?? { first: 0, repayment: 0 };
+      if (seen.has(row.sale_id)) day.repayment += Number(row.amount) || 0;
+      else { seen.add(row.sale_id); day.first += Number(row.amount) || 0; }
+      receipts.set(date, day);
+    });
+  });
+  if (done.includes(false)) return null;
+  const sorted = <T,>(map: Map<string, T>) => Array.from(map.entries()).sort(([a], [b]) => a.localeCompare(b));
+  return {
+    blocks, overdue,
+    expected: sorted(expected).map(([month, amount]) => ({ month, amount })),
+    sales: sorted(sales).map(([date, v]) => ({ date, ...v })),
+    receipts: sorted(receipts).map(([date, v]) => ({ date, ...v })),
+  };
 }

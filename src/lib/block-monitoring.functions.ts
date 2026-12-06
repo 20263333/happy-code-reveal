@@ -1,7 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
-const schema = z.object({ project_ids: z.array(z.string().uuid()).max(500).nullable().optional(), year: z.number().int().min(2000).max(2100) });
+const schema = z.object({ project_ids: z.array(z.string().uuid()).max(500).nullable().optional(), year: z.number().int().min(2000).max(2100), today: z.string().date() });
 export const getBlockMonitoring = createServerFn({ method: 'GET' })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => schema.parse(input))

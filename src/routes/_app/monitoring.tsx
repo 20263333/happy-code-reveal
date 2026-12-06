@@ -2,7 +2,6 @@ import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { BlockMonitoring } from "@/components/block-monitoring";
-import { PageHeader } from "@/components/page-header";
 import { ZhkBlockFilter, useZhkBlockFilter, type ZhkBlockValue } from "@/components/zhk-block-filter";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
@@ -40,10 +39,8 @@ function MonitoringPage() {
   const projectIds = useZhkBlockFilter(projects, filter);
 
   return <div className="min-w-0 space-y-6">
-    <PageHeader title={tr("Мониторинг")} />
-    {isError
-      ? <p role="alert" className="text-sm text-destructive">{tr("Хатогӣ ҳангоми боркунӣ")}</p>
-      : <ZhkBlockFilter projects={projects} value={filter} onChange={setFilter} />}
-    <BlockMonitoring companyId={companyId} projectIds={projectIds} />
+    {isError ? <p role="alert" className="text-sm text-destructive">{tr("Хатогӣ ҳангоми боркунӣ")}</p> : null}
+    <BlockMonitoring companyId={companyId} projectIds={projectIds}
+      filter={isError ? undefined : <ZhkBlockFilter projects={projects} value={filter} onChange={setFilter} />} />
   </div>;
 }

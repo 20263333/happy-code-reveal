@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
 import { loadBlockMonitoring } from './block-monitoring.server';
-import { weightedProgress, monthlyCashflow, mapLimited } from './block-monitoring';
+import { weightedProgress, monthlyCashflow, mapLimited, scheduleRemaining, isOverdue, periodRanges, percentChange } from './block-monitoring';
 import type { DashboardStats } from './dashboard.functions';
 const stats: DashboardStats = { projects: 0, customers: 1, apartmentsTotal: 10, sold: 2, available: 8, revenue: 1000, paymentsSum: 400, expensesSum: 150, totalDebt: 600, warehouse: 0, workers: 0, payingCustomers: 1, payFull: 0, payInst: 1 };
 const company = '00000000-0000-0000-0000-000000000001';
@@ -26,6 +26,20 @@ function fixture(options: { noCompany?: boolean; failStats?: boolean; failStages
    ]);
    if (table === 'project_stages') return options.failStages ? Response.json({ message: 'unavailable' }, { status: 403 }) : Response.json([{ project_id: 'a', name: 'Monolith', progress: 50, weight: 1 }]);
    if (table === 'dashboard_company_stats') return options.failStats ? Response.json({ message: 'unavailable' }, { status: 403 }) : Response.json(stats);
+   if (table === 'apartments') return Response.json([{ id: 'apt1', project_id: 'a', area: 60 }, { id: 'apt2', project_id: 'a', area: 40 }]);
+   if (table === 'floors') return Response.json([{ id: 'f1', project_id: 'a' }, { id: 'f2', project_id: 'a' }]);
+   if (table === 'sales') return Response.json([{ id: 's1', project_id: 'a', apartment_id: 'apt1', full_price: 1000, area_snapshot: null, created_at: '2026-12-03T08:00:00Z' }]);
+   if (table === 'payment_schedule') return Response.json([
+    { id: 'p1', sale_id: 's1', amount: 100, paid_amount: 30, due_date: '2026-12-05', status: 'pending' },
+    { id: 'p2', sale_id: 's1', amount: 100, paid_amount: 0, due_date: '2026-11-05', status: 'paid' },
+    { id: 'p3', sale_id: 's1', amount: 100, paid_amount: 0, due_date: '2026-12-06', status: 'pending' },
+    { id: 'p4', sale_id: 's1', amount: 100, paid_amount: 0, due_date: '2027-01-06', status: 'pending' },
+   ]);
+   if (table === 'payments') return Response.json([
+    { id: 'm1', sale_id: 's1', amount: 300, payment_date: '2026-12-03' },
+    { id: 'm2', sale_id: 's1', amount: 50, payment_date: '2026-12-04' },
+    { id: 'm3', sale_id: 's1', amount: 20, payment_date: '2026-12-04' },
+   ]);
    return Response.json([]);
   } },
  });
@@ -33,7 +47,7 @@ function fixture(options: { noCompany?: boolean; failStats?: boolean; failStages
 }
 test('blocks are tenant-scoped and roots are not double counted', async () => {
  const { client, calls } = fixture();
- const result = await loadBlockMonitoring(client, 'user', { year: 2026 });
+ const result = await loadBlockMonitoring(client, 'user', { year: 2026, today: '2026-12-06' });
  assert.deepEqual(result.blocks.map(b => b.id), ['a','b']);
  assert.equal(result.blocks[0]?.stats?.totalDebt, 600);
  assert.equal(calls.find(c => c.url.pathname.endsWith('/projects'))?.url.searchParams.get('company_id'), `eq.${company}`);
@@ -42,14 +56,14 @@ test('blocks are tenant-scoped and roots are not double counted', async () => {
 });
 test('block filter is applied to rows and every monthly RPC', async () => {
  const { client, calls } = fixture();
- const result = await loadBlockMonitoring(client, 'user', { project_ids: ['b'], year: 2024 });
+ const result = await loadBlockMonitoring(client, 'user', { project_ids: ['b'], year: 2024, today: '2026-12-06' });
  assert.deepEqual(result.blocks.map(b => b.id), ['b']);
  for (const call of calls.filter(c => c.url.pathname.endsWith('/dashboard_company_stats'))) assert.deepEqual(call.body['_project_ids'], ['b']);
  assert.equal(calls.find(c => c.body['_from_date'] === '2024-02-01')?.body['_to_date'], '2024-02-29');
 });
 test('failed figures remain unavailable rather than zero', async () => {
  const { client } = fixture({ failStats: true, failStages: true });
- const result = await loadBlockMonitoring(client, 'user', { year: 2026 });
+ const result = await loadBlockMonitoring(client, 'user', { year: 2026, today: '2026-12-06' });
  assert.equal(result.blocks.length, 2);
  assert.equal(result.blocks[0]?.stats, null);
  assert.equal(result.blocks[0]?.stages, null);
@@ -57,7 +71,7 @@ test('failed figures remain unavailable rather than zero', async () => {
 });
 test('missing company cannot issue unscoped reads', async () => {
  const { client, calls } = fixture({ noCompany: true });
- await assert.rejects(() => loadBlockMonitoring(client, 'user', { year: 2026 }));
+ await assert.rejects(() => loadBlockMonitoring(client, 'user', { year: 2026, today: '2026-12-06' }));
  assert.equal(calls.some(c => c.url.pathname.endsWith('/projects')), false);
 });
 test('monthly difference uses confirmed receipts minus recorded expenses, not contract value', () => {
@@ -72,4 +86,43 @@ test('parallel reads remain bounded and preserve block order', async () => {
  const values=await mapLimited([1,2,3,4,5],2,async n=>{active++;max=Math.max(max,active);await Promise.resolve();active--;return n*2;});
  assert.equal(max,2);
  assert.deepEqual(values,[2,4,6,8,10]);
+});
+
+test('overdue counts only unpaid rows due before today; later rows are expected by month', async () => {
+ const { client, calls } = fixture();
+ const result = await loadBlockMonitoring(client, 'user', { year: 2026, today: '2026-12-06' });
+ assert.equal(result.detail?.overdue, 70);
+ assert.equal(result.detail?.blocks['a']?.overdue, 70);
+ assert.deepEqual(result.detail?.expected, [{ month: '2026-12', amount: 100 }, { month: '2027-01', amount: 100 }]);
+ const sales = calls.find(c => c.url.pathname.endsWith('/sales'));
+ assert.equal(sales?.url.searchParams.get('company_id'), `eq.${company}`);
+ assert.equal(sales?.url.searchParams.get('status'), 'neq.cancelled');
+ assert.equal(calls.find(c => c.url.pathname.endsWith('/payments'))?.url.searchParams.get('status'), 'eq.confirmed');
+});
+test('first confirmed payment of a contract is the first instalment, later ones are repayments', async () => {
+ const { client } = fixture();
+ const result = await loadBlockMonitoring(client, 'user', { year: 2026, today: '2026-12-06' });
+ assert.deepEqual(result.detail?.receipts, [{ date: '2026-12-03', first: 300, repayment: 0 }, { date: '2026-12-04', first: 0, repayment: 70 }]);
+ assert.deepEqual(result.detail?.sales, [{ date: '2026-12-03', count: 1, amount: 1000 }]);
+});
+test('sold area falls back to the apartment area and floors are counted per block', async () => {
+ const { client } = fixture();
+ const result = await loadBlockMonitoring(client, 'user', { year: 2026, today: '2026-12-06' });
+ assert.deepEqual(result.detail?.blocks['a'], { contracts: 1, areaSold: 60, areaTotal: 100, overdue: 70, floors: 2 });
+ assert.deepEqual(result.periods.today, { contracts: 1000, received: 400, spent: 150 });
+});
+test('schedule helpers: paid rows owe nothing, today is not overdue', () => {
+ assert.equal(scheduleRemaining({ amount: 100, paid_amount: 0, status: 'paid' }), 0);
+ assert.equal(scheduleRemaining({ amount: 100, paid_amount: 40, status: 'pending' }), 60);
+ assert.equal(isOverdue('2026-12-06', '2026-12-06'), false);
+ assert.equal(isOverdue('2026-12-05', '2026-12-06'), true);
+});
+test('summary periods: week is seven days, previous month is cut at the same day', () => {
+ const ranges = periodRanges('2026-03-31');
+ assert.deepEqual(ranges.week, ['2026-03-25', '2026-03-31']);
+ assert.deepEqual(ranges.yesterday, ['2026-03-30', '2026-03-30']);
+ assert.deepEqual(ranges.month, ['2026-03-01', '2026-03-31']);
+ assert.deepEqual(ranges.prevMonth, ['2026-02-01', '2026-02-28']);
+ assert.equal(percentChange(138, 100), 38);
+ assert.equal(percentChange(10, 0), null);
 });
