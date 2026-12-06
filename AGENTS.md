@@ -21,3 +21,4 @@
 - Google sign-in uses the Lovable managed broker only against the Lovable Cloud backend; a self-hosted backend URL uses its own Google provider through the backend client, because the broker path does not exist on the VPS.
 - Receipt QR codes are generated locally and embedded before printing; never send receipt payloads to an external QR service, so private data stays local and offline printing works.
 - VPS payment-trigger schema prerequisites must be added idempotently before installing the trigger; additive repairs never recalculate historical payment records.
+- Block monitoring reuses dashboard_company_stats through the authenticated tenant client, limits concurrent reads, and shows failed metrics as unavailable; this keeps dashboard eligibility and financial calculations consistent without altering records.

@@ -1,5 +1,10 @@
 # Roadmap
 
+## SuControl-inspired improvements — delivered one at a time
+- [x] First delivery: all-block monitoring on the dashboard, construction progress and monthly confirmed receipts/expenses using existing ERP records only; seven tests and signed-in desktop/mobile checks passed.
+- [ ] Install first delivery on VPS — awaiting the owner's server deployment.
+- Next deliveries: connect work execution to recorded costs; daily comparisons; construction history in 3D; apartment plans in printed documents. These are follow-up stages, not claims of completed functionality.
+
 - [x] Озод кардани рақами шартнома ва хона баъди ҳазфи муштарӣ ё қатъи шартнома; санҷишҳои база ва ҳар ду амал дар ҳисоби ҷудогона гузаштанд
 - [ ] Навсозии озодкунии хона ва рақами шартнома дар VPS — интизори иҷрои фармони навсозӣ аз ҷониби соҳиб
 
