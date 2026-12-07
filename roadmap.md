@@ -1,8 +1,9 @@
 # Roadmap
 
 ## SuControl-inspired improvements — delivered one at a time
+- [x] Rebuild «Блоки в 3D» after a second, closer review of SuControl: frame model with slabs, columns and core walls per real floor, built parts solid, floor in work orange, future floors translucent, floor numbers and block names, month slider with play that replays sales, receipts and recorded stage progress; fourteen tests and signed-in desktop/mobile checks passed with temporary records cleaned up.
 - [x] Rebuild /monitoring in the SuControl layout: day/week chips, five summary cards, per-block table with area and overdue, cashflow chart with balance, expected receipts, sales and receipts histograms, procedural 3D of blocks; twelve tests and signed-in desktop/mobile checks passed with temporary records cleaned up.
-- Not copied from SuControl monitoring: partner shares, 3D month-by-month history, PLATFORM.TJ change log — no matching records in the ERP yet.
+- Not copied from SuControl monitoring: partner shares, concrete volume per month, the real building outline and PLATFORM.TJ change log — no matching records in the ERP yet.
 - [x] Move monitoring to /monitoring with menu navigation and the existing ЖК/block filter; dashboard access preserved, twelve tests and signed-in desktop/mobile checks passed with temporary records cleaned up.
 - [x] First delivery: all-block monitoring on the dashboard, construction progress and monthly confirmed receipts/expenses using existing ERP records only; seven tests and signed-in desktop/mobile checks passed.
 - [ ] Install monitoring page on VPS — awaiting the owner's server deployment.

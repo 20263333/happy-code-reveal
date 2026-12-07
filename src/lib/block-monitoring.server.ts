@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
 import type { DashboardStats } from './dashboard.functions';
-import { isOverdue, mapLimited, monthlyCashflow, periodRanges, scheduleRemaining, weightedProgress, type BlockDetail, type BlockMonitoringData, type MonitoringDetail, type PeriodFigures, type PeriodKey } from './block-monitoring';
+import { isOverdue, mapLimited, monthlyCashflow, periodRanges, scheduleRemaining, weightedProgress, type BlockDetail, type BlockMonitoringData, type MonitoringDetail, type PeriodFigures, type PeriodKey, type StageUpdate } from './block-monitoring';
 
 export async function loadBlockMonitoring(client: SupabaseClient<Database>, userId: string, input: { project_ids?: string[] | null; year: number; today: string }): Promise<BlockMonitoringData> {
   const [profile, owned] = await Promise.all([
@@ -19,7 +19,7 @@ export async function loadBlockMonitoring(client: SupabaseClient<Database>, user
   const noPeriods: Record<PeriodKey, PeriodFigures | null> = { today: null, yesterday: null, week: null, month: null, prevMonth: null };
   if (!blocks.length) return { blocks: [], months: [], detail: null, periods: noPeriods };
   const ids = blocks.map(p => p.id);
-  const stages = await client.from('project_stages').select('project_id,name,progress,weight').eq('company_id', companyId).in('project_id', ids).order('sort_order');
+  const stages = await client.from('project_stages').select('id,project_id,name,progress,weight,updated_at').eq('company_id', companyId).in('project_id', ids).order('sort_order');
   const readStats = async (projectIds: string[], from?: string, to?: string) => {
     const result = await client.rpc('dashboard_company_stats', {
       _project_ids: projectIds,
@@ -103,6 +103,13 @@ async function loadDetail(client: SupabaseClient<Database>, companyId: string, i
     const block = blocks[sale.project];
     if (block) block.areaSold += Number(sale.snapshot ?? area.get(sale.apartment) ?? 0);
   }
+  // Latest recorded progress of each stage per month; read alone so the wave stays within the read limit.
+  const history = new Map<string, StageUpdate & { at: string }>();
+  const historyRead = await readPages((from, to) => client.from('stage_updates').select('id,project_id,stage_id,progress,created_at').in('project_id', ids).order('id').range(from, to), row => {
+    const key = `${row.stage_id}|${row.created_at.slice(0, 7)}`;
+    const previous = history.get(key);
+    if (!previous || previous.at < row.created_at) history.set(key, { project_id: row.project_id, stage_id: row.stage_id, progress: Number(row.progress) || 0, date: row.created_at.slice(0, 10), at: row.created_at });
+  });
   const saleIds = Array.from(saleProject.keys());
   const chunks: string[][] = [];
   for (let i = 0; i < saleIds.length; i += 100) chunks.push(saleIds.slice(i, i + 100));
@@ -140,5 +147,6 @@ async function loadDetail(client: SupabaseClient<Database>, companyId: string, i
     expected: sorted(expected).map(([month, amount]) => ({ month, amount })),
     sales: sorted(sales).map(([date, v]) => ({ date, ...v })),
     receipts: sorted(receipts).map(([date, v]) => ({ date, ...v })),
+    updates: historyRead ? Array.from(history.values()).map(({ at: _at, ...update }) => update).sort((a, b) => a.date.localeCompare(b.date)) : null,
   };
 }

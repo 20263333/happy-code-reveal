@@ -1,5 +1,7 @@
 import type { DashboardStats } from './dashboard.functions';
-export type MonitoringStage = { project_id: string; name: string; progress: number; weight: number };
+export type MonitoringStage = { id: string; project_id: string; name: string; progress: number; weight: number; updated_at: string };
+/** Latest recorded progress of a stage within one month. */
+export type StageUpdate = { project_id: string; stage_id: string; progress: number; date: string };
 export type MonitoringBlock = {
   id: string; name: string; parent_id: string | null;
   stats: DashboardStats | null; progress: number | null; stages: MonitoringStage[] | null;
@@ -14,6 +16,8 @@ export type MonitoringDetail = {
   expected: { month: string; amount: number }[];
   sales: SalesDay[];
   receipts: ReceiptDay[];
+  /** Recorded stage progress history; null when it could not be read. */
+  updates: StageUpdate[] | null;
 };
 export type PeriodFigures = { contracts: number; received: number; spent: number };
 export type PeriodKey = 'today' | 'yesterday' | 'week' | 'month' | 'prevMonth';
@@ -72,4 +76,26 @@ export async function mapLimited<T, R>(items: T[], limit: number, fn: (item: T) 
     }
   }));
   return items.flatMap((_, index) => { const value = results.get(index); return value === undefined ? [] : [value]; });
+}
+
+/** Stages that describe the load-bearing frame; when none is named so, every stage counts. */
+export function frameStages(stages: MonitoringStage[]): MonitoringStage[] {
+  const named = stages.filter(stage => /монолит|каркас|бетон|скелет/i.test(stage.name));
+  return named.length ? named : stages;
+}
+/** Stages as they stood at the end of a month (YYYY-MM): the latest recorded update up to then; a stage with no recorded history counts from the month it was last edited. */
+export function stagesAt(stages: MonitoringStage[], updates: StageUpdate[], month: string): MonitoringStage[] {
+  return stages.map(stage => {
+    const own = updates.filter(update => update.stage_id === stage.id);
+    if (!own.length) return (stage.updated_at ?? '').slice(0, 7) <= month ? stage : { ...stage, progress: 0 };
+    const past = own.filter(update => update.date.slice(0, 7) <= month).sort((a, b) => a.date.localeCompare(b.date));
+    return { ...stage, progress: past.at(-1)?.progress ?? 0 };
+  });
+}
+/** Every month (YYYY-MM) from first to last inclusive, keeping only the most recent ones when the span is long. */
+export function monthRange(first: string, last: string, max = 60): string[] {
+  const index = (month: string) => Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1;
+  const end = index(last);
+  const start = Math.max(Math.min(index(first), end), end - max + 1);
+  return Array.from({ length: end - start + 1 }, (_, i) => `${Math.floor((start + i) / 12)}-${String(((start + i) % 12) + 1).padStart(2, '0')}`);
 }

@@ -1,7 +1,7 @@
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { ClientOnly, Link } from '@tanstack/react-router';
+import { Link } from '@tanstack/react-router';
 import { ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import { Line, LineChart, CartesianGrid, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import { Button } from '@/components/ui/button';
@@ -9,9 +9,9 @@ import { Progress } from '@/components/ui/progress';
 import { useT } from '@/lib/i18n';
 import { usePrefs } from '@/lib/preferences';
 import { getBlockMonitoring } from '@/lib/block-monitoring.functions';
+import { MonitoringTimeline } from './monitoring-timeline';
 import { percentChange, shiftDate, type BlockMonitoringData, type PeriodKey } from '@/lib/block-monitoring';
 
-const Monitoring3D = lazy(() => import('./monitoring-3d'));
 
 const num = (value: number, digits = 0) => value.toLocaleString('ru-RU', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 const compact = (value: number) => value.toLocaleString('ru-RU', { notation: 'compact', maximumFractionDigits: 1 });
@@ -180,9 +180,6 @@ export function BlockMonitoring({ companyId, projectIds, filter }: { companyId: 
     ...(detail?.expected ?? []).filter(row => row.month.startsWith(expectedPrefix)).map(row => ({ label: monthName(Number(row.month.slice(5, 7)), 'long'), amount: row.amount, late: false })),
   ];
   const expectedMax = Math.max(1, ...expectedRows.map(row => row.amount));
-  const blocks3d = blocks.map((block, i) => ({ id: block.id, name: block.name, floors: details?.[i]?.floors ?? 0, progress: block.progress }));
-  const withProgress = blocks.filter(block => block.progress != null);
-  const frame = withProgress.length ? Math.round(withProgress.reduce((sum, block) => sum + (block.progress ?? 0), 0) / withProgress.length) : null;
   const heads = ['Блок', 'Продано', 'Площадь, м²', 'Сред. цена за м²', 'Сумма договоров', 'Получено', 'Осталось получить', 'Просрочено', 'Потрачено', 'Ход строительства'];
 
   return <section className="min-w-0 space-y-4">
@@ -260,7 +257,7 @@ export function BlockMonitoring({ companyId, projectIds, filter }: { companyId: 
       </article>
     </div>
 
-    {detail == null ? <p role="alert" className="text-sm text-destructive">{tr('Не удалось загрузить показатели')}</p> : <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.7fr)_minmax(0,2fr)]">
+    {detail == null ? <p role="alert" className="text-sm text-destructive">{tr('Не удалось загрузить показатели')}</p> : <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.7fr)_minmax(0,2fr)]">
       <article className={`${card} space-y-3 self-start`}>
         <h2 className="text-lg font-semibold">{tr('Ожидаемые поступления')}</h2>
         <PeriodControls period={expectedPeriod} label={periodLabel(expectedPeriod)} />
@@ -288,20 +285,7 @@ export function BlockMonitoring({ companyId, projectIds, filter }: { companyId: 
         </article>
       </div>
 
-      <article className={`${card} flex flex-col gap-3 lg:col-span-2 xl:col-span-1`}>
-        <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-semibold">{tr('Блоки в 3D')}</h2><span className="truncate text-xs text-muted-foreground">{blocks.length} {tr('блоков')}</span></div>
-        <div className="h-[420px] min-h-0 w-full flex-1 overflow-hidden rounded-xl bg-muted/40" role="img" aria-label={tr('Общая 3D-модель блоков. Вращайте мышью или пальцем, приближайте колёсиком.')}>
-          {blocks3d.some(block => block.floors > 0)
-            ? <ClientOnly fallback={null}><Suspense fallback={<p role="status" className="p-4 text-sm text-muted-foreground">{tr('Загрузка данных…')}</p>}><Monitoring3D blocks={blocks3d.filter(block => block.floors > 0)} /></Suspense></ClientOnly>
-            : <p className="p-4 text-sm text-muted-foreground">{tr('В блоках пока нет этажей')}</p>}
-        </div>
-        <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
-          <span>{tr('Продано')} <strong className="text-foreground">{totals.revenue == null ? '—' : compact(totals.revenue)}</strong></span>
-          <span>{tr('Получено')} <strong className="text-foreground">{totals.received == null ? '—' : compact(totals.received)}</strong></span>
-          <span>{tr('Каркас готов')} <strong className="text-foreground">{frame == null ? '—' : `${frame}%`}</strong></span>
-        </div>
-        <p className="text-xs text-muted-foreground">{tr('Светлые этажи — построено, прозрачные — ещё впереди.')}</p>
-      </article>
+      <MonitoringTimeline blocks={blocks} detail={detail} today={today ?? ''} sold={totals.revenue} received={totals.received} className={`${card} lg:col-span-2 2xl:col-span-1`} />
     </div>}
   </section>;
 }

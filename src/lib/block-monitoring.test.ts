@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
 import { loadBlockMonitoring } from './block-monitoring.server';
-import { weightedProgress, monthlyCashflow, mapLimited, scheduleRemaining, isOverdue, periodRanges, percentChange } from './block-monitoring';
+import { frameStages, monthRange, stagesAt, weightedProgress, monthlyCashflow, mapLimited, scheduleRemaining, isOverdue, periodRanges, percentChange } from './block-monitoring';
 import type { DashboardStats } from './dashboard.functions';
+import { buildScene, floorStates } from './monitoring-3d-model';
 const stats: DashboardStats = { projects: 0, customers: 1, apartmentsTotal: 10, sold: 2, available: 8, revenue: 1000, paymentsSum: 400, expensesSum: 150, totalDebt: 600, warehouse: 0, workers: 0, payingCustomers: 1, payFull: 0, payInst: 1 };
 const company = '00000000-0000-0000-0000-000000000001';
 function fixture(options: { noCompany?: boolean; failStats?: boolean; failStages?: boolean } = {}) {
@@ -78,7 +79,7 @@ test('monthly difference uses confirmed receipts minus recorded expenses, not co
  assert.deepEqual(monthlyCashflow(1, stats), { month: 1, received: 400, expenses: 150, difference: 250 });
 });
 test('progress follows stage weights; missing stages are not zero completion', () => {
- assert.equal(weightedProgress([{ project_id:'a', name:'one', progress:100, weight:1 }, { project_id:'a', name:'two', progress:0, weight:3 }]), 25);
+ assert.equal(weightedProgress([{ id:'1', project_id:'a', name:'one', progress:100, weight:1, updated_at:'2026-01-01' }, { id:'2', project_id:'a', name:'two', progress:0, weight:3, updated_at:'2026-01-01' }]), 25);
  assert.equal(weightedProgress([]), null);
 });
 test('parallel reads remain bounded and preserve block order', async () => {
@@ -125,4 +126,31 @@ test('summary periods: week is seven days, previous month is cut at the same day
  assert.deepEqual(ranges.prevMonth, ['2026-02-01', '2026-02-28']);
  assert.equal(percentChange(138, 100), 38);
  assert.equal(percentChange(10, 0), null);
+});
+
+test('history shows each stage as it was at the end of a month; the frame uses monolith stages when named', () => {
+ const stages = [
+  { id:'m', project_id:'a', name:'Монолит', progress:60, weight:1, updated_at:'2026-06-10' },
+  { id:'k', project_id:'a', name:'Кладка', progress:20, weight:1, updated_at:'2026-05-02' },
+ ];
+ const updates = [
+  { project_id:'a', stage_id:'m', progress:30, date:'2026-03-15' },
+  { project_id:'a', stage_id:'m', progress:60, date:'2026-06-10' },
+ ];
+ assert.deepEqual(stagesAt(stages, updates, '2026-02').map(s => s.progress), [0, 0]);
+ assert.deepEqual(stagesAt(stages, updates, '2026-04').map(s => s.progress), [30, 0]);
+ assert.deepEqual(stagesAt(stages, updates, '2026-06').map(s => s.progress), [60, 20]);
+ assert.deepEqual(frameStages(stages).map(s => s.id), ['m']);
+ assert.deepEqual(frameStages([stages[1]!]).map(s => s.id), ['k']);
+ assert.deepEqual(monthRange('2025-11', '2026-02'), ['2025-11', '2025-12', '2026-01', '2026-02']);
+ assert.equal(monthRange('2010-01', '2026-02').length, 60);
+});
+test('3D floors follow frame progress: poured floors are solid, the next one is in work', () => {
+ assert.deepEqual(floorStates(10, 50), { built: 5, active: 5 });
+ assert.deepEqual(floorStates(10, 0), { built: 0, active: null });
+ assert.deepEqual(floorStates(10, null), { built: 0, active: null });
+ assert.deepEqual(floorStates(10, 100), { built: 10, active: null });
+ const scene = buildScene([{ id:'a', name:'A', floors:4, units:16, progress:50 }]);
+ assert.equal(scene.labels.length, 5);
+ assert.ok(scene.formwork.length > 0);
 });
