@@ -7,7 +7,7 @@ export type MonitoringBlock = {
   stats: DashboardStats | null; progress: number | null; stages: MonitoringStage[] | null;
 };
 export type MonitoringMonth = { month: number; received: number; expenses: number; difference: number };
-export type BlockDetail = { contracts: number; areaSold: number; areaTotal: number; overdue: number; floors: number };
+export type BlockDetail = { contracts: number; areaSold: number; areaTotal: number; overdue: number };
 export type SalesDay = { date: string; count: number; amount: number };
 export type ReceiptDay = { date: string; first: number; repayment: number };
 export type MonitoringDetail = {
@@ -16,14 +16,14 @@ export type MonitoringDetail = {
   expected: { month: string; amount: number }[];
   sales: SalesDay[];
   receipts: ReceiptDay[];
-  /** Recorded stage progress history; null when it could not be read. */
-  updates: StageUpdate[] | null;
 };
+/** What the 3D picture needs: floor count per block and recorded stage progress history; each is null when it could not be read. */
+export type MonitoringFrame = { floors: Record<string, number> | null; updates: StageUpdate[] | null };
 export type PeriodFigures = { contracts: number; received: number; spent: number };
 export type PeriodKey = 'today' | 'yesterday' | 'week' | 'month' | 'prevMonth';
 export type BlockMonitoringData = {
   blocks: MonitoringBlock[]; months: MonitoringMonth[] | null;
-  detail: MonitoringDetail | null; periods: Record<PeriodKey, PeriodFigures | null>;
+  detail: MonitoringDetail | null; frame: MonitoringFrame; periods: Record<PeriodKey, PeriodFigures | null>;
 };
 /** Unpaid part of one schedule row; a row marked paid owes nothing even when its paid amount was never filled. */
 export function scheduleRemaining(row: { amount: number; paid_amount: number | null; status: string }): number {

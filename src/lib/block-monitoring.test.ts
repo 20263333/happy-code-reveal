@@ -8,7 +8,7 @@ import type { DashboardStats } from './dashboard.functions';
 import { buildScene, floorStates } from './monitoring-3d-model';
 const stats: DashboardStats = { projects: 0, customers: 1, apartmentsTotal: 10, sold: 2, available: 8, revenue: 1000, paymentsSum: 400, expensesSum: 150, totalDebt: 600, warehouse: 0, workers: 0, payingCustomers: 1, payFull: 0, payInst: 1 };
 const company = '00000000-0000-0000-0000-000000000001';
-function fixture(options: { noCompany?: boolean; failStats?: boolean; failStages?: boolean } = {}) {
+function fixture(options: { noCompany?: boolean; failStats?: boolean; failStages?: boolean; failSales?: boolean } = {}) {
  const calls: { url: URL; body: Record<string, unknown> }[] = [];
  const client = createClient<Database>('https://monitoring.invalid', 'fictional-publishable-test-key', {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -29,7 +29,7 @@ function fixture(options: { noCompany?: boolean; failStats?: boolean; failStages
    if (table === 'dashboard_company_stats') return options.failStats ? Response.json({ message: 'unavailable' }, { status: 403 }) : Response.json(stats);
    if (table === 'apartments') return Response.json([{ id: 'apt1', project_id: 'a', area: 60 }, { id: 'apt2', project_id: 'a', area: 40 }]);
    if (table === 'floors') return Response.json([{ id: 'f1', project_id: 'a' }, { id: 'f2', project_id: 'a' }]);
-   if (table === 'sales') return Response.json([{ id: 's1', project_id: 'a', apartment_id: 'apt1', full_price: 1000, area_snapshot: null, created_at: '2026-12-03T08:00:00Z' }]);
+   if (table === 'sales') return options.failSales ? Response.json({ message: 'unavailable' }, { status: 400 }) : Response.json([{ id: 's1', project_id: 'a', apartment_id: 'apt1', full_price: 1000, area_snapshot: null, created_at: '2026-12-03T08:00:00Z' }]);
    if (table === 'payment_schedule') return Response.json([
     { id: 'p1', sale_id: 's1', amount: 100, paid_amount: 30, due_date: '2026-12-05', status: 'pending' },
     { id: 'p2', sale_id: 's1', amount: 100, paid_amount: 0, due_date: '2026-11-05', status: 'paid' },
@@ -109,8 +109,20 @@ test('first confirmed payment of a contract is the first instalment, later ones 
 test('sold area falls back to the apartment area and floors are counted per block', async () => {
  const { client } = fixture();
  const result = await loadBlockMonitoring(client, 'user', { year: 2026, today: '2026-12-06' });
- assert.deepEqual(result.detail?.blocks['a'], { contracts: 1, areaSold: 60, areaTotal: 100, overdue: 70, floors: 2 });
+ assert.deepEqual(result.detail?.blocks['a'], { contracts: 1, areaSold: 60, areaTotal: 100, overdue: 70 });
+ assert.deepEqual(result.frame.floors, { a: 2 });
  assert.deepEqual(result.periods.today, { contracts: 1000, received: 400, spent: 150 });
+});
+test('a failed money read leaves the 3D floors and history available', async () => {
+ const { client } = fixture({ failSales: true });
+ const result = await loadBlockMonitoring(client, 'user', { year: 2026, today: '2026-12-06' });
+ assert.equal(result.detail, null);
+ assert.deepEqual(result.frame, { floors: { a: 2 }, updates: [] });
+});
+test('a block without floors is still drawn as a named empty plot', () => {
+ const scene = buildScene([{ id:'a', name:'A', floors:0, units:0, progress:null }]);
+ assert.equal(scene.pads.length, 1);
+ assert.deepEqual(scene.labels.map(label => label.text), ['A']);
 });
 test('schedule helpers: paid rows owe nothing, today is not overdue', () => {
  assert.equal(scheduleRemaining({ amount: 100, paid_amount: 0, status: 'paid' }), 0);

@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
 import type { DashboardStats } from './dashboard.functions';
-import { isOverdue, mapLimited, monthlyCashflow, periodRanges, scheduleRemaining, weightedProgress, type BlockDetail, type BlockMonitoringData, type MonitoringDetail, type PeriodFigures, type PeriodKey, type StageUpdate } from './block-monitoring';
+import { isOverdue, mapLimited, monthlyCashflow, periodRanges, scheduleRemaining, weightedProgress, type BlockDetail, type BlockMonitoringData, type MonitoringDetail, type MonitoringFrame, type PeriodFigures, type PeriodKey, type StageUpdate } from './block-monitoring';
 
 export async function loadBlockMonitoring(client: SupabaseClient<Database>, userId: string, input: { project_ids?: string[] | null; year: number; today: string }): Promise<BlockMonitoringData> {
   const [profile, owned] = await Promise.all([
@@ -17,7 +17,7 @@ export async function loadBlockMonitoring(client: SupabaseClient<Database>, user
   const rootsWithBlocks = new Set(scoped.flatMap(p => p.parent_id ? [p.parent_id] : []));
   const blocks = scoped.filter(p => (p.parent_id || !rootsWithBlocks.has(p.id)) && (!input.project_ids || input.project_ids.includes(p.id)));
   const noPeriods: Record<PeriodKey, PeriodFigures | null> = { today: null, yesterday: null, week: null, month: null, prevMonth: null };
-  if (!blocks.length) return { blocks: [], months: [], detail: null, periods: noPeriods };
+  if (!blocks.length) return { blocks: [], months: [], detail: null, frame: { floors: {}, updates: [] }, periods: noPeriods };
   const ids = blocks.map(p => p.id);
   const stages = await client.from('project_stages').select('id,project_id,name,progress,weight,updated_at').eq('company_id', companyId).in('project_id', ids).order('sort_order');
   const readStats = async (projectIds: string[], from?: string, to?: string) => {
@@ -44,7 +44,7 @@ export async function loadBlockMonitoring(client: SupabaseClient<Database>, user
   // Second wave only after the first has finished, so no more than six reads are ever waiting at once.
   const ranges = periodRanges(input.today);
   const keys = Object.keys(ranges) as PeriodKey[];
-  const [figures, detail] = await Promise.all([
+  const [figures, { detail, frame }] = await Promise.all([
     mapLimited(keys, 3, async key => {
       const stats = await readStats(ids, ranges[key][0], ranges[key][1]);
       return stats ? { contracts: stats.revenue, received: stats.paymentsSum, spent: stats.expensesSum } : null;
@@ -53,7 +53,7 @@ export async function loadBlockMonitoring(client: SupabaseClient<Database>, user
   ]);
   const periods = { ...noPeriods };
   keys.forEach((key, i) => { periods[key] = figures[i] ?? null; });
-  return { blocks: rows, months: months.every(m => m !== null) ? months.filter(m => m !== null) : null, detail, periods };
+  return { blocks: rows, months: months.every(m => m !== null) ? months.filter(m => m !== null) : null, detail, frame, periods };
 }
 
 type Page<T> = PromiseLike<{ data: T[] | null; error: unknown }>;
@@ -68,10 +68,12 @@ async function readPages<T>(page: (from: number, to: number) => Page<T>, onRow: 
   return false;
 }
 
-/** Area, overdue debt, expected receipts and daily sales/receipts; same eligibility as the dashboard (live sales, confirmed payments). */
-async function loadDetail(client: SupabaseClient<Database>, companyId: string, ids: string[], today: string): Promise<MonitoringDetail | null> {
+/** Area, overdue debt, expected receipts and daily sales/receipts; same eligibility as the dashboard (live sales, confirmed payments).
+ * Floors and stage history come back on their own, so a failed money read never hides the 3D picture. */
+async function loadDetail(client: SupabaseClient<Database>, companyId: string, ids: string[], today: string): Promise<{ detail: MonitoringDetail | null; frame: MonitoringFrame }> {
+  const floors: Record<string, number> = {};
   const blocks: Record<string, BlockDetail> = {};
-  for (const id of ids) blocks[id] = { contracts: 0, areaSold: 0, areaTotal: 0, overdue: 0, floors: 0 };
+  for (const id of ids) blocks[id] = { contracts: 0, areaSold: 0, areaTotal: 0, overdue: 0 };
   const area = new Map<string, number>();
   const saleProject = new Map<string, string>();
   const sales = new Map<string, { count: number; amount: number }>();
@@ -83,8 +85,7 @@ async function loadDetail(client: SupabaseClient<Database>, companyId: string, i
       if (block) block.areaTotal += Number(row.area) || 0;
     }),
     readPages((from, to) => client.from('floors').select('id,project_id').in('project_id', ids).order('id').range(from, to), row => {
-      const block = blocks[row.project_id];
-      if (block) block.floors += 1;
+      if (row.project_id in blocks) floors[row.project_id] = (floors[row.project_id] ?? 0) + 1;
     }),
     readPages((from, to) => client.from('sales').select('id,project_id,apartment_id,full_price,area_snapshot,created_at').eq('company_id', companyId).in('project_id', ids).neq('status', 'cancelled').order('id').range(from, to), row => {
       const block = blocks[row.project_id];
@@ -98,11 +99,6 @@ async function loadDetail(client: SupabaseClient<Database>, companyId: string, i
       sales.set(date, day);
     }),
   ]);
-  if (first.includes(false)) return null;
-  for (const sale of pending) {
-    const block = blocks[sale.project];
-    if (block) block.areaSold += Number(sale.snapshot ?? area.get(sale.apartment) ?? 0);
-  }
   // Latest recorded progress of each stage per month; read alone so the wave stays within the read limit.
   const history = new Map<string, StageUpdate & { at: string }>();
   const historyRead = await readPages((from, to) => client.from('stage_updates').select('id,project_id,stage_id,progress,created_at').in('project_id', ids).order('id').range(from, to), row => {
@@ -110,6 +106,15 @@ async function loadDetail(client: SupabaseClient<Database>, companyId: string, i
     const previous = history.get(key);
     if (!previous || previous.at < row.created_at) history.set(key, { project_id: row.project_id, stage_id: row.stage_id, progress: Number(row.progress) || 0, date: row.created_at.slice(0, 10), at: row.created_at });
   });
+  const frame: MonitoringFrame = {
+    floors: first[1] ? floors : null,
+    updates: historyRead ? Array.from(history.values()).map(({ at: _at, ...update }) => update).sort((a, b) => a.date.localeCompare(b.date)) : null,
+  };
+  if (!first[0] || !first[2]) return { detail: null, frame };
+  for (const sale of pending) {
+    const block = blocks[sale.project];
+    if (block) block.areaSold += Number(sale.snapshot ?? area.get(sale.apartment) ?? 0);
+  }
   const saleIds = Array.from(saleProject.keys());
   const chunks: string[][] = [];
   for (let i = 0; i < saleIds.length; i += 100) chunks.push(saleIds.slice(i, i + 100));
@@ -140,13 +145,12 @@ async function loadDetail(client: SupabaseClient<Database>, companyId: string, i
       receipts.set(date, day);
     });
   });
-  if (done.includes(false)) return null;
+  if (done.includes(false)) return { detail: null, frame };
   const sorted = <T,>(map: Map<string, T>) => Array.from(map.entries()).sort(([a], [b]) => a.localeCompare(b));
-  return {
+  return { frame, detail: {
     blocks, overdue,
     expected: sorted(expected).map(([month, amount]) => ({ month, amount })),
     sales: sorted(sales).map(([date, v]) => ({ date, ...v })),
     receipts: sorted(receipts).map(([date, v]) => ({ date, ...v })),
-    updates: historyRead ? Array.from(history.values()).map(({ at: _at, ...update }) => update).sort((a, b) => a.date.localeCompare(b.date)) : null,
-  };
+  } };
 }

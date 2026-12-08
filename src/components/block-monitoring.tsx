@@ -141,7 +141,7 @@ export function BlockMonitoring({ companyId, projectIds, filter }: { companyId: 
   const statsReady = blocks.every(block => block.stats);
   const total = (pick: (stats: NonNullable<(typeof blocks)[number]['stats']>) => number) => statsReady ? blocks.reduce((sum, block) => sum + (block.stats ? pick(block.stats) : 0), 0) : null;
   const totals = { revenue: total(s => s.revenue), received: total(s => s.paymentsSum), debt: total(s => s.totalDebt), spent: total(s => s.expensesSum), apartments: total(s => s.apartmentsTotal) };
-  const details = detail ? blocks.map(block => detail.blocks[block.id] ?? { contracts: 0, areaSold: 0, areaTotal: 0, overdue: 0, floors: 0 }) : null;
+  const details = detail ? blocks.map(block => detail.blocks[block.id] ?? { contracts: 0, areaSold: 0, areaTotal: 0, overdue: 0 }) : null;
   const sumDetail = (key: 'contracts' | 'areaSold' | 'areaTotal') => details ? details.reduce((sum, item) => sum + item[key], 0) : null;
   const contracts = sumDetail('contracts');
   const areaSold = sumDetail('areaSold');
@@ -257,7 +257,10 @@ export function BlockMonitoring({ companyId, projectIds, filter }: { companyId: 
       </article>
     </div>
 
-    {detail == null ? <p role="alert" className="text-sm text-destructive">{tr('Не удалось загрузить показатели')}</p> : <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.7fr)_minmax(0,2fr)]">
+    {detail == null ? <>
+      <p role="alert" className="text-sm text-destructive">{tr('Не удалось загрузить показатели')}</p>
+      <MonitoringTimeline blocks={blocks} detail={null} frame={view.frame} today={today ?? ''} sold={totals.revenue} received={totals.received} className={card} />
+    </> : <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.7fr)_minmax(0,2fr)]">
       <article className={`${card} space-y-3 self-start`}>
         <h2 className="text-lg font-semibold">{tr('Ожидаемые поступления')}</h2>
         <PeriodControls period={expectedPeriod} label={periodLabel(expectedPeriod)} />
@@ -285,7 +288,7 @@ export function BlockMonitoring({ companyId, projectIds, filter }: { companyId: 
         </article>
       </div>
 
-      <MonitoringTimeline blocks={blocks} detail={detail} today={today ?? ''} sold={totals.revenue} received={totals.received} className={`${card} lg:col-span-2 2xl:col-span-1`} />
+      <MonitoringTimeline blocks={blocks} detail={detail} frame={view.frame} today={today ?? ''} sold={totals.revenue} received={totals.received} className={`${card} lg:col-span-2 2xl:col-span-1`} />
     </div>}
   </section>;
 }

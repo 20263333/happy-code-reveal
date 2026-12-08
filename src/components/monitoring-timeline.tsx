@@ -1,24 +1,35 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { Component, lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ClientOnly } from '@tanstack/react-router';
 import { Pause, Play } from 'lucide-react';
 import { useT } from '@/lib/i18n';
-import { frameStages, monthRange, stagesAt, weightedProgress, type MonitoringBlock, type MonitoringDetail, type StageUpdate } from '@/lib/block-monitoring';
+import { frameStages, monthRange, stagesAt, weightedProgress, type MonitoringBlock, type MonitoringDetail, type MonitoringFrame, type StageUpdate } from '@/lib/block-monitoring';
 
 const Monitoring3D = lazy(() => import('./monitoring-3d'));
 const compact = (value: number) => value.toLocaleString('ru-RU', { notation: 'compact', maximumFractionDigits: 1 });
 
+/** Shows a plain note instead of an empty box when the browser cannot draw 3D. */
+class Fallback3D extends Component<{ note: ReactNode; children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  override render() { return this.state.failed ? this.props.note : this.props.children; }
+}
+const NO_SALES: MonitoringDetail['sales'] = [];
+const NO_RECEIPTS: MonitoringDetail['receipts'] = [];
+
 /** 3D frame of the blocks with a month slider that replays sales, receipts and recorded construction progress. */
-export function MonitoringTimeline({ blocks, detail, today, sold, received, className }: {
-  blocks: MonitoringBlock[]; detail: MonitoringDetail; today: string; sold: number | null; received: number | null; className: string;
+export function MonitoringTimeline({ blocks, detail, frame: source, today, sold, received, className }: {
+  blocks: MonitoringBlock[]; detail: MonitoringDetail | null; frame: MonitoringFrame; today: string; sold: number | null; received: number | null; className: string;
 }) {
   const { tr, lang } = useT();
   const now = today.slice(0, 7);
-  const updates = detail.updates;
+  const updates = source.updates;
+  const sales = detail?.sales ?? NO_SALES;
+  const receipts = detail?.receipts ?? NO_RECEIPTS;
   const months = useMemo(() => {
-    const starts = [detail.sales[0]?.date, detail.receipts[0]?.date, ...(updates ?? []).map(update => update.date)]
+    const starts = [sales[0]?.date, receipts[0]?.date, ...(updates ?? []).map(update => update.date)]
       .flatMap(date => date ? [date.slice(0, 7)] : []).filter(month => month <= now).sort();
     return monthRange(starts[0] ?? now, now);
-  }, [detail.sales, detail.receipts, updates, now]);
+  }, [sales, receipts, updates, now]);
   const last = months.length - 1;
   const [picked, setPicked] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -37,15 +48,15 @@ export function MonitoringTimeline({ blocks, detail, today, sold, received, clas
     if (isNow) return weightedProgress(frameStages(block.stages));
     return updates ? weightedProgress(frameStages(stagesAt(block.stages, updates, month))) : null;
   });
-  const models = blocks.flatMap((block, i) => {
-    const floors = detail.blocks[block.id]?.floors ?? 0;
-    return floors > 0 ? [{ id: block.id, name: block.name, floors, units: block.stats?.apartmentsTotal ?? 0, progress: frames[i] ?? null }] : [];
-  });
+  // A block without floors is still drawn as an empty plot with its name, so no block disappears from the picture.
+  const floors = source.floors;
+  const models = floors ? blocks.map((block, i) => ({ id: block.id, name: block.name, floors: floors[block.id] ?? 0, units: block.stats?.apartmentsTotal ?? 0, progress: frames[i] ?? null })) : [];
+  const empty = floors ? blocks.filter(block => !floors[block.id]).map(block => block.name) : [];
   const known = frames.flatMap(value => value == null ? [] : [value]);
   const frame = known.length ? Math.round(known.reduce((sum, value) => sum + value, 0) / known.length) : null;
   const upTo = <T extends { date: string }>(rows: T[], pick: (row: T) => number) => rows.reduce((sum, row) => row.date.slice(0, 7) <= month ? sum + pick(row) : sum, 0);
-  const soldShown = isNow && sold != null ? sold : upTo(detail.sales, row => row.amount);
-  const receivedShown = isNow && received != null ? received : upTo(detail.receipts, row => row.first + row.repayment);
+  const soldShown = isNow && sold != null ? sold : detail ? upTo(sales, row => row.amount) : null;
+  const receivedShown = isNow && received != null ? received : detail ? upTo(receipts, row => row.first + row.repayment) : null;
 
   const stageNames = new Map(blocks.flatMap(block => (block.stages ?? []).map(stage => [stage.id, `${block.name} · ${stage.name}`] as const)));
   const latest = new Map<string, StageUpdate>();
@@ -70,15 +81,16 @@ export function MonitoringTimeline({ blocks, detail, today, sold, received, clas
     </div>
     <div className="h-[380px] w-full shrink-0 touch-none sm:h-[520px] overflow-hidden rounded-xl bg-linear-to-b from-muted/10 to-muted/50" role="img" aria-label={tr('Общая 3D-модель блоков. Вращайте мышью или пальцем, приближайте колёсиком.')}>
       {models.length
-        ? <ClientOnly fallback={null}><Suspense fallback={<p role="status" className="p-4 text-sm text-muted-foreground">{tr('Загрузка данных…')}</p>}><Monitoring3D blocks={models} spinning={playing} /></Suspense></ClientOnly>
-        : <p className="p-4 text-sm text-muted-foreground">{tr('В блоках пока нет этажей')}</p>}
+        ? <ClientOnly fallback={null}><Suspense fallback={<p role="status" className="p-4 text-sm text-muted-foreground">{tr('Загрузка данных…')}</p>}><Fallback3D note={<p role="alert" className="p-4 text-sm text-destructive">{tr('Этот браузер не смог показать 3D. Обновите страницу или откройте в другом браузере.')}</p>}><Monitoring3D blocks={models} spinning={playing} /></Fallback3D></Suspense></ClientOnly>
+        : <p role="alert" className="p-4 text-sm text-destructive">{tr('Не удалось прочитать этажи блоков')}</p>}
     </div>
     <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
-      <span>{tr('Продано')} <strong className="text-foreground tabular-nums">{compact(soldShown)}</strong></span>
-      <span>{tr('Получено')} <strong className="text-foreground tabular-nums">{compact(receivedShown)}</strong></span>
+      <span>{tr('Продано')} <strong className="text-foreground tabular-nums">{soldShown == null ? '—' : compact(soldShown)}</strong></span>
+      <span>{tr('Получено')} <strong className="text-foreground tabular-nums">{receivedShown == null ? '—' : compact(receivedShown)}</strong></span>
       <span>{tr('Каркас готов')} <strong className="text-foreground tabular-nums">{frame == null ? '—' : `${frame}%`}</strong></span>
       <span className="flex flex-wrap gap-x-3"><span><span className="text-muted-foreground">■</span> {tr('построено')}</span><span><span className="text-warning">■</span> {tr('в работе')}</span><span><span className="opacity-40">□</span> {tr('впереди')}</span></span>
     </div>
+    {empty.length ? <p className="text-xs text-muted-foreground">{tr('Этажи ещё не добавлены')}: {empty.join(', ')}</p> : null}
     <p className="text-xs text-warning-foreground">{updates == null && !isNow ? tr('История хода строительства недоступна') : work.length ? `${tr('В этом месяце')}: ${work.slice(0, 4).join('; ')}${work.length > 4 ? ` +${work.length - 4}` : ''}` : tr('В этом месяце работы не отмечены.')}</p>
     <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
       <button type="button" onClick={toggle} disabled={last < 1} aria-label={tr(playing ? 'Остановить' : 'Показать, как строились блоки')} title={tr(playing ? 'Остановить' : 'Показать, как строились блоки')} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40">
