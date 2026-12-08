@@ -2,7 +2,8 @@ import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 're
 import { ClientOnly } from '@tanstack/react-router';
 import { Pause, Play } from 'lucide-react';
 import { useT } from '@/lib/i18n';
-import { draw3DProblem, Fallback3D, Reason } from './3d/draw-guard';
+import { draw3DProblem, Fallback3D } from './3d/draw-guard';
+import Monitoring2D from './monitoring-2d';
 import { frameStages, monthRange, stagesAt, weightedProgress, type MonitoringBlock, type MonitoringDetail, type MonitoringFrame, type StageUpdate } from '@/lib/block-monitoring';
 
 const Monitoring3D = lazy(() => import('./monitoring-3d'));
@@ -30,7 +31,6 @@ export function MonitoringTimeline({ blocks, detail, frame: source, today, sold,
   const [playing, setPlaying] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   useEffect(() => { setProblem(draw3DProblem()); }, []);
-  const noDraw = (reason: string) => <><p role="alert" className="p-4 text-sm text-destructive">{tr('Этот браузер не смог показать 3D. Обновите страницу или откройте в другом браузере.')}</p><Reason text={reason} /></>;
   const index = picked == null ? last : Math.min(picked, last);
   const month = months[index] ?? now;
   const isNow = index === last;
@@ -49,6 +49,11 @@ export function MonitoringTimeline({ blocks, detail, frame: source, today, sold,
   // A block without floors is still drawn as an empty plot with its name, so no block disappears from the picture.
   const floors = source.floors;
   const models = floors ? blocks.map((block, i) => ({ id: block.id, name: block.name, floors: floors[block.id] ?? 0, outline: source.outlines?.[block.id] ?? null, units: block.stats?.apartmentsTotal ?? 0, progress: frames[i] ?? null })) : [];
+  // Without graphics acceleration the same model is painted on a plain canvas; the browser's reason stays in the hint.
+  const noDraw = (reason: string) => <div className="relative h-full w-full">
+    <Fallback3D note={() => <p role="alert" className="p-4 text-sm text-destructive">{tr('Этот браузер не смог показать 3D. Обновите страницу или откройте в другом браузере.')}</p>}><Monitoring2D blocks={models} spinning={playing} /></Fallback3D>
+    <p className="pointer-events-none absolute inset-x-0 bottom-1 px-3 text-center text-[11px] text-muted-foreground" title={reason} data-testid="monitoring-3d-reason">{tr('Упрощённый вид: в этом браузере выключена 3D-графика.')}</p>
+  </div>;
   const empty = floors ? blocks.filter(block => !floors[block.id]).map(block => block.name) : [];
   const known = frames.flatMap(value => value == null ? [] : [value]);
   const frame = known.length ? Math.round(known.reduce((sum, value) => sum + value, 0) / known.length) : null;

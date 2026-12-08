@@ -206,3 +206,15 @@ test('outlines saved for blocks reach the 3D frame; a damaged one is ignored', a
  const result = await loadBlockMonitoring(client, 'user', { year: 2026, today: '2026-12-06' });
  assert.deepEqual(result.frame.outlines, { a: { points: [[0.1, 0.1], [0.9, 0.1], [0.5, 0.9]], aspect: 1 } });
 });
+
+test('without a graphics card the same blocks are still drawn, far block first and every name shown', async () => {
+  const { flatScene } = await import('./monitoring-flat-model');
+  const scene = buildScene([{ id: 'a', name: 'Блоки А', floors: 4, units: 16, progress: 50 }, { id: 'b', name: 'Блоки Б', floors: 0, units: 0, progress: null }]);
+  const flat = flatScene(scene, 0.675, 0.52);
+  assert.deepEqual(flat.labels.filter(label => label.size > 2).map(label => label.text), ['Блоки А', 'Блоки Б']);
+  assert.ok(flat.faces.length > 50);
+  assert.ok(flat.faces.every(face => face.points.every(([x, y]) => Number.isFinite(x) && Number.isFinite(y))));
+  // Seen from the other side the nearer block changes, so the painting order changes with it.
+  const first = (yaw: number) => flatScene(buildScene([{ id: 'a', name: 'A', floors: 2, units: 4, progress: 100 }, { id: 'b', name: 'B', floors: 2, units: 4, progress: 100 }]), yaw, 0.52).faces[3]?.points[0]?.[0];
+  assert.notEqual(Math.sign(first(Math.PI / 2) ?? 0), Math.sign(first(-Math.PI / 2) ?? 0));
+});

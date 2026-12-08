@@ -1,0 +1,103 @@
+import { useEffect, useMemo, useRef } from 'react';
+import { buildScene, type Block3D } from '@/lib/monitoring-3d-model';
+import { flatScene } from '@/lib/monitoring-flat-model';
+
+/** The block model painted on a plain 2D canvas, for browsers whose graphics acceleration is off. Drag turns it, the wheel zooms. */
+export default function Monitoring2D({ blocks, spinning = false }: { blocks: Block3D[]; spinning?: boolean }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const view = useRef({ yaw: 0.675, pitch: 0.52, zoom: 1.2 });
+  const signature = JSON.stringify(blocks);
+  const scene = useMemo(() => buildScene(JSON.parse(signature) as Block3D[]), [signature]);
+
+  useEffect(() => {
+    const canvas = ref.current;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return;
+    let frame = 0;
+    const paint = () => {
+      frame = 0;
+      const { yaw, pitch, zoom } = view.current;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const width = canvas.clientWidth, height = canvas.clientHeight;
+      if (!width || !height) return;
+      if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) { canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr); }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+      // The fit does not depend on the turn, so the picture does not pulse while it rotates.
+      const radius = Math.hypot(scene.spanX, scene.spanZ) / 2 + 4;
+      const top = -radius * Math.sin(pitch) - (scene.height + 6) * Math.cos(pitch);
+      const bottom = radius * Math.sin(pitch);
+      const scale = Math.min(width / (radius * 2), height / (bottom - top)) * 0.94 * zoom;
+      const ox = width / 2, oy = height / 2 - ((top + bottom) / 2) * scale;
+      const flat = flatScene(scene, yaw, pitch);
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 0.7;
+      for (const face of flat.faces) {
+        ctx.beginPath();
+        face.points.forEach(([x, y], i) => (i ? ctx.lineTo(ox + x * scale, oy + y * scale) : ctx.moveTo(ox + x * scale, oy + y * scale)));
+        ctx.closePath();
+        ctx.globalAlpha = face.opacity;
+        ctx.fillStyle = face.color;
+        ctx.fill();
+        if (face.line) { ctx.globalAlpha = Math.min(1, face.opacity + 0.3); ctx.strokeStyle = face.line; ctx.stroke(); }
+      }
+      ctx.globalAlpha = 1;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (const label of flat.labels) {
+        const name = label.size > 2;
+        const px = Math.max(name ? 12 : 8, label.size * scale * 0.75);
+        ctx.font = `700 ${px}px system-ui, sans-serif`;
+        ctx.lineWidth = px / 5;
+        ctx.strokeStyle = 'rgba(255,252,245,0.9)';
+        ctx.strokeText(label.text, ox + label.x * scale, oy + label.y * scale);
+        ctx.fillStyle = '#3d3a34';
+        ctx.fillText(label.text, ox + label.x * scale, oy + label.y * scale);
+      }
+    };
+    const request = () => { if (!frame) frame = requestAnimationFrame(paint); };
+    paint();
+    const observer = new ResizeObserver(request);
+    observer.observe(canvas);
+
+    let drag: { id: number; x: number; y: number } | null = null;
+    const down = (event: PointerEvent) => { drag = { id: event.pointerId, x: event.clientX, y: event.clientY }; canvas.setPointerCapture(event.pointerId); };
+    const move = (event: PointerEvent) => {
+      if (!drag || drag.id !== event.pointerId) return;
+      view.current.yaw -= (event.clientX - drag.x) * 0.008;
+      view.current.pitch = Math.max(0.18, Math.min(1.35, view.current.pitch + (event.clientY - drag.y) * 0.006));
+      drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
+      request();
+    };
+    const up = (event: PointerEvent) => { if (drag?.id === event.pointerId) drag = null; };
+    const wheel = (event: WheelEvent) => {
+      event.preventDefault();
+      const step = Math.max(-60, Math.min(60, event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY));
+      view.current.zoom = Math.max(0.5, Math.min(5, view.current.zoom * Math.exp(-step * 0.002)));
+      request();
+    };
+    canvas.addEventListener('pointerdown', down);
+    canvas.addEventListener('pointermove', move);
+    canvas.addEventListener('pointerup', up);
+    canvas.addEventListener('pointercancel', up);
+    canvas.addEventListener('wheel', wheel, { passive: false });
+    let spin = 0;
+    if (spinning) {
+      let before = performance.now();
+      const turn = (now: number) => { if (!drag) view.current.yaw += (now - before) * 0.00018; before = now; paint(); spin = requestAnimationFrame(turn); };
+      spin = requestAnimationFrame(turn);
+    }
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+      cancelAnimationFrame(spin);
+      canvas.removeEventListener('pointerdown', down);
+      canvas.removeEventListener('pointermove', move);
+      canvas.removeEventListener('pointerup', up);
+      canvas.removeEventListener('pointercancel', up);
+      canvas.removeEventListener('wheel', wheel);
+    };
+  }, [scene, spinning]);
+
+  return <canvas ref={ref} data-testid="monitoring-2d" className="block h-full w-full cursor-grab active:cursor-grabbing" />;
+}
