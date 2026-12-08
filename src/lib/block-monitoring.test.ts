@@ -8,7 +8,7 @@ import type { DashboardStats } from './dashboard.functions';
 import { buildScene, floorStates } from './monitoring-3d-model';
 const stats: DashboardStats = { projects: 0, customers: 1, apartmentsTotal: 10, sold: 2, available: 8, revenue: 1000, paymentsSum: 400, expensesSum: 150, totalDebt: 600, warehouse: 0, workers: 0, payingCustomers: 1, payFull: 0, payInst: 1 };
 const company = '00000000-0000-0000-0000-000000000001';
-function fixture(options: { noCompany?: boolean; failStats?: boolean; failStages?: boolean; failSales?: boolean } = {}) {
+function fixture(options: { noCompany?: boolean; failStats?: boolean; failStages?: boolean; failSales?: boolean; emptyDates?: boolean } = {}) {
  const calls: { url: URL; body: Record<string, unknown> }[] = [];
  const client = createClient<Database>('https://monitoring.invalid', 'fictional-publishable-test-key', {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -40,7 +40,9 @@ function fixture(options: { noCompany?: boolean; failStats?: boolean; failStages
     { id: 'm1', sale_id: 's1', amount: 300, payment_date: '2026-12-03' },
     { id: 'm2', sale_id: 's1', amount: 50, payment_date: '2026-12-04' },
     { id: 'm3', sale_id: 's1', amount: 20, payment_date: '2026-12-04' },
+    ...(options.emptyDates ? [{ id: 'm4', sale_id: 's1', amount: 999, payment_date: null }] : []),
    ]);
+   if (table === 'stage_updates' && options.emptyDates) return Response.json([{ id: 'u1', project_id: 'a', stage_id: 'st', progress: 10, created_at: null }]);
    return Response.json([]);
   } },
  });
@@ -165,4 +167,11 @@ test('3D floors follow frame progress: poured floors are solid, the next one is 
  const scene = buildScene([{ id:'a', name:'A', floors:4, units:16, progress:50 }]);
  assert.equal(scene.labels.length, 5);
  assert.ok(scene.formwork.length > 0);
+});
+test('rows without a date are skipped instead of breaking the whole page', async () => {
+ const { client } = fixture({ emptyDates: true });
+ const result = await loadBlockMonitoring(client, 'user', { year: 2026, today: '2026-12-06' });
+ assert.equal(result.blocks.length, 2);
+ assert.deepEqual(result.frame, { floors: { a: 2 }, updates: [] });
+ assert.deepEqual(result.detail?.receipts, [{ date: '2026-12-03', first: 300, repayment: 0 }, { date: '2026-12-04', first: 0, repayment: 70 }]);
 });

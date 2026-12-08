@@ -21,13 +21,15 @@ export async function loadBlockMonitoring(client: SupabaseClient<Database>, user
   const ids = blocks.map(p => p.id);
   const stages = await client.from('project_stages').select('id,project_id,name,progress,weight,updated_at').eq('company_id', companyId).in('project_id', ids).order('sort_order');
   const readStats = async (projectIds: string[], from?: string, to?: string) => {
-    const result = await client.rpc('dashboard_company_stats', {
-      _project_ids: projectIds,
-      ...(from ? { _from_date: from } : {}),
-      ...(to ? { _to_date: to } : {}),
-    });
-    if (result.error || !result.data) return null;
-    return result.data as unknown as DashboardStats;
+    try {
+      const result = await client.rpc('dashboard_company_stats', {
+        _project_ids: projectIds,
+        ...(from ? { _from_date: from } : {}),
+        ...(to ? { _to_date: to } : {}),
+      });
+      if (result.error) { logFailure('dashboard_company_stats', result.error); return null; }
+      return result.data ? result.data as unknown as DashboardStats : null;
+    } catch (error) { logFailure('dashboard_company_stats', error); return null; }
   };
   const [rows, months] = await Promise.all([
     mapLimited(blocks, 3, async block => {
@@ -49,22 +51,36 @@ export async function loadBlockMonitoring(client: SupabaseClient<Database>, user
       const stats = await readStats(ids, ranges[key][0], ranges[key][1]);
       return stats ? { contracts: stats.revenue, received: stats.paymentsSum, spent: stats.expensesSum } : null;
     }),
-    loadDetail(client, companyId, ids, input.today),
+    // A row the server did not expect must cost only the figures it feeds, never the whole page.
+    loadDetail(client, companyId, ids, input.today).catch((error: unknown) => {
+      logFailure('detail', error);
+      return { detail: null, frame: { floors: null, updates: null } satisfies MonitoringFrame };
+    }),
   ]);
   const periods = { ...noPeriods };
   keys.forEach((key, i) => { periods[key] = figures[i] ?? null; });
   return { blocks: rows, months: months.every(m => m !== null) ? months.filter(m => m !== null) : null, detail, frame, periods };
 }
 
+/** Names the failed read in the server log without row contents, so the owner's server shows why a figure is unavailable. */
+function logFailure(what: string, error: unknown) {
+  const info = error as { code?: unknown; message?: unknown } | null;
+  console.error(`[monitoring] ${what} unavailable:`, String(info?.code ?? ''), String(info?.message ?? error).slice(0, 300));
+}
+/** A date column as text; a deployment whose column allows empty values yields '' instead of a crash. */
+const day = (value: string | null | undefined, length = 10) => typeof value === 'string' ? value.slice(0, length) : '';
+
 type Page<T> = PromiseLike<{ data: T[] | null; error: unknown }>;
 /** Reads a query a page at a time and hands each row to onRow, so no whole table is held in memory. */
-async function readPages<T>(page: (from: number, to: number) => Page<T>, onRow: (row: T) => void): Promise<boolean> {
-  for (let from = 0; from < 200_000; from += 1000) {
-    const { data, error } = await page(from, from + 999);
-    if (error || !data) return false;
-    data.forEach(onRow);
-    if (data.length < 1000) return true;
-  }
+async function readPages<T>(what: string, page: (from: number, to: number) => Page<T>, onRow: (row: T) => void): Promise<boolean> {
+  try {
+    for (let from = 0; from < 200_000; from += 1000) {
+      const { data, error } = await page(from, from + 999);
+      if (error || !data) { logFailure(what, error); return false; }
+      data.forEach(onRow);
+      if (data.length < 1000) return true;
+    }
+  } catch (error) { logFailure(what, error); }
   return false;
 }
 
@@ -79,32 +95,35 @@ async function loadDetail(client: SupabaseClient<Database>, companyId: string, i
   const sales = new Map<string, { count: number; amount: number }>();
   const pending: { project: string; apartment: string; snapshot: number | null }[] = [];
   const first = await Promise.all([
-    readPages((from, to) => client.from('apartments').select('id,project_id,area').in('project_id', ids).order('id').range(from, to), row => {
+    readPages('apartments', (from, to) => client.from('apartments').select('id,project_id,area').in('project_id', ids).order('id').range(from, to), row => {
       area.set(row.id, Number(row.area) || 0);
       const block = blocks[row.project_id];
       if (block) block.areaTotal += Number(row.area) || 0;
     }),
-    readPages((from, to) => client.from('floors').select('id,project_id').in('project_id', ids).order('id').range(from, to), row => {
+    readPages('floors', (from, to) => client.from('floors').select('id,project_id').in('project_id', ids).order('id').range(from, to), row => {
       if (row.project_id in blocks) floors[row.project_id] = (floors[row.project_id] ?? 0) + 1;
     }),
-    readPages((from, to) => client.from('sales').select('id,project_id,apartment_id,full_price,area_snapshot,created_at').eq('company_id', companyId).in('project_id', ids).neq('status', 'cancelled').order('id').range(from, to), row => {
+    readPages('sales', (from, to) => client.from('sales').select('id,project_id,apartment_id,full_price,area_snapshot,created_at').eq('company_id', companyId).in('project_id', ids).neq('status', 'cancelled').order('id').range(from, to), row => {
       const block = blocks[row.project_id];
       if (!block) return;
       saleProject.set(row.id, row.project_id);
       block.contracts += 1;
       pending.push({ project: row.project_id, apartment: row.apartment_id, snapshot: row.area_snapshot });
-      const date = row.created_at.slice(0, 10);
-      const day = sales.get(date) ?? { count: 0, amount: 0 };
-      day.count += 1; day.amount += Number(row.full_price) || 0;
-      sales.set(date, day);
+      const date = day(row.created_at);
+      if (!date) return;
+      const total = sales.get(date) ?? { count: 0, amount: 0 };
+      total.count += 1; total.amount += Number(row.full_price) || 0;
+      sales.set(date, total);
     }),
   ]);
   // Latest recorded progress of each stage per month; read alone so the wave stays within the read limit.
   const history = new Map<string, StageUpdate & { at: string }>();
-  const historyRead = await readPages((from, to) => client.from('stage_updates').select('id,project_id,stage_id,progress,created_at').in('project_id', ids).order('id').range(from, to), row => {
-    const key = `${row.stage_id}|${row.created_at.slice(0, 7)}`;
+  const historyRead = await readPages('stage_updates', (from, to) => client.from('stage_updates').select('id,project_id,stage_id,progress,created_at').in('project_id', ids).order('id').range(from, to), row => {
+    const date = day(row.created_at);
+    if (!date || !row.stage_id) return;
+    const key = `${row.stage_id}|${date.slice(0, 7)}`;
     const previous = history.get(key);
-    if (!previous || previous.at < row.created_at) history.set(key, { project_id: row.project_id, stage_id: row.stage_id, progress: Number(row.progress) || 0, date: row.created_at.slice(0, 10), at: row.created_at });
+    if (!previous || previous.at < row.created_at) history.set(key, { project_id: row.project_id, stage_id: row.stage_id, progress: Number(row.progress) || 0, date, at: row.created_at });
   });
   const frame: MonitoringFrame = {
     floors: first[1] ? floors : null,
@@ -122,9 +141,10 @@ async function loadDetail(client: SupabaseClient<Database>, companyId: string, i
   const expected = new Map<string, number>();
   const receipts = new Map<string, { first: number; repayment: number }>();
   const done = await mapLimited(chunks, 3, async chunk => {
-    const schedule = await readPages((from, to) => client.from('payment_schedule').select('id,sale_id,amount,paid_amount,due_date,status').in('sale_id', chunk).order('id').range(from, to), row => {
+    const schedule = await readPages('payment_schedule', (from, to) => client.from('payment_schedule').select('id,sale_id,amount,paid_amount,due_date,status').in('sale_id', chunk).order('id').range(from, to), row => {
       const left = scheduleRemaining(row);
       if (!left) return;
+      if (!day(row.due_date)) return;
       if (isOverdue(row.due_date, today)) {
         overdue += left;
         const block = blocks[saleProject.get(row.sale_id) ?? ''];
@@ -137,12 +157,13 @@ async function loadDetail(client: SupabaseClient<Database>, companyId: string, i
     if (!schedule) return false;
     // Ordered by sale and date, so the first row seen for a sale is its first payment.
     const seen = new Set<string>();
-    return readPages((from, to) => client.from('payments').select('id,sale_id,amount,payment_date').in('sale_id', chunk).eq('status', 'confirmed').order('sale_id').order('payment_date').order('id').range(from, to), row => {
-      const date = row.payment_date.slice(0, 10);
-      const day = receipts.get(date) ?? { first: 0, repayment: 0 };
-      if (seen.has(row.sale_id)) day.repayment += Number(row.amount) || 0;
-      else { seen.add(row.sale_id); day.first += Number(row.amount) || 0; }
-      receipts.set(date, day);
+    return readPages('payments', (from, to) => client.from('payments').select('id,sale_id,amount,payment_date').in('sale_id', chunk).eq('status', 'confirmed').order('sale_id').order('payment_date').order('id').range(from, to), row => {
+      const date = day(row.payment_date);
+      if (!date) return;
+      const total = receipts.get(date) ?? { first: 0, repayment: 0 };
+      if (seen.has(row.sale_id)) total.repayment += Number(row.amount) || 0;
+      else { seen.add(row.sale_id); total.first += Number(row.amount) || 0; }
+      receipts.set(date, total);
     });
   });
   if (done.includes(false)) return { detail: null, frame };
