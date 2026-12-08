@@ -9,7 +9,7 @@ import { Progress } from '@/components/ui/progress';
 import { useT } from '@/lib/i18n';
 import { usePrefs } from '@/lib/preferences';
 import { getBlockMonitoring } from '@/lib/block-monitoring.functions';
-import { Fallback3D, MonitoringTimeline } from './monitoring-timeline';
+import { Fallback3D, MonitoringTimeline, Reason } from './monitoring-timeline';
 import { percentChange, shiftDate, type BlockMonitoringData, type PeriodKey } from '@/lib/block-monitoring';
 
 
@@ -259,7 +259,7 @@ export function BlockMonitoring({ companyId, projectIds, filter }: { companyId: 
 
     {detail == null ? <>
       <p role="alert" className="text-sm text-destructive">{tr('Не удалось загрузить показатели')}</p>
-      <Fallback3D note={<article className={card}><h2 className="mb-2 text-lg font-semibold">{tr('Блоки в 3D')}</h2><p role="alert" className="text-sm text-destructive">{tr('Не удалось загрузить показатели')}</p></article>}><MonitoringTimeline blocks={blocks} detail={null} frame={view.frame} today={today ?? ''} sold={totals.revenue} received={totals.received} className={card} /></Fallback3D>
+      <Fallback3D note={reason => <article className={card}><h2 className="mb-2 text-lg font-semibold">{tr('Блоки в 3D')}</h2><p role="alert" className="text-sm text-destructive">{tr('Не удалось загрузить показатели')}</p><Reason text={reason} /></article>}><MonitoringTimeline blocks={blocks} detail={null} frame={view.frame} today={today ?? ''} sold={totals.revenue} received={totals.received} className={card} /></Fallback3D>
     </> : <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.7fr)_minmax(0,2fr)]">
       <article className={`${card} space-y-3 self-start`}>
         <h2 className="text-lg font-semibold">{tr('Ожидаемые поступления')}</h2>
@@ -288,7 +288,7 @@ export function BlockMonitoring({ companyId, projectIds, filter }: { companyId: 
         </article>
       </div>
 
-      <Fallback3D note={<article className={`${card} lg:col-span-2 2xl:col-span-1`}><h2 className="mb-2 text-lg font-semibold">{tr('Блоки в 3D')}</h2><p role="alert" className="text-sm text-destructive">{tr('Не удалось загрузить показатели')}</p></article>}><MonitoringTimeline blocks={blocks} detail={detail} frame={view.frame} today={today ?? ''} sold={totals.revenue} received={totals.received} className={`${card} lg:col-span-2 2xl:col-span-1`} /></Fallback3D>
+      <Fallback3D note={reason => <article className={`${card} lg:col-span-2 2xl:col-span-1`}><h2 className="mb-2 text-lg font-semibold">{tr('Блоки в 3D')}</h2><p role="alert" className="text-sm text-destructive">{tr('Не удалось загрузить показатели')}</p><Reason text={reason} /></article>}><MonitoringTimeline blocks={blocks} detail={detail} frame={view.frame} today={today ?? ''} sold={totals.revenue} received={totals.received} className={`${card} lg:col-span-2 2xl:col-span-1`} /></Fallback3D>
     </div>}
   </section>;
 }

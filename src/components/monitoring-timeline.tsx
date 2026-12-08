@@ -8,10 +8,20 @@ const Monitoring3D = lazy(() => import('./monitoring-3d'));
 const compact = (value: number) => value.toLocaleString('ru-RU', { notation: 'compact', maximumFractionDigits: 1 });
 
 /** Shows a plain note instead of an empty box when the browser cannot draw 3D, or when a section cannot be drawn from the records it got. */
-export class Fallback3D extends Component<{ note: ReactNode; children: ReactNode }, { failed: boolean }> {
-  override state = { failed: false };
-  static getDerivedStateFromError() { return { failed: true }; }
-  override render() { return this.state.failed ? this.props.note : this.props.children; }
+export class Fallback3D extends Component<{ note: (reason: string) => ReactNode; children: ReactNode }, { reason: string | null }> {
+  override state: { reason: string | null } = { reason: null };
+  static getDerivedStateFromError(error: unknown) { return { reason: (error instanceof Error ? error.message : String(error)).slice(0, 240) || 'unknown' }; }
+  override componentDidCatch(error: unknown) { console.error('[monitoring-3d]', error); }
+  override render() { return this.state.reason == null ? this.props.children : this.props.note(this.state.reason); }
+}
+/** The technical reason in small print, so a screenshot of the page is enough to find the cause. */
+export const Reason = ({ text }: { text: string }) => <p className="break-words px-4 pb-2 text-[11px] text-muted-foreground" data-testid="monitoring-3d-reason">{text}</p>;
+/** Whether this browser can draw 3D at all; without the check the picture would stay an empty box. */
+function canDraw3D(): boolean {
+  try {
+    const canvas = document.createElement('canvas');
+    return !!(canvas.getContext('webgl2') ?? canvas.getContext('webgl'));
+  } catch { return false; }
 }
 const NO_SALES: MonitoringDetail['sales'] = [];
 const NO_RECEIPTS: MonitoringDetail['receipts'] = [];
@@ -33,6 +43,9 @@ export function MonitoringTimeline({ blocks, detail, frame: source, today, sold,
   const last = months.length - 1;
   const [picked, setPicked] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
+  const [drawable, setDrawable] = useState(true);
+  useEffect(() => { setDrawable(canDraw3D()); }, []);
+  const noDraw = (reason: string) => <><p role="alert" className="p-4 text-sm text-destructive">{tr('Этот браузер не смог показать 3D. Обновите страницу или откройте в другом браузере.')}</p><Reason text={reason} /></>;
   const index = picked == null ? last : Math.min(picked, last);
   const month = months[index] ?? now;
   const isNow = index === last;
@@ -81,7 +94,7 @@ export function MonitoringTimeline({ blocks, detail, frame: source, today, sold,
     </div>
     <div className="h-[380px] w-full shrink-0 touch-none sm:h-[520px] overflow-hidden rounded-xl bg-linear-to-b from-muted/10 to-muted/50" role="img" aria-label={tr('Общая 3D-модель блоков. Вращайте мышью или пальцем, приближайте колёсиком.')}>
       {models.length
-        ? <ClientOnly fallback={null}><Suspense fallback={<p role="status" className="p-4 text-sm text-muted-foreground">{tr('Загрузка данных…')}</p>}><Fallback3D note={<p role="alert" className="p-4 text-sm text-destructive">{tr('Этот браузер не смог показать 3D. Обновите страницу или откройте в другом браузере.')}</p>}><Monitoring3D blocks={models} spinning={playing} /></Fallback3D></Suspense></ClientOnly>
+        ? <ClientOnly fallback={null}><Suspense fallback={<p role="status" className="p-4 text-sm text-muted-foreground">{tr('Загрузка данных…')}</p>}>{drawable ? <Fallback3D note={noDraw}><Monitoring3D blocks={models} spinning={playing} /></Fallback3D> : noDraw('WebGL unavailable')}</Suspense></ClientOnly>
         : <p role="alert" className="p-4 text-sm text-destructive">{tr('Не удалось прочитать этажи блоков')}</p>}
     </div>
     <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
