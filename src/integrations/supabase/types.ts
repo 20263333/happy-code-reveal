@@ -3499,6 +3499,7 @@ export type Database = {
           cover_url: string | null
           created_at: string
           description: string | null
+          footprint: Json | null
           id: string
           location: string | null
           model_3d_path: string | null
@@ -3518,6 +3519,7 @@ export type Database = {
           cover_url?: string | null
           created_at?: string
           description?: string | null
+          footprint?: Json | null
           id?: string
           location?: string | null
           model_3d_path?: string | null
@@ -3536,6 +3538,7 @@ export type Database = {
           cover_url?: string | null
           created_at?: string
           description?: string | null
+          footprint?: Json | null
           id?: string
           location?: string | null
           model_3d_path?: string | null

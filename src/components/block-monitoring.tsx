@@ -10,6 +10,8 @@ import { useT } from '@/lib/i18n';
 import { usePrefs } from '@/lib/preferences';
 import { getBlockMonitoring } from '@/lib/block-monitoring.functions';
 import { MonitoringTimeline } from './monitoring-timeline';
+import { MonitoringFootprint } from './monitoring-footprint';
+import { useAuth } from '@/hooks/use-auth';
 import { Fallback3D, Reason } from './3d/draw-guard';
 import { percentChange, shiftDate, type BlockMonitoringData, type PeriodKey } from '@/lib/block-monitoring';
 
@@ -93,6 +95,7 @@ function Ring({ percent }: { percent: number }) {
 export function BlockMonitoring({ companyId, projectIds, filter }: { companyId: string | null; projectIds: Set<string> | null; filter?: ReactNode }) {
   const { tr, lang } = useT();
   const { formatMoney } = usePrefs();
+  const { isOwner } = useAuth();
   const [today, setToday] = useState<string | null>(null);
   useEffect(() => { setToday(new Date().toLocaleDateString('sv-SE')); }, []);
   const [year, setYear] = useState(new Date().getFullYear());
@@ -138,6 +141,7 @@ export function BlockMonitoring({ companyId, projectIds, filter }: { companyId: 
   if (!data?.blocks.length) return <section className="min-w-0 space-y-4">{header}<p className="text-sm text-muted-foreground">{tr('Нет доступных блоков')}</p></section>;
 
   const view: BlockMonitoringData = data;
+  const scheme = isOwner ? <MonitoringFootprint blocks={view.blocks.map(block => ({ id: block.id, name: block.name }))} outlines={view.frame.outlines} /> : null;
   const { blocks, detail, periods } = view;
   const statsReady = blocks.every(block => block.stats);
   const total = (pick: (stats: NonNullable<(typeof blocks)[number]['stats']>) => number) => statsReady ? blocks.reduce((sum, block) => sum + (block.stats ? pick(block.stats) : 0), 0) : null;
@@ -260,7 +264,7 @@ export function BlockMonitoring({ companyId, projectIds, filter }: { companyId: 
 
     {detail == null ? <>
       <p role="alert" className="text-sm text-destructive">{tr('Не удалось загрузить показатели')}</p>
-      <Fallback3D note={reason => <article className={card}><h2 className="mb-2 text-lg font-semibold">{tr('Блоки в 3D')}</h2><p role="alert" className="text-sm text-destructive">{tr('Не удалось загрузить показатели')}</p><Reason text={reason} /></article>}><MonitoringTimeline blocks={blocks} detail={null} frame={view.frame} today={today ?? ''} sold={totals.revenue} received={totals.received} className={card} /></Fallback3D>
+      <Fallback3D note={reason => <article className={card}><h2 className="mb-2 text-lg font-semibold">{tr('Блоки в 3D')}</h2><p role="alert" className="text-sm text-destructive">{tr('Не удалось загрузить показатели')}</p><Reason text={reason} /></article>}><MonitoringTimeline blocks={blocks} detail={null} frame={view.frame} action={scheme} today={today ?? ''} sold={totals.revenue} received={totals.received} className={card} /></Fallback3D>
     </> : <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.7fr)_minmax(0,2fr)]">
       <article className={`${card} space-y-3 self-start`}>
         <h2 className="text-lg font-semibold">{tr('Ожидаемые поступления')}</h2>
@@ -289,7 +293,7 @@ export function BlockMonitoring({ companyId, projectIds, filter }: { companyId: 
         </article>
       </div>
 
-      <Fallback3D note={reason => <article className={`${card} lg:col-span-2 2xl:col-span-1`}><h2 className="mb-2 text-lg font-semibold">{tr('Блоки в 3D')}</h2><p role="alert" className="text-sm text-destructive">{tr('Не удалось загрузить показатели')}</p><Reason text={reason} /></article>}><MonitoringTimeline blocks={blocks} detail={detail} frame={view.frame} today={today ?? ''} sold={totals.revenue} received={totals.received} className={`${card} lg:col-span-2 2xl:col-span-1`} /></Fallback3D>
+      <Fallback3D note={reason => <article className={`${card} lg:col-span-2 2xl:col-span-1`}><h2 className="mb-2 text-lg font-semibold">{tr('Блоки в 3D')}</h2><p role="alert" className="text-sm text-destructive">{tr('Не удалось загрузить показатели')}</p><Reason text={reason} /></article>}><MonitoringTimeline blocks={blocks} detail={detail} frame={view.frame} action={scheme} today={today ?? ''} sold={totals.revenue} received={totals.received} className={`${card} lg:col-span-2 2xl:col-span-1`} /></Fallback3D>
     </div>}
   </section>;
 }

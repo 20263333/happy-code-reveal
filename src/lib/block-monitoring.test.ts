@@ -5,10 +5,11 @@ import type { Database } from '@/integrations/supabase/types';
 import { loadBlockMonitoring } from './block-monitoring.server';
 import { frameStages, monthRange, stagesAt, weightedProgress, monthlyCashflow, mapLimited, scheduleRemaining, isOverdue, periodRanges, percentChange } from './block-monitoring';
 import type { DashboardStats } from './dashboard.functions';
-import { buildScene, floorStates } from './monitoring-3d-model';
+import { buildScene, floorStates, plateEdges } from './monitoring-3d-model';
+import { cleanFootprint, footprintMetres } from './footprint';
 const stats: DashboardStats = { projects: 0, customers: 1, apartmentsTotal: 10, sold: 2, available: 8, revenue: 1000, paymentsSum: 400, expensesSum: 150, totalDebt: 600, warehouse: 0, workers: 0, payingCustomers: 1, payFull: 0, payInst: 1 };
 const company = '00000000-0000-0000-0000-000000000001';
-function fixture(options: { noCompany?: boolean; failStats?: boolean; failStages?: boolean; failSales?: boolean; emptyDates?: boolean } = {}) {
+function fixture(options: { noCompany?: boolean; failStats?: boolean; failStages?: boolean; failSales?: boolean; emptyDates?: boolean; outlines?: boolean } = {}) {
  const calls: { url: URL; body: Record<string, unknown> }[] = [];
  const client = createClient<Database>('https://monitoring.invalid', 'fictional-publishable-test-key', {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -19,6 +20,11 @@ function fixture(options: { noCompany?: boolean; failStats?: boolean; failStages
    const table = url.pathname.split('/').pop();
    if (table === 'profiles') return Response.json(options.noCompany ? null : { company_id: company });
    if (table === 'companies') return Response.json(null);
+   if (table === 'projects' && url.searchParams.get('select') === 'id,footprint') return Response.json(options.outlines ? [
+    { id: 'a', footprint: { points: [[0.1, 0.1], [0.9, 0.1], [0.5, 0.9]], aspect: 1 } },
+    { id: 'b', footprint: { points: 'broken' } },
+    { id: 'foreign', footprint: { points: [[0.1, 0.1], [0.9, 0.1], [0.5, 0.9]], aspect: 1 } },
+   ] : [{ id: 'a', footprint: null }]);
    if (table === 'projects') return Response.json([
     { id: 'root', name: 'Root', parent_id: null, company_id: company },
     { id: 'a', name: 'A', parent_id: 'root', company_id: company },
@@ -119,7 +125,7 @@ test('a failed money read leaves the 3D floors and history available', async () 
  const { client } = fixture({ failSales: true });
  const result = await loadBlockMonitoring(client, 'user', { year: 2026, today: '2026-12-06' });
  assert.equal(result.detail, null);
- assert.deepEqual(result.frame, { floors: { a: 2 }, updates: [] });
+ assert.deepEqual(result.frame, { floors: { a: 2 }, updates: [], outlines: {} });
 });
 test('a block without floors is still drawn as a named empty plot', () => {
  const scene = buildScene([{ id:'a', name:'A', floors:0, units:0, progress:null }]);
@@ -172,6 +178,31 @@ test('rows without a date are skipped instead of breaking the whole page', async
  const { client } = fixture({ emptyDates: true });
  const result = await loadBlockMonitoring(client, 'user', { year: 2026, today: '2026-12-06' });
  assert.equal(result.blocks.length, 2);
- assert.deepEqual(result.frame, { floors: { a: 2 }, updates: [] });
+ assert.deepEqual(result.frame, { floors: { a: 2 }, updates: [], outlines: {} });
  assert.deepEqual(result.detail?.receipts, [{ date: '2026-12-03', first: 300, repayment: 0 }, { date: '2026-12-04', first: 0, repayment: 70 }]);
+});
+test('a recognised outline is kept only when it is a real shape inside the picture', () => {
+ assert.equal(cleanFootprint({ points: [[0.1, 0.1], [0.9, 0.1]], aspect: 1 }), null);
+ assert.equal(cleanFootprint({ points: [[0.5, 0.5], [0.51, 0.5], [0.5, 0.51]], aspect: 1 }), null);
+ assert.deepEqual(cleanFootprint({ points: [[-1, 0.2], [0.8, 0.2], [0.8, 0.2], [0.8, 3], [0.1, 0.8], 'x'], aspect: 2 }), { points: [[0, 0.2], [0.8, 0.2], [0.8, 1], [0.1, 0.8]], aspect: 2 });
+});
+test('3D of a block with a scheme follows the scheme: one plate per floor in the outline shape, built floors solid', () => {
+ const outline = { points: [[0.1, 0.1], [0.9, 0.1], [0.9, 0.5], [0.5, 0.5], [0.5, 0.9], [0.1, 0.9]] as [number, number][], aspect: 2 };
+ const metres = footprintMetres(outline, 20);
+ assert.equal(Math.round(metres.width), 20);
+ assert.equal(Math.round(metres.depth), 10);
+ const scene = buildScene([{ id: 'a', name: 'A', floors: 4, units: 0, progress: 50, outline }]);
+ assert.equal(scene.shapes.length, 1);
+ assert.equal(scene.shapes[0]?.length, 6);
+ assert.deepEqual(scene.plates.map(plate => plate.kind), ['solid', 'solid', 'solid', 'work', 'ghost']);
+ assert.equal(scene.solidSlabs.length, 0);
+ assert.ok(plateEdges(scene, 'solid').length > 0);
+ const plain = buildScene([{ id: 'a', name: 'A', floors: 4, units: 0, progress: 50 }]);
+ assert.equal(plain.plates.length, 0);
+ assert.ok(plain.solidSlabs.length > 0);
+});
+test('outlines saved for blocks reach the 3D frame; a damaged one is ignored', async () => {
+ const { client } = fixture({ outlines: true });
+ const result = await loadBlockMonitoring(client, 'user', { year: 2026, today: '2026-12-06' });
+ assert.deepEqual(result.frame.outlines, { a: { points: [[0.1, 0.1], [0.9, 0.1], [0.5, 0.9]], aspect: 1 } });
 });

@@ -100,7 +100,7 @@ type OcrProvider = {
   candidateModels?: string[];
 };
 
-function resolveOcrProvider(): OcrProvider | null {
+export function resolveOcrProvider(): OcrProvider | null {
   const forced = process.env.AI_PROVIDER?.trim().toLowerCase();
   const geminiKey = process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim();
   const openaiKey = process.env.OPENAI_API_KEY?.trim();

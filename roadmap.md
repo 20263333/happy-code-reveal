@@ -1,6 +1,8 @@
 # Roadmap
 
 ## SuControl-inspired improvements — delivered one at a time
+- [x] 3D from an uploaded plan (owner chose automatic recognition, free for now): «Схема» button in the monitoring 3D card for the owner, outline recognised from a JPG/PNG plan, corners corrected by dragging, saved per block and drawn per floor; 21 tests and a signed-in browser check with a sample L-shaped plan passed (temporary records cleaned up). PDF and AutoCAD files are not accepted yet.
+- [ ] Scheme recognition on the VPS — awaiting deployment; it uses the AI key already configured on that server, not checked there.
 - [x] Owner reported /monitoring stopped working: not reproduced with a temporary company (page and 3D opened, records cleaned up); loading hardened so a row without a date or a thrown read leaves only its own figure unavailable and the server log names the failed read; the block list is sent in the request body and a failure in the 3D section no longer hides the figures; seventeen tests and a signed-in browser check passed.
 - [x] Owner's screenshot shows the 3D card failing on their server while figures stay visible; not reproduced here with temporary records (cleaned up), so the card now prints the technical reason in small print and a browser without 3D support gets a note instead of an empty box; both browser cases checked.
 - [x] Same guard added to the facade 3D of the block page, public page and kiosk (shared wrapper); the note path there was read, not run, because no test model exists.

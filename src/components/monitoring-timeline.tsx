@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ClientOnly } from '@tanstack/react-router';
 import { Pause, Play } from 'lucide-react';
 import { useT } from '@/lib/i18n';
@@ -12,8 +12,8 @@ const NO_SALES: MonitoringDetail['sales'] = [];
 const NO_RECEIPTS: MonitoringDetail['receipts'] = [];
 
 /** 3D frame of the blocks with a month slider that replays sales, receipts and recorded construction progress. */
-export function MonitoringTimeline({ blocks, detail, frame: source, today, sold, received, className }: {
-  blocks: MonitoringBlock[]; detail: MonitoringDetail | null; frame: MonitoringFrame; today: string; sold: number | null; received: number | null; className: string;
+export function MonitoringTimeline({ blocks, detail, frame: source, today, sold, received, className, action }: {
+  blocks: MonitoringBlock[]; detail: MonitoringDetail | null; frame: MonitoringFrame; today: string; sold: number | null; received: number | null; className: string; action?: ReactNode;
 }) {
   const { tr, lang } = useT();
   const now = today.slice(0, 7);
@@ -48,7 +48,7 @@ export function MonitoringTimeline({ blocks, detail, frame: source, today, sold,
   });
   // A block without floors is still drawn as an empty plot with its name, so no block disappears from the picture.
   const floors = source.floors;
-  const models = floors ? blocks.map((block, i) => ({ id: block.id, name: block.name, floors: floors[block.id] ?? 0, units: block.stats?.apartmentsTotal ?? 0, progress: frames[i] ?? null })) : [];
+  const models = floors ? blocks.map((block, i) => ({ id: block.id, name: block.name, floors: floors[block.id] ?? 0, outline: source.outlines?.[block.id] ?? null, units: block.stats?.apartmentsTotal ?? 0, progress: frames[i] ?? null })) : [];
   const empty = floors ? blocks.filter(block => !floors[block.id]).map(block => block.name) : [];
   const known = frames.flatMap(value => value == null ? [] : [value]);
   const frame = known.length ? Math.round(known.reduce((sum, value) => sum + value, 0) / known.length) : null;
@@ -75,7 +75,7 @@ export function MonitoringTimeline({ blocks, detail, frame: source, today, sold,
   return <article className={`${className} flex flex-col gap-3`}>
     <div className="flex items-center justify-between gap-3">
       <h2 className="text-lg font-semibold">{tr('Блоки в 3D')}</h2>
-      <span className="truncate text-xs text-muted-foreground">{blocks.map(block => block.name).join(' · ')}</span>
+      <div className="flex min-w-0 items-center gap-2"><span className="truncate text-xs text-muted-foreground">{blocks.map(block => block.name).join(' · ')}</span>{action}</div>
     </div>
     <div className="h-[380px] w-full shrink-0 touch-none sm:h-[520px] overflow-hidden rounded-xl bg-linear-to-b from-muted/10 to-muted/50" role="img" aria-label={tr('Общая 3D-модель блоков. Вращайте мышью или пальцем, приближайте колёсиком.')}>
       {models.length

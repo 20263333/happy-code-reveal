@@ -1876,6 +1876,10 @@ GRANT SELECT ON public.showcase_companies_public TO anon, authenticated;
 ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS scheme_image_path text;
 ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS scheme_pins jsonb DEFAULT '[]'::jsonb;
 
+-- Контури бино, ки аз схемаи боркардашуда шинохта шудааст (3D-и мониторинг)
+ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS footprint jsonb;
+NOTIFY pgrst, 'reload schema';
+
 -- Шаблонҳои чек ва чеки расход
 ALTER TABLE public.contract_templates ADD COLUMN IF NOT EXISTS docx_receipt_path text;
 ALTER TABLE public.contract_templates ADD COLUMN IF NOT EXISTS docx_expense_receipt_path text;

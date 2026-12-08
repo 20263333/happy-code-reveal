@@ -1,0 +1,2 @@
+ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS footprint jsonb;
+COMMENT ON COLUMN public.projects.footprint IS 'Building outline recognised from an uploaded plan: {"points":[[x,y],...],"aspect":number}, coordinates as fractions of the image; null = procedural 3D.';
