@@ -7,8 +7,8 @@ import { frameStages, monthRange, stagesAt, weightedProgress, type MonitoringBlo
 const Monitoring3D = lazy(() => import('./monitoring-3d'));
 const compact = (value: number) => value.toLocaleString('ru-RU', { notation: 'compact', maximumFractionDigits: 1 });
 
-/** Shows a plain note instead of an empty box when the browser cannot draw 3D. */
-class Fallback3D extends Component<{ note: ReactNode; children: ReactNode }, { failed: boolean }> {
+/** Shows a plain note instead of an empty box when the browser cannot draw 3D, or when a section cannot be drawn from the records it got. */
+export class Fallback3D extends Component<{ note: ReactNode; children: ReactNode }, { failed: boolean }> {
   override state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
   override render() { return this.state.failed ? this.props.note : this.props.children; }
