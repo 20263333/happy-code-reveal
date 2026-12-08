@@ -65,11 +65,13 @@ import { Route as AppKioskProjectIdRouteImport } from './routes/_app/kiosk/$proj
 import { Route as AppProjectsIndexRouteImport } from './routes/_app/projects/index'
 import { Route as AppProjectsIdRouteImport } from './routes/_app/projects/$id'
 import { Route as ApiPublicAiProxyRouteImport } from './routes/api/public/ai-proxy'
+import { Route as ApiPublicSheetsProxyRouteImport } from './routes/api/public/sheets-proxy'
 import { Route as ApiPublicExportDatabaseRouteImport } from './routes/api/public/export/database'
 import { Route as ApiPublicExportStorageRouteImport } from './routes/api/public/export/storage'
 import { Route as ApiPublicHooksApartmentSyncRouteImport } from './routes/api/public/hooks/apartment-sync'
 import { Route as ApiPublicHooksFunnelInboundRouteImport } from './routes/api/public/hooks/funnel-inbound'
 import { Route as ApiPublicHooksPartnerSyncRouteImport } from './routes/api/public/hooks/partner-sync'
+import { Route as ApiPublicHooksSheetsSyncRouteImport } from './routes/api/public/hooks/sheets-sync'
 import { Route as ApiPublicHooksSmsRemindersRouteImport } from './routes/api/public/hooks/sms-reminders'
 import { Route as ApiPublicHooksWhatsappLeadsRouteImport } from './routes/api/public/hooks/whatsapp-leads'
 import { Route as ApiPublicWaVoiceFileRouteImport } from './routes/api/public/wa-voice.$file'
@@ -353,6 +355,11 @@ const ApiPublicAiProxyRoute = ApiPublicAiProxyRouteImport.update({
   path: '/api/public/ai-proxy',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicSheetsProxyRoute = ApiPublicSheetsProxyRouteImport.update({
+  id: '/api/public/sheets-proxy',
+  path: '/api/public/sheets-proxy',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicExportDatabaseRoute = ApiPublicExportDatabaseRouteImport.update({
   id: '/api/public/export/database',
   path: '/api/public/export/database',
@@ -379,6 +386,12 @@ const ApiPublicHooksPartnerSyncRoute =
   ApiPublicHooksPartnerSyncRouteImport.update({
     id: '/api/public/hooks/partner-sync',
     path: '/api/public/hooks/partner-sync',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksSheetsSyncRoute =
+  ApiPublicHooksSheetsSyncRouteImport.update({
+    id: '/api/public/hooks/sheets-sync',
+    path: '/api/public/hooks/sheets-sync',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPublicHooksSmsRemindersRoute =
@@ -453,6 +466,7 @@ export interface FileRoutesByFullPath {
   '/kiosk/$projectId': typeof AppKioskProjectIdRoute
   '/projects/$id': typeof AppProjectsIdRoute
   '/api/public/ai-proxy': typeof ApiPublicAiProxyRoute
+  '/api/public/sheets-proxy': typeof ApiPublicSheetsProxyRoute
   '/kiosk/': typeof AppKioskIndexRoute
   '/projects/': typeof AppProjectsIndexRoute
   '/api/public/export/database': typeof ApiPublicExportDatabaseRoute
@@ -460,6 +474,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/apartment-sync': typeof ApiPublicHooksApartmentSyncRoute
   '/api/public/hooks/funnel-inbound': typeof ApiPublicHooksFunnelInboundRoute
   '/api/public/hooks/partner-sync': typeof ApiPublicHooksPartnerSyncRoute
+  '/api/public/hooks/sheets-sync': typeof ApiPublicHooksSheetsSyncRoute
   '/api/public/hooks/sms-reminders': typeof ApiPublicHooksSmsRemindersRoute
   '/api/public/hooks/whatsapp-leads': typeof ApiPublicHooksWhatsappLeadsRoute
   '/api/public/wa-voice/$file': typeof ApiPublicWaVoiceFileRoute
@@ -517,6 +532,7 @@ export interface FileRoutesByTo {
   '/kiosk/$projectId': typeof AppKioskProjectIdRoute
   '/projects/$id': typeof AppProjectsIdRoute
   '/api/public/ai-proxy': typeof ApiPublicAiProxyRoute
+  '/api/public/sheets-proxy': typeof ApiPublicSheetsProxyRoute
   '/kiosk': typeof AppKioskIndexRoute
   '/projects': typeof AppProjectsIndexRoute
   '/api/public/export/database': typeof ApiPublicExportDatabaseRoute
@@ -524,6 +540,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/apartment-sync': typeof ApiPublicHooksApartmentSyncRoute
   '/api/public/hooks/funnel-inbound': typeof ApiPublicHooksFunnelInboundRoute
   '/api/public/hooks/partner-sync': typeof ApiPublicHooksPartnerSyncRoute
+  '/api/public/hooks/sheets-sync': typeof ApiPublicHooksSheetsSyncRoute
   '/api/public/hooks/sms-reminders': typeof ApiPublicHooksSmsRemindersRoute
   '/api/public/hooks/whatsapp-leads': typeof ApiPublicHooksWhatsappLeadsRoute
   '/api/public/wa-voice/$file': typeof ApiPublicWaVoiceFileRoute
@@ -584,6 +601,7 @@ export interface FileRoutesById {
   '/_app/kiosk/$projectId': typeof AppKioskProjectIdRoute
   '/_app/projects/$id': typeof AppProjectsIdRoute
   '/api/public/ai-proxy': typeof ApiPublicAiProxyRoute
+  '/api/public/sheets-proxy': typeof ApiPublicSheetsProxyRoute
   '/_app/kiosk/': typeof AppKioskIndexRoute
   '/_app/projects/': typeof AppProjectsIndexRoute
   '/api/public/export/database': typeof ApiPublicExportDatabaseRoute
@@ -591,6 +609,7 @@ export interface FileRoutesById {
   '/api/public/hooks/apartment-sync': typeof ApiPublicHooksApartmentSyncRoute
   '/api/public/hooks/funnel-inbound': typeof ApiPublicHooksFunnelInboundRoute
   '/api/public/hooks/partner-sync': typeof ApiPublicHooksPartnerSyncRoute
+  '/api/public/hooks/sheets-sync': typeof ApiPublicHooksSheetsSyncRoute
   '/api/public/hooks/sms-reminders': typeof ApiPublicHooksSmsRemindersRoute
   '/api/public/hooks/whatsapp-leads': typeof ApiPublicHooksWhatsappLeadsRoute
   '/api/public/wa-voice/$file': typeof ApiPublicWaVoiceFileRoute
@@ -651,6 +670,7 @@ export interface FileRouteTypes {
     | '/kiosk/$projectId'
     | '/projects/$id'
     | '/api/public/ai-proxy'
+    | '/api/public/sheets-proxy'
     | '/kiosk/'
     | '/projects/'
     | '/api/public/export/database'
@@ -658,6 +678,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/apartment-sync'
     | '/api/public/hooks/funnel-inbound'
     | '/api/public/hooks/partner-sync'
+    | '/api/public/hooks/sheets-sync'
     | '/api/public/hooks/sms-reminders'
     | '/api/public/hooks/whatsapp-leads'
     | '/api/public/wa-voice/$file'
@@ -715,6 +736,7 @@ export interface FileRouteTypes {
     | '/kiosk/$projectId'
     | '/projects/$id'
     | '/api/public/ai-proxy'
+    | '/api/public/sheets-proxy'
     | '/kiosk'
     | '/projects'
     | '/api/public/export/database'
@@ -722,6 +744,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/apartment-sync'
     | '/api/public/hooks/funnel-inbound'
     | '/api/public/hooks/partner-sync'
+    | '/api/public/hooks/sheets-sync'
     | '/api/public/hooks/sms-reminders'
     | '/api/public/hooks/whatsapp-leads'
     | '/api/public/wa-voice/$file'
@@ -781,6 +804,7 @@ export interface FileRouteTypes {
     | '/_app/kiosk/$projectId'
     | '/_app/projects/$id'
     | '/api/public/ai-proxy'
+    | '/api/public/sheets-proxy'
     | '/_app/kiosk/'
     | '/_app/projects/'
     | '/api/public/export/database'
@@ -788,6 +812,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/apartment-sync'
     | '/api/public/hooks/funnel-inbound'
     | '/api/public/hooks/partner-sync'
+    | '/api/public/hooks/sheets-sync'
     | '/api/public/hooks/sms-reminders'
     | '/api/public/hooks/whatsapp-leads'
     | '/api/public/wa-voice/$file'
@@ -810,11 +835,13 @@ export interface RootRouteChildren {
   PIdRoute: typeof PIdRoute
   TabelScreenTokenRoute: typeof TabelScreenTokenRoute
   ApiPublicAiProxyRoute: typeof ApiPublicAiProxyRoute
+  ApiPublicSheetsProxyRoute: typeof ApiPublicSheetsProxyRoute
   ApiPublicExportDatabaseRoute: typeof ApiPublicExportDatabaseRoute
   ApiPublicExportStorageRoute: typeof ApiPublicExportStorageRoute
   ApiPublicHooksApartmentSyncRoute: typeof ApiPublicHooksApartmentSyncRoute
   ApiPublicHooksFunnelInboundRoute: typeof ApiPublicHooksFunnelInboundRoute
   ApiPublicHooksPartnerSyncRoute: typeof ApiPublicHooksPartnerSyncRoute
+  ApiPublicHooksSheetsSyncRoute: typeof ApiPublicHooksSheetsSyncRoute
   ApiPublicHooksSmsRemindersRoute: typeof ApiPublicHooksSmsRemindersRoute
   ApiPublicHooksWhatsappLeadsRoute: typeof ApiPublicHooksWhatsappLeadsRoute
   ApiPublicWaVoiceFileRoute: typeof ApiPublicWaVoiceFileRoute
@@ -1214,6 +1241,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicAiProxyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/sheets-proxy': {
+      id: '/api/public/sheets-proxy'
+      path: '/api/public/sheets-proxy'
+      fullPath: '/api/public/sheets-proxy'
+      preLoaderRoute: typeof ApiPublicSheetsProxyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/export/database': {
       id: '/api/public/export/database'
       path: '/api/public/export/database'
@@ -1247,6 +1281,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/hooks/partner-sync'
       fullPath: '/api/public/hooks/partner-sync'
       preLoaderRoute: typeof ApiPublicHooksPartnerSyncRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/sheets-sync': {
+      id: '/api/public/hooks/sheets-sync'
+      path: '/api/public/hooks/sheets-sync'
+      fullPath: '/api/public/hooks/sheets-sync'
+      preLoaderRoute: typeof ApiPublicHooksSheetsSyncRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/hooks/sms-reminders': {
@@ -1388,11 +1429,13 @@ const rootRouteChildren: RootRouteChildren = {
   PIdRoute: PIdRoute,
   TabelScreenTokenRoute: TabelScreenTokenRoute,
   ApiPublicAiProxyRoute: ApiPublicAiProxyRoute,
+  ApiPublicSheetsProxyRoute: ApiPublicSheetsProxyRoute,
   ApiPublicExportDatabaseRoute: ApiPublicExportDatabaseRoute,
   ApiPublicExportStorageRoute: ApiPublicExportStorageRoute,
   ApiPublicHooksApartmentSyncRoute: ApiPublicHooksApartmentSyncRoute,
   ApiPublicHooksFunnelInboundRoute: ApiPublicHooksFunnelInboundRoute,
   ApiPublicHooksPartnerSyncRoute: ApiPublicHooksPartnerSyncRoute,
+  ApiPublicHooksSheetsSyncRoute: ApiPublicHooksSheetsSyncRoute,
   ApiPublicHooksSmsRemindersRoute: ApiPublicHooksSmsRemindersRoute,
   ApiPublicHooksWhatsappLeadsRoute: ApiPublicHooksWhatsappLeadsRoute,
   ApiPublicWaVoiceFileRoute: ApiPublicWaVoiceFileRoute,

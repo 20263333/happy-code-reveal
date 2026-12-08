@@ -78,3 +78,8 @@
 - [x] Ҳангоми сохтани блок ошёнаҳо ва хонаҳоро аз рӯи шумораи воридшуда худкор сохтан
 - [x] Пайвастшавӣ ва ташхиси сканери паспортро дар VPS ислоҳ кардан
 - [x] Ҷудокунии қатъии маълумоти ҳар ширкат дар тамоми барнома ва базаи VPS
+
+## Google Sheets copy per company
+- [x] Built: one spreadsheet per company in the app owner's Google (customers incl. passport/address, contracts, payments, expenses, warehouse stock/receipts/issues), Super Admin tab «Google Sheets» with per-company and all-company refresh, nightly refresh hook, relay for the self-hosted server; five layout/relay tests pass.
+- [ ] First real spreadsheet — blocked: Google answered 403 "The caller does not have permission" when creating a spreadsheet through the connected account (connection itself verifies, scopes are listed as granted). Waits on the owner checking that this Google account can create spreadsheets, or connecting another account. The admin tab was not exercised in a browser because of this.
+- [ ] Publish the hosted app (the self-hosted server reaches Google through it) and deploy the VPS — waits on the owner.

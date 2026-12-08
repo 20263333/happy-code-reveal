@@ -1878,6 +1878,22 @@ ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS scheme_pins jsonb DEFAULT '
 
 -- Контури бино, ки аз схемаи боркардашуда шинохта шудааст (3D-и мониторинг)
 ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS footprint jsonb;
+
+-- Нусхаи маълумоти ҳар ширкат дар Google Sheets (танҳо сервер мехонад ва менависад)
+CREATE TABLE IF NOT EXISTS public.company_sheets (
+  company_id uuid PRIMARY KEY REFERENCES public.companies(id) ON DELETE CASCADE,
+  spreadsheet_id text NOT NULL,
+  spreadsheet_url text NOT NULL,
+  last_synced_at timestamptz,
+  last_status text NOT NULL DEFAULT 'pending',
+  last_error text,
+  row_counts jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+REVOKE ALL ON public.company_sheets FROM PUBLIC, anon, authenticated;
+GRANT ALL ON public.company_sheets TO service_role;
+ALTER TABLE public.company_sheets ENABLE ROW LEVEL SECURITY;
 NOTIFY pgrst, 'reload schema';
 
 -- Шаблонҳои чек ва чеки расход

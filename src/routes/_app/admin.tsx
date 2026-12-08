@@ -67,6 +67,7 @@ import { ShowcaseTab } from "@/components/admin/showcase-tab";
 import { AppLogosTab } from "@/components/admin/app-logos-tab";
 import { SiteShotsTab } from "@/components/admin/site-shots-tab";
 import { CompanyImportTab } from "@/components/admin/company-import-tab";
+import { CompanySheetsTab } from "@/components/admin/company-sheets-tab";
 
 
 
@@ -104,6 +105,7 @@ function AdminPage() {
           <TabsTrigger value="logos">Логотипҳо</TabsTrigger>
           <TabsTrigger value="siteshots">Суратҳои сайт</TabsTrigger>
           <TabsTrigger value="import">Импорт</TabsTrigger>
+          <TabsTrigger value="sheets">Google Sheets</TabsTrigger>
           
           
           
@@ -158,6 +160,9 @@ function AdminPage() {
         </TabsContent>
         <TabsContent value="import">
           <CompanyImportTab />
+        </TabsContent>
+        <TabsContent value="sheets">
+          <CompanySheetsTab />
         </TabsContent>
       </Tabs>
     </div>

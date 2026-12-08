@@ -1221,6 +1221,51 @@ export type Database = {
         }
         Relationships: []
       }
+      company_sheets: {
+        Row: {
+          company_id: string
+          created_at: string
+          last_error: string | null
+          last_status: string
+          last_synced_at: string | null
+          row_counts: NonNullable<Json>
+          spreadsheet_id: string
+          spreadsheet_url: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          company_id: string
+          created_at?: string
+          last_error?: string | null
+          last_status?: string
+          last_synced_at?: string | null
+          row_counts?: NonNullable<Json>
+          spreadsheet_id: string
+          spreadsheet_url: string
+          updated_at?: string
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          last_error?: string | null
+          last_status?: string
+          last_synced_at?: string | null
+          row_counts?: NonNullable<Json>
+          spreadsheet_id?: string
+          spreadsheet_url?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "company_sheets_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: true
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       company_sms_settings: {
         Row: {
           company_id: string
