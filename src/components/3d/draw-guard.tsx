@@ -9,10 +9,14 @@ export class Fallback3D extends Component<{ note: (reason: string) => ReactNode;
 }
 /** The technical reason in small print, so a screenshot of the page is enough to find the cause. */
 export const Reason = ({ text }: { text: string }) => <p className="break-words px-4 pb-2 text-[11px] text-muted-foreground" data-testid="monitoring-3d-reason">{text}</p>;
-/** Whether this browser can draw 3D at all; without the check the picture would stay an empty box. */
-export function canDraw3D(): boolean {
+/** Why this browser cannot draw 3D, or null when it can; the browser's own wording is kept, so a screenshot names the cause
+ * (graphics acceleration switched off, video driver blocked) instead of an empty box. */
+export function draw3DProblem(): string | null {
+  let said = '';
   try {
     const canvas = document.createElement('canvas');
-    return !!(canvas.getContext('webgl2') ?? canvas.getContext('webgl'));
-  } catch { return false; }
+    canvas.addEventListener('webglcontextcreationerror', event => { said = String((event as WebGLContextEvent).statusMessage ?? ''); });
+    if (canvas.getContext('webgl2') ?? canvas.getContext('webgl')) return null;
+  } catch (error) { said = error instanceof Error ? error.message : String(error); }
+  return `WebGL unavailable${said ? `: ${said.slice(0, 200)}` : ''}`;
 }

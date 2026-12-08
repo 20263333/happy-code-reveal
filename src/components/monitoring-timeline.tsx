@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 're
 import { ClientOnly } from '@tanstack/react-router';
 import { Pause, Play } from 'lucide-react';
 import { useT } from '@/lib/i18n';
-import { canDraw3D, Fallback3D, Reason } from './3d/draw-guard';
+import { draw3DProblem, Fallback3D, Reason } from './3d/draw-guard';
 import { frameStages, monthRange, stagesAt, weightedProgress, type MonitoringBlock, type MonitoringDetail, type MonitoringFrame, type StageUpdate } from '@/lib/block-monitoring';
 
 const Monitoring3D = lazy(() => import('./monitoring-3d'));
@@ -28,8 +28,8 @@ export function MonitoringTimeline({ blocks, detail, frame: source, today, sold,
   const last = months.length - 1;
   const [picked, setPicked] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
-  const [drawable, setDrawable] = useState(true);
-  useEffect(() => { setDrawable(canDraw3D()); }, []);
+  const [problem, setProblem] = useState<string | null>(null);
+  useEffect(() => { setProblem(draw3DProblem()); }, []);
   const noDraw = (reason: string) => <><p role="alert" className="p-4 text-sm text-destructive">{tr('Этот браузер не смог показать 3D. Обновите страницу или откройте в другом браузере.')}</p><Reason text={reason} /></>;
   const index = picked == null ? last : Math.min(picked, last);
   const month = months[index] ?? now;
@@ -79,7 +79,7 @@ export function MonitoringTimeline({ blocks, detail, frame: source, today, sold,
     </div>
     <div className="h-[380px] w-full shrink-0 touch-none sm:h-[520px] overflow-hidden rounded-xl bg-linear-to-b from-muted/10 to-muted/50" role="img" aria-label={tr('Общая 3D-модель блоков. Вращайте мышью или пальцем, приближайте колёсиком.')}>
       {models.length
-        ? <ClientOnly fallback={null}><Suspense fallback={<p role="status" className="p-4 text-sm text-muted-foreground">{tr('Загрузка данных…')}</p>}>{drawable ? <Fallback3D note={noDraw}><Monitoring3D blocks={models} spinning={playing} /></Fallback3D> : noDraw('WebGL unavailable')}</Suspense></ClientOnly>
+        ? <ClientOnly fallback={null}><Suspense fallback={<p role="status" className="p-4 text-sm text-muted-foreground">{tr('Загрузка данных…')}</p>}>{problem === null ? <Fallback3D note={noDraw}><Monitoring3D blocks={models} spinning={playing} /></Fallback3D> : noDraw(problem)}</Suspense></ClientOnly>
         : <p role="alert" className="p-4 text-sm text-destructive">{tr('Не удалось прочитать этажи блоков')}</p>}
     </div>
     <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
