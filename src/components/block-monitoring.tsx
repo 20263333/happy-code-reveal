@@ -9,7 +9,8 @@ import { Progress } from '@/components/ui/progress';
 import { useT } from '@/lib/i18n';
 import { usePrefs } from '@/lib/preferences';
 import { getBlockMonitoring } from '@/lib/block-monitoring.functions';
-import { Fallback3D, MonitoringTimeline, Reason } from './monitoring-timeline';
+import { MonitoringTimeline } from './monitoring-timeline';
+import { Fallback3D, Reason } from './3d/draw-guard';
 import { percentChange, shiftDate, type BlockMonitoringData, type PeriodKey } from '@/lib/block-monitoring';
 
 

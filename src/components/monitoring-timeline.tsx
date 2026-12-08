@@ -1,28 +1,13 @@
-import { Component, lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { ClientOnly } from '@tanstack/react-router';
 import { Pause, Play } from 'lucide-react';
 import { useT } from '@/lib/i18n';
+import { canDraw3D, Fallback3D, Reason } from './3d/draw-guard';
 import { frameStages, monthRange, stagesAt, weightedProgress, type MonitoringBlock, type MonitoringDetail, type MonitoringFrame, type StageUpdate } from '@/lib/block-monitoring';
 
 const Monitoring3D = lazy(() => import('./monitoring-3d'));
 const compact = (value: number) => value.toLocaleString('ru-RU', { notation: 'compact', maximumFractionDigits: 1 });
 
-/** Shows a plain note instead of an empty box when the browser cannot draw 3D, or when a section cannot be drawn from the records it got. */
-export class Fallback3D extends Component<{ note: (reason: string) => ReactNode; children: ReactNode }, { reason: string | null }> {
-  override state: { reason: string | null } = { reason: null };
-  static getDerivedStateFromError(error: unknown) { return { reason: (error instanceof Error ? error.message : String(error)).slice(0, 240) || 'unknown' }; }
-  override componentDidCatch(error: unknown) { console.error('[monitoring-3d]', error); }
-  override render() { return this.state.reason == null ? this.props.children : this.props.note(this.state.reason); }
-}
-/** The technical reason in small print, so a screenshot of the page is enough to find the cause. */
-export const Reason = ({ text }: { text: string }) => <p className="break-words px-4 pb-2 text-[11px] text-muted-foreground" data-testid="monitoring-3d-reason">{text}</p>;
-/** Whether this browser can draw 3D at all; without the check the picture would stay an empty box. */
-function canDraw3D(): boolean {
-  try {
-    const canvas = document.createElement('canvas');
-    return !!(canvas.getContext('webgl2') ?? canvas.getContext('webgl'));
-  } catch { return false; }
-}
 const NO_SALES: MonitoringDetail['sales'] = [];
 const NO_RECEIPTS: MonitoringDetail['receipts'] = [];
 
