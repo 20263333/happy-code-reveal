@@ -19,3 +19,19 @@ describe("monitoring retains dashboard access when moved", () => {
     assert.equal(computeAllowedPages("sales", [], ["/monitoring"]).has("/monitoring"), false);
   });
 });
+
+describe("construction and repayment preserve their source page access", () => {
+  it("construction inherits projects but respects projects denial", () => {
+    assert.equal(computeAllowedPages("sales").has("/construction"), true);
+    assert.equal(computeAllowedPages("sales", [], ["/projects"]).has("/construction"), false);
+  });
+  it("repayment inherits payments but respects payments denial", () => {
+    assert.equal(computeAllowedPages("sales").has("/repayment"), true);
+    assert.equal(computeAllowedPages("sales", [], ["/payments"]).has("/repayment"), false);
+  });
+  it("separate denials remain effective and no access is added without the source", () => {
+    assert.equal(computeAllowedPages("accounting").has("/repayment"), false);
+    assert.equal(computeAllowedPages("sales", [], ["/construction", "/repayment"]).has("/construction"), false);
+    assert.equal(computeAllowedPages("sales", [], ["/construction", "/repayment"]).has("/repayment"), false);
+  });
+});

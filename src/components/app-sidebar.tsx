@@ -63,6 +63,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { ROLE_LABELS, companyModuleEnabled } from "@/lib/constants";
 import { useT } from "@/lib/i18n";
+import { computeAllowedPages } from "@/lib/app-pages";
 
 export function AppSidebar() {
   const pathname = useRouterState({ select: (r) => r.location.pathname });
@@ -178,6 +179,8 @@ export function AppSidebar() {
           },
           { title: tr("Мониторинг"), url: "/monitoring", icon: TrendingUp, show: (isOwner || isDirector) && mod("dashboard") },
           { title: t("nav.projects"), url: "/projects", icon: Building2, show: mod("projects") },
+          { title: tr("Ход строительства"), url: "/construction", icon: HardHat, show: mod("projects") },
+          { title: tr("Погашение"), url: "/repayment", icon: HandCoins, show: (isOwner || isAccountant || isDirector) && mod("payments") },
           { title: t("nav.customers"), url: "/customers", icon: Users, show: mod("customers") },
           {
             title: tr("Воронка продаж"),
@@ -434,7 +437,7 @@ export function AppSidebar() {
       },
     };
     const mine = department ? deptGroups[department] : null;
-    const allowed = new Set<string>();
+    const allowed = computeAllowedPages(department, extraPages, deniedPages);
     if (mine) for (const it of mine.items) allowed.add(it.url);
     for (const u of extraPages) allowed.add(u);
     if (allowed.has("/dashboard") && !deniedPages.includes("/dashboard")) allowed.add("/monitoring");
@@ -445,6 +448,8 @@ export function AppSidebar() {
     for (const key of Object.keys(deptGroups) as (keyof typeof deptGroups)[]) {
       const g = deptGroups[key];
       const items = g.items.filter((i) => allowed.has(i.url));
+      if (key === "construction" && allowed.has("/construction")) items.push({ title: tr("Ход строительства"), url: "/construction", icon: HardHat, show: mod("projects") });
+      if (key === "sales" && allowed.has("/repayment")) items.push({ title: tr("Погашение"), url: "/repayment", icon: HandCoins, show: mod("payments") });
       if (items.length > 0) groups.push({ label: g.label, icon: g.icon, items });
     }
     groups.push({

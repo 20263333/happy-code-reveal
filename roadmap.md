@@ -1,5 +1,11 @@
 # Roadmap
 
+## Construction progress and repayment pages
+- [x] Add SuControl-inspired construction overview with block filters, stages, existing tasks/photos dialog and recorded history.
+- [x] Add repayment ledger with monthly schedule, customer/block filters, balances, print and links to existing payment actions; no alternate payment allocation.
+- [x] Ten tests and signed-in desktop/mobile checks passed: block/stage/history display, customer schedule, month filtering and opening original project payment tab. No page errors or horizontal page overflow. Temporary company records removed.
+- [ ] Deploy construction and repayment pages on VPS — awaiting owner's server update. These are adapted ERP views, not an exact visual copy of SuControl.
+
 ## Automatic SMS archive
 - [x] Save every outgoing SMS through one checked archive path, including manual/customer receipt sends; four tests pass for success, provider failure and archive failures. Real database write/read and signed-in archive display passed with a simulated provider, without sending external SMS; temporary records removed.
 - [ ] Deploy automatic SMS archive on VPS — awaiting the owner's server update; historical unrecorded SMS cannot be reconstructed from the ERP.

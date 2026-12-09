@@ -89,6 +89,8 @@ export const APP_PAGES: AppPage[] = [
   // Sales
   { url: "/dashboard", label: "Дашборд", department: "sales" },
   { url: "/monitoring", label: "Мониторинг", department: "sales", actionOnly: true },
+  { url: "/construction", label: "Ход строительства", moduleKey: "projects", department: "construction", actionOnly: true },
+  { url: "/repayment", label: "Погашение", moduleKey: "payments", department: "sales", actionOnly: true },
   {
     url: DASHBOARD_TAB_KEYS.distribution,
     label: "💸 Тақсими даромад",
@@ -374,6 +376,8 @@ export function computeAllowedPages(
   for (const u of extra) set.add(u);
   // Monitoring was part of the dashboard; moving its UI must preserve access.
   if (set.has("/dashboard") && !denied.includes("/dashboard")) set.add("/monitoring");
+  if (set.has("/projects") && !denied.includes("/projects")) set.add("/construction");
+  if (set.has("/payments") && !denied.includes("/payments")) set.add("/repayment");
   for (const u of denied) set.delete(u);
   return set;
 }
