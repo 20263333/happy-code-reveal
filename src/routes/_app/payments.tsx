@@ -88,6 +88,7 @@ function PaymentsPage() {
       toast.error(err?.message ?? tr("Хатогӣ ҳангоми фиристодан"));
     } finally {
       setSmsSending(null);
+      void qc.invalidateQueries({ queryKey: ["sms-archive", companyId] });
     }
   };
 
@@ -216,6 +217,7 @@ function PaymentsPage() {
       toast.error(err?.message ?? tr("Хатогӣ ҳангоми фиристодан"));
     } finally {
       setSmsSending(null);
+      void qc.invalidateQueries({ queryKey: ["sms-archive", companyId] });
     }
   };
 

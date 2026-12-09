@@ -1,70 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { createHash } from "crypto";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-// Рақами телефонро ба формати байналмилалии Тоҷикистон (992XXXXXXXXX) табдил медиҳад
-function normalizePhone(phone: string): string | null {
-  let d = (phone || "").replace(/\D/g, "");
-  if (!d) return null;
-  if (d.length === 9) d = "992" + d;
-  else if (d.length === 10 && d.startsWith("0")) d = "992" + d.slice(1);
-  else if (d.startsWith("8") && d.length === 11) d = "992" + d.slice(1);
-  return d.length >= 11 ? d : null;
-}
-
-type OsonCfg = {
-  login: string;
-  token: string;
-  sender: string;
-  hashSecret?: string | null;
-};
-
-type SmsResult =
-  | { ok: true; msgId: string | null; txnId: string; raw: string }
-  | { ok: false; error: string };
-
-async function osonSend(cfg: OsonCfg, phone: string, msg: string): Promise<SmsResult> {
-  const txnId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  const params = new URLSearchParams({
-    from: cfg.sender,
-    phone_number: phone,
-    msg,
-    txn_id: txnId,
-    login: cfg.login,
-  });
-  if (cfg.hashSecret) {
-    const str = `${txnId};${cfg.login};${cfg.sender};${phone};${cfg.hashSecret}`;
-    params.set("str_hash", createHash("sha256").update(str).digest("hex"));
-  }
-  const url = `https://api.osonsms.com/sendsms_v1.php?${params.toString()}`;
-  let res: Response;
-  try {
-    res = await fetch(url, {
-      headers: cfg.token ? { Authorization: `Bearer ${cfg.token}` } : {},
-    });
-  } catch (e: any) {
-    return { ok: false, error: "Пайвастшавӣ ба OSON SMS ноком шуд: " + (e?.message ?? "") };
-  }
-  const text = await res.text();
-  let json: any = null;
-  try {
-    json = JSON.parse(text);
-  } catch {
-    /* not JSON */
-  }
-  if (json?.error) {
-    return {
-      ok: false,
-      error:
-        json.error.msg || json.error.error_type || `Хатои OSON SMS (код ${json.error.code ?? "?"})`,
-    };
-  }
-  if (!res.ok) {
-    return { ok: false, error: `OSON SMS HTTP ${res.status}: ${text.slice(0, 200)}` };
-  }
-  return { ok: true, msgId: json?.msg_id ?? null, txnId, raw: text.slice(0, 300) };
-}
+import type { SmsResult } from "./sms-core.server";
 
 // Як СМС ба рақами додашуда мефиристад. Аз танзимоти OSON SMS-и ширкати корбар истифода мебарад.
 export const sendSms = createServerFn({ method: "POST" })
@@ -80,16 +18,11 @@ export const sendSms = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }): Promise<SmsResult> => {
     const { userId } = context;
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const admin = supabaseAdmin as any;
-
-    const { data: prof } = await admin
-      .from("profiles")
-      .select("company_id")
-      .eq("id", userId)
-      .maybeSingle();
+    const { data: prof } = await context.supabase.from("profiles").select("company_id").eq("id", userId).maybeSingle();
     const companyId = prof?.company_id;
     if (!companyId) return { ok: false, error: "Ширкат ёфт нашуд" };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const admin = supabaseAdmin as any;
 
     // Аввал танзимоти лоиҳа, агар набошад — танзимоти умумии ширкат
     const { data: rows } = await admin
@@ -104,6 +37,7 @@ export const sendSms = createServerFn({ method: "POST" })
         .from("projects")
         .select("parent_id")
         .eq("id", pid)
+        .eq("company_id", companyId)
         .maybeSingle();
       if (proj?.parent_id) pid = proj.parent_id;
     }
@@ -118,13 +52,16 @@ export const sendSms = createServerFn({ method: "POST" })
     if (!cfg.login || !cfg.token || !cfg.sender)
       return { ok: false, error: "Маълумоти OSON SMS пурра нест (login / token / sender)." };
 
+    const { normalizePhone, sendArchivedSms } = await import("./sms-core.server");
     const phone = normalizePhone(data.phone);
     if (!phone) return { ok: false, error: "Рақами телефон нодуруст аст" };
 
-    return osonSend(
+    return sendArchivedSms(
+      admin,
       { login: cfg.login, token: cfg.token, sender: cfg.sender, hashSecret: cfg.hash_secret },
       phone,
       data.message,
+      { company_id: companyId, stage: "manual" },
     );
   });
 

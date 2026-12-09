@@ -1,5 +1,7 @@
 # Architecture rules
 
+- All outgoing OSON SMS entry points use the shared archive dispatcher: persist a tenant-scoped pending record before sending and check the result update, because provider calls cannot be rolled back or safely retried after a storage failure.
+
 - Contract numbers are scoped per block (project_id), with company scope only as a fallback when no project is known, because the owner wants each block to number from 1; readers, the manual duplicate check, database triggers and the live-sales unique index must share that scope. Contract-number readers exclude cancelled sales and reuse the first free positive number; database triggers release apartments on sale cancellation/deletion and customer cascades only when no live sale remains, so all entry points share lifecycle handling without overwriting historical contract numbers.
 
 - Full-database export_table_sql and export_table_list RPCs are service-role-only; keep browser and PUBLIC execution revoked in Cloud and VPS deployments because exports bypass tenant RLS.

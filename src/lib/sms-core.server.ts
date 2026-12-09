@@ -3,6 +3,7 @@
 // inside server handlers via dynamic import.
 import { createHash } from "crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { dispatchArchivedSms, type SmsArchiveMeta } from "./sms-archive.server";
 
 // Рақами телефонро ба формати байналмилалии Тоҷикистон (992XXXXXXXXX) табдил медиҳад
 export function normalizePhone(phone: string): string | null {
@@ -29,6 +30,10 @@ export type OsonCfg = {
 export type SmsResult =
   | { ok: true; msgId: string | null; txnId: string; raw: string }
   | { ok: false; error: string };
+
+export function sendArchivedSms(admin: any, cfg: OsonCfg, phone: string, message: string, meta: SmsArchiveMeta) {
+  return dispatchArchivedSms(admin, cfg, phone, message, meta, osonSend);
+}
 
 export async function osonSend(cfg: OsonCfg, phone: string, msg: string): Promise<SmsResult> {
   const txnId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -214,7 +219,7 @@ export async function runSmsReminders(): Promise<ReminderRunResult> {
   const cfgCache = new Map<string, OsonCfg | null>();
   async function getCfg(companyId: string, projectId?: string | null): Promise<OsonCfg | null> {
     const key = `${companyId}:${projectId ?? ""}`;
-    if (cfgCache.has(key)) return cfgCache.get(key)!;
+    if (cfgCache.has(key)) return cfgCache.get(key) ?? null;
     const result = await resolveSmsCfg(admin, companyId, projectId);
     cfgCache.set(key, result);
     return result;
@@ -280,18 +285,12 @@ export async function runSmsReminders(): Promise<ReminderRunResult> {
     const currency = sale?.currency || "сомонӣ";
     const totalBalance = Math.max(Number(sale?.full_price || 0) - Number(sale?.paid_amount || 0), 0);
     const message = buildMessage(cfg, name, remaining, r.due_date, currency, stage, totalBalance);
-    const res = await osonSend(cfg, phone, message);
-
-    await admin.from("sms_logs").insert({
+    const res = await sendArchivedSms(admin, cfg, phone, message, {
       company_id: companyId,
       schedule_id: r.id,
-      customer_phone: phone,
-      message,
       due_date: r.due_date,
       stage,
       reminder_key: reminderKey,
-      status: res.ok ? "sent" : "failed",
-      error: res.ok ? null : res.error,
     });
 
     if (res.ok) {
@@ -343,17 +342,12 @@ export async function sendPaidConfirmationForSale(saleId: string): Promise<{ ok:
     if (exists) continue;
 
     const message = buildMessage(cfg, name, Number(s.amount || 0), s.due_date, currency, "paid", balance);
-    const res = await osonSend(cfg, phone, message);
-    await admin.from("sms_logs").insert({
+    const res = await sendArchivedSms(admin, cfg, phone, message, {
       company_id: companyId,
       schedule_id: s.id,
-      customer_phone: phone,
-      message,
       due_date: s.due_date,
       stage: "paid",
       reminder_key: reminderKey,
-      status: res.ok ? "sent" : "failed",
-      error: res.ok ? null : res.error,
     });
     if (res.ok) sent++;
   }

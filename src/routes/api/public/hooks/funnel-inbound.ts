@@ -34,7 +34,7 @@ export const Route = createFileRoute("/api/public/hooks/funnel-inbound")({
         // --- СМС (OSON SMS) аз барномаи дуюм ---
         if (payload?.action === "send_sms") {
           const text = String(payload?.body ?? payload?.message ?? "").trim();
-          const { normalizePhone: normSms, resolveSmsCfg, osonSend } = await import(
+          const { normalizePhone: normSms, resolveSmsCfg, sendArchivedSms } = await import(
             "@/lib/sms-core.server"
           );
           const to = normSms(String(payload?.phone ?? ""));
@@ -67,15 +67,10 @@ export const Route = createFileRoute("/api/public/hooks/funnel-inbound")({
             const cfg = await resolveSmsCfg(admin, companyId, payload?.project_id ?? null);
             if (!cfg) return json({ ok: false, error: "sms_not_configured" }, 503);
 
-            const res = await osonSend(cfg, to, text);
-            await admin.from("sms_logs").insert({
+            const res = await sendArchivedSms(admin, cfg, to, text, {
               company_id: companyId,
-              customer_phone: to,
-              message: text,
               stage: "manual",
               reminder_key: `funnel-${to}-${Date.now()}`,
-              status: res.ok ? "sent" : "failed",
-              error: res.ok ? null : res.error,
             });
             if (!res.ok) return json({ ok: false, error: res.error }, 502);
             return json({ ok: true, msgId: res.msgId ?? null });

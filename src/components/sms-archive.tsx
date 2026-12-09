@@ -7,6 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { useT } from "@/lib/i18n";
 
 const STAGE_LABEL: Record<string, string> = {
+  manual: "СМС-и дастӣ",
+  supply: "Огоҳии анбор",
   "before-3": "3 рӯз пеш",
   "before-2": "2 рӯз пеш",
   "before-1": "1 рӯз пеш",
@@ -69,8 +71,8 @@ export function SmsArchive({ companyId }: { companyId: string }) {
             <div key={r.id} className="py-2 text-sm">
               <div className="flex items-center gap-2">
                 <span className="font-medium tabular-nums">{r.customer_phone ?? "—"}</span>
-                <Badge variant={r.status === "sent" ? "secondary" : "destructive"} className="text-[10px]">
-                  {r.status === "sent" ? tr("Фиристода шуд") : tr("Хатогӣ")}
+                <Badge variant={r.status === "failed" ? "destructive" : "secondary"} className="text-[10px]">
+                  {r.status === "sent" ? tr("Фиристода шуд") : r.status === "pending" ? tr("Натиҷаи фиристодан номаълум") : tr("Хатогӣ")}
                 </Badge>
                 {r.stage && (
                   <Badge variant="outline" className="text-[10px]">

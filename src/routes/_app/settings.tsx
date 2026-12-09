@@ -27,7 +27,7 @@ import { PinCodeSection } from "@/components/settings/pin-code-section";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_app/settings")({
-  head: () => ({ meta: [{ title: "Настройки — Binosoz.tj" }] }),
+  head: () => ({ meta: [{ title: "Настройки и архив СМС — Binosoz.tj" }, { name: "description", content: "Профиль, безопасность, настройки уведомлений и архив СМС компании в Binosoz.tj." }, { property: "og:title", content: "Настройки и архив СМС — Binosoz.tj" }, { property: "og:description", content: "Профиль, безопасность, настройки уведомлений и архив СМС компании в Binosoz.tj." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: SettingsPage,
 });
 
@@ -314,6 +314,7 @@ function SmsSettingsSection({ companyId }: { companyId: string }) {
       toast.error(err?.message ?? tr("Хатогӣ ҳангоми фиристодан"));
     } finally {
       setSending(false);
+      void qc.invalidateQueries({ queryKey: ["sms-archive", companyId] });
     }
   };
 

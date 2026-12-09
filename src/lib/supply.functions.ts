@@ -110,7 +110,7 @@ export const checkLowStock = createServerFn({ method: "POST" })
 
 
       if (recipients.length) {
-        const { resolveSmsCfg, osonSend, normalizePhone } = await import("@/lib/sms-core.server");
+        const { resolveSmsCfg, sendArchivedSms, normalizePhone } = await import("@/lib/sms-core.server");
         const cfg = await resolveSmsCfg(admin, companyId, null);
         if (!cfg) {
           smsError = "СМС фаъол нест (OSON SMS)";
@@ -125,7 +125,7 @@ export const checkLowStock = createServerFn({ method: "POST" })
           for (const raw of recipients) {
             const phone = normalizePhone(raw);
             if (!phone) continue;
-            const res = await osonSend(cfg, phone, body.slice(0, 300));
+            const res = await sendArchivedSms(admin, cfg, phone, body.slice(0, 300), { company_id: companyId, stage: "supply" });
             if (res.ok) smsSent += 1;
             else smsError = res.error;
           }
