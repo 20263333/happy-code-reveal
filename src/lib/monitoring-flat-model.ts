@@ -72,6 +72,10 @@ export function flatScene(scene: Scene3D, yaw: number, pitch: number): FlatScene
     const mx = (wall.ax + wall.bx) / 2, mz = (wall.az + wall.bz) / 2;
     items.push({ group: group(mx, mz), level: wall.y, depth: depth(mx, wall.y, mz), faces: [{ points: [at(wall.ax, wall.y, wall.az), at(wall.bx, wall.y, wall.bz), at(wall.bx, wall.y + wall.h, wall.bz), at(wall.ax, wall.y + wall.h, wall.az)], color, opacity: 1, line: null }] });
   }
+  for (const wall of scene.basementWalls) {
+    const mx = (wall.ax + wall.bx) / 2, mz = (wall.az + wall.bz) / 2;
+    items.push({ group: group(mx, mz), level: wall.y, depth: depth(mx, wall.y + wall.h / 2, mz), faces: [{ points: [at(wall.ax, wall.y, wall.az), at(wall.bx, wall.y, wall.bz), at(wall.bx, wall.y + wall.h, wall.bz), at(wall.ax, wall.y + wall.h, wall.az)], color: wall.kind === 'solid' ? '#9ca4ae' : '#cdb893', opacity: wall.kind === 'solid' ? 0.55 : 0.18, line: '#7b838d' }] });
+  }
   const order = scene.centres.map(([x, z]) => depth(x, 0, z));
   // From above the lowest parts are painted first; from underneath the highest.
   items.sort((a, b) => (order[a.group] ?? 0) - (order[b.group] ?? 0) || (under ? b.level - a.level : a.level - b.level) || a.depth - b.depth);

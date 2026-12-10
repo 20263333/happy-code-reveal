@@ -177,7 +177,7 @@ test('3D floors follow frame progress: poured floors are solid, the next one is 
  assert.deepEqual(floorStates(10, null), { built: 0, active: null });
  assert.deepEqual(floorStates(10, 100), { built: 10, active: null });
  const scene = buildScene([{ id:'a', name:'A', floors:4, units:16, progress:50 }]);
- assert.equal(scene.labels.length, 5);
+ assert.equal(scene.labels.length, 6);
  assert.ok(scene.formwork.length > 0);
 });
 test('rows without a date are skipped instead of breaking the whole page', async () => {
@@ -200,9 +200,9 @@ test('3D of a block with a scheme follows the scheme: one plate per floor in the
  const scene = buildScene([{ id: 'a', name: 'A', floors: 4, units: 0, progress: 50, outline }]);
  assert.equal(scene.shapes.length, 1);
  assert.equal(scene.shapes[0]?.length, 6);
- // Ground slab and one plate per floor; the foundation is separate pads, not another full-footprint plate.
- assert.deepEqual(scene.plates.map(plate => plate.kind), ['solid', 'solid', 'solid', 'work', 'ghost']);
- assert.ok(scene.plates.every(plate => plate.y >= 0));
+ // Ground and basement slabs follow the outline, with one ceiling per above-ground floor.
+ assert.deepEqual(scene.plates.map(plate => plate.kind), ['solid', 'solid', 'solid', 'solid', 'work', 'ghost']);
+ assert.equal(scene.plates.filter(plate => plate.y < 0).length, 1);
  assert.ok(scene.solidSlabs.length > 1);
  assert.ok(scene.solidSlabs.every(box => box[3] <= 1.05 && box[5] <= 1.05));
  assert.ok(plateEdges(scene, 'solid').length > 0);
@@ -296,4 +296,33 @@ test('the standard stages drive the pit, the frame and the walls of the picture'
  assert.equal(stageShare(stages, PIT_STAGES), 100);
  assert.deepEqual(frameStages(stages).map(stage => stage.name), ['Монолит']);
  assert.equal(stageShare(stages, WALL_STAGES), 20);
+});
+
+test('basement walls and floor sit inside the pit without adding above-ground floors', () => {
+ const scene = buildScene([{ id: 'a', name: 'A', floors: 4, units: 16, progress: 50 }]);
+ assert.equal(scene.basementWalls.length, 4);
+ assert.ok(scene.basementWalls.every(wall => wall.y < 0 && wall.y > -4 && Math.abs(wall.y + wall.h - 0.05) < 1e-6));
+ assert.ok(scene.solidSlabs.some(box => box[1] < -3 && box[3] > 2 && box[5] > 2));
+ assert.deepEqual(scene.labels.filter(label => /^\d+$/.test(label.text)).map(label => label.text), ['1', '2', '3', '4']);
+});
+
+test('future basement stays translucent and an empty plot has no basement', () => {
+ const scene = buildScene([{ id: 'a', name: 'A', floors: 4, units: 16, progress: 0, pit: 100 }]);
+ assert.equal(scene.basementWalls.length, 4);
+ assert.ok(scene.basementWalls.every(wall => wall.kind === 'ghost'));
+ assert.equal(buildScene([{ id: 'b', name: 'B', floors: 0, units: 0, progress: null }]).basementWalls.length, 0);
+});
+
+test('basement follows the uploaded outline and remains in the flat view from underneath', async () => {
+ const { flatScene } = await import('./monitoring-flat-model');
+ const outline = { points: [[0, 0], [1, 0], [1, 0.5], [0.5, 0.5], [0.5, 1], [0, 1]] as [number, number][], aspect: 1 };
+ const scene = buildScene([{ id: 'a', name: 'A', floors: 3, units: 12, progress: 50, outline }]);
+ assert.equal(scene.basementWalls.length, 6);
+ assert.equal(scene.plates.find(plate => plate.y < 0)?.shape, 0);
+ const points = scene.shapes[0];
+ assert.ok(points);
+ assert.deepEqual(scene.basementWalls.map(wall => [wall.ax, wall.az]), points);
+ const flat = flatScene(scene, 0.675, -0.6);
+ assert.ok(flat.faces.some(face => face.opacity === 0.55));
+ assert.ok(flat.faces.every(face => face.points.every(([x, y]) => Number.isFinite(x) && Number.isFinite(y))));
 });

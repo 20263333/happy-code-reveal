@@ -27,7 +27,7 @@ function Boxes({ items, color, opacity = 1 }: { items: Box[]; color: string; opa
 }
 
 /** Outer wall pieces: thin boxes turned along their own line on the plan. */
-function Walls({ items, color }: { items: Wall[]; color: string }) {
+function Walls({ items, color, opacity = 1 }: { items: Wall[]; color: string; opacity?: number }) {
   const ref = useRef<InstancedMesh>(null);
   const invalidate = useThree(state => state.invalidate);
   useLayoutEffect(() => {
@@ -45,7 +45,7 @@ function Walls({ items, color }: { items: Wall[]; color: string }) {
   return (
     <instancedMesh key={items.length} ref={ref} args={[undefined, undefined, items.length]} frustumCulled={false}>
       <boxGeometry />
-      <meshStandardMaterial color={color} roughness={0.95} />
+      <meshStandardMaterial color={color} roughness={0.95} transparent={opacity < 1} opacity={opacity} depthWrite={opacity === 1} />
     </instancedMesh>
   );
 }
@@ -98,6 +98,7 @@ function Outline({ items, extra, color, opacity }: { items: Box[]; extra?: numbe
 }
 
 function Labels({ labels }: { labels: Label[] }) {
+  const { tr } = useT();
   const textures = useMemo(() => {
     const map = new Map<string, { texture: CanvasTexture; aspect: number }>();
     for (const { text } of labels) {
@@ -106,8 +107,9 @@ function Labels({ labels }: { labels: Label[] }) {
       const probe = canvas.getContext('2d');
       if (!probe) continue;
       const font = '700 56px system-ui, sans-serif';
+      const caption = text === 'Подвал' ? tr(text) : text;
       probe.font = font;
-      canvas.width = Math.ceil(probe.measureText(text).width) + 24;
+      canvas.width = Math.ceil(probe.measureText(caption).width) + 24;
       canvas.height = 76;
       const ctx = canvas.getContext('2d');
       if (!ctx) continue;
@@ -116,13 +118,13 @@ function Labels({ labels }: { labels: Label[] }) {
       ctx.textBaseline = 'middle';
       ctx.lineWidth = 8;
       ctx.strokeStyle = 'rgba(255,252,245,0.9)';
-      ctx.strokeText(text, canvas.width / 2, 40);
+      ctx.strokeText(caption, canvas.width / 2, 40);
       ctx.fillStyle = '#3d3a34';
-      ctx.fillText(text, canvas.width / 2, 40);
+      ctx.fillText(caption, canvas.width / 2, 40);
       map.set(text, { texture: new CanvasTexture(canvas), aspect: canvas.width / canvas.height });
     }
     return map;
-  }, [labels]);
+  }, [labels, tr]);
   useEffect(() => () => textures.forEach(item => item.texture.dispose()), [textures]);
   return <>{labels.map((label, i) => {
     const item = textures.get(label.text);
@@ -240,6 +242,8 @@ export default function Monitoring3D({ blocks, spinning = false }: { blocks: Blo
       <Outline items={scene.ghostSlabs} extra={ghostEdges} color="#b3a384" opacity={0.5} />
       <Walls items={scene.walls} color="#c9896a" />
       <Walls items={scene.wallWork} color="#e39a2d" />
+      <Walls items={scene.basementWalls.filter(wall => wall.kind === 'solid')} color="#9ca4ae" opacity={0.55} />
+      <Walls items={scene.basementWalls.filter(wall => wall.kind === 'ghost')} color="#cdb893" opacity={0.18} />
       <Labels labels={scene.labels} />
       <OrbitControls ref={controls} makeDefault enablePan enableDamping autoRotate={spinning} autoRotateSpeed={0.9} minDistance={1} maxDistance={farthest} />
     </Canvas>

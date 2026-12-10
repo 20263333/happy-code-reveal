@@ -23,6 +23,8 @@ export type Scene3D = {
   earth: Box[]; plots: Box[]; pits: Pit[]; pitBottoms: Box[]; centres: [number, number][];
   /** Outer walls already laid and the piece being laid now. */
   walls: Wall[]; wallWork: Wall[];
+  /** Basement retaining walls follow the same outline as the floors; future walls remain translucent. */
+  basementWalls: (Wall & { kind: 'solid' | 'ghost' })[];
 };
 
 const FLOOR = 3;
@@ -46,7 +48,7 @@ export function floorStates(floors: number, progress: number | null): { built: n
 
 /** Procedural frame of every block: slabs, columns and core walls per real floor, split into built, in-work and future parts. */
 export function buildScene(blocks: Block3D[]): Scene3D {
-  const scene: Scene3D = { solidSlabs: [], solidFrame: [], ghostSlabs: [], ghostFrame: [], formwork: [], pads: [], labels: [], spanX: 0, spanZ: 0, height: 0, shapes: [], plates: [], earth: [], plots: [], pits: [], pitBottoms: [], centres: [], walls: [], wallWork: [] };
+  const scene: Scene3D = { solidSlabs: [], solidFrame: [], ghostSlabs: [], ghostFrame: [], formwork: [], pads: [], labels: [], spanX: 0, spanZ: 0, height: 0, shapes: [], plates: [], earth: [], plots: [], pits: [], pitBottoms: [], centres: [], walls: [], wallWork: [], basementWalls: [] };
   const sized = blocks.map(block => {
     const perFloor = block.floors > 0 && block.units > 0 ? Math.ceil(block.units / block.floors) : 6;
     const bays = Math.max(3, Math.min(9, Math.ceil(perFloor / 2) + 1));
@@ -85,6 +87,16 @@ export function buildScene(blocks: Block3D[]): Scene3D {
     }
     const below = PIT - FOOT + 0.05;
     const basement = (posts: [number, number][]) => { if (dug) for (const [px, pz] of posts) (started ? scene.solidFrame : scene.ghostFrame).push([x + px, -PIT + FOOT + below / 2, z + pz, 0.45, below, 0.45]); };
+    const basementFloor = -PIT + FOOT;
+    const basementShell = (ring: [number, number][]) => {
+      if (!dug) return;
+      ring.forEach(([ax, az], i) => {
+        const next = ring[(i + 1) % ring.length];
+        if (!next) return;
+        scene.basementWalls.push({ ax: x + ax, az: z + az, bx: x + next[0], bz: z + next[1], y: basementFloor + SLAB, h: -basementFloor - SLAB + 0.05, kind: started ? 'solid' : 'ghost' });
+      });
+      scene.labels.push({ text: 'Подвал', x: x - width / 2 - 1.3, y: basementFloor / 2, z: z + depth / 2 + 1.3, size: 1.25 });
+    };
     // Separate pads and ground beams read as a real foundation; no giant orange rectangle fills the excavation.
     const foundation = (posts: [number, number][]) => {
       if (!dug) return;
@@ -117,6 +129,8 @@ export function buildScene(blocks: Block3D[]): Scene3D {
       const ring = posts.slice();
       for (let gx = -width / 2 + BAY; gx < width / 2; gx += BAY * 1.3) for (let gz = -depth / 2 + BAY; gz < depth / 2; gz += BAY * 1.3) if (insidePolygon(outline, gx, gz)) posts.push([gx, gz]);
       scene.plates.push({ shape, x, z, y: 0.05, h: SLAB, kind: started ? 'solid' : 'ghost' });
+      if (dug) scene.plates.push({ shape, x, z, y: basementFloor, h: SLAB, kind: started ? 'solid' : 'ghost' });
+      basementShell(outline);
       foundation(posts);
       basement(posts);
       for (let floor = 0; floor < block.floors; floor++) {
@@ -135,6 +149,8 @@ export function buildScene(blocks: Block3D[]): Scene3D {
       return;
     }
     (started ? scene.solidSlabs : scene.ghostSlabs).push([x, SLAB / 2 + 0.05, z, width + 1.2, SLAB, DEPTH + 1.2]);
+    if (dug) (started ? scene.solidSlabs : scene.ghostSlabs).push([x, basementFloor + SLAB / 2, z, width, SLAB, depth]);
+    basementShell([[-width / 2, -depth / 2], [width / 2, -depth / 2], [width / 2, depth / 2], [-width / 2, depth / 2]]);
     const grid: [number, number][] = [];
     for (let bay = 0; bay <= bays; bay++) for (const row of ROWS) grid.push([-width / 2 + bay * BAY, row]);
     foundation(grid);

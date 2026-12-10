@@ -64,14 +64,15 @@ export default function Monitoring2D({ blocks, spinning = false }: { blocks: Blo
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       for (const label of flat.labels) {
+        const caption = label.text === 'Подвал' ? tr(label.text) : label.text;
         const name = label.size > 2;
         const px = Math.max(name ? 12 : 8, label.size * scale * 0.75);
         ctx.font = `700 ${px}px system-ui, sans-serif`;
         ctx.lineWidth = px / 5;
         ctx.strokeStyle = 'rgba(255,252,245,0.9)';
-        ctx.strokeText(label.text, ox + label.x * scale, oy + label.y * scale);
+        ctx.strokeText(caption, ox + label.x * scale, oy + label.y * scale);
         ctx.fillStyle = '#3d3a34';
-        ctx.fillText(label.text, ox + label.x * scale, oy + label.y * scale);
+        ctx.fillText(caption, ox + label.x * scale, oy + label.y * scale);
       }
     };
     const request = () => { if (!frame) frame = requestAnimationFrame(paint); };
@@ -123,7 +124,7 @@ export default function Monitoring2D({ blocks, spinning = false }: { blocks: Blo
       canvas.removeEventListener('pointercancel', up);
       canvas.removeEventListener('wheel', wheel);
     };
-  }, [scene, spinning, pitView]);
+  }, [scene, spinning, pitView, tr]);
 
   return <div className="relative h-full w-full">
     <canvas ref={ref} data-testid="monitoring-2d" className="block h-full w-full cursor-grab active:cursor-grabbing" />
