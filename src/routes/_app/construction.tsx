@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
 import { useServerFn } from '@tanstack/react-start';
+import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { ChevronDown, HardHat, Images, RefreshCw, Truck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -20,6 +21,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { usePrefs } from '@/lib/preferences';
 import { useT } from '@/lib/i18n';
 import { markWalls } from '@/lib/wall-marks.functions';
+import { rememberMarks } from '@/lib/wall-marks-cache';
 import { applyWallMarks, type MarkRequest, type WallMarks } from '@/lib/wall-marks';
 
 export const Route = createFileRoute('/_app/construction')({
@@ -72,12 +74,13 @@ function ConstructionPage() {
   const floors = site.data?.floors;
   // Walls marked in this visit show at once; saves go one after another so two quick clicks cannot overwrite each other.
   const saveMarks = useServerFn(markWalls);
+  const client = useQueryClient();
   const [marked, setMarked] = useState<Record<string, WallMarks>>({});
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const savedMarks = site.data?.marks;
   const onMark = isOwner && savedMarks ? (request: MarkRequest) => {
     setMarked(previous => ({ ...previous, [request.blockId]: applyWallMarks(previous[request.blockId] ?? savedMarks[request.blockId] ?? null, request.add, request.remove, new Date().toISOString().slice(0, 10)) }));
-    queue.current = queue.current.then(() => saveMarks({ data: { project_id: request.blockId, add: request.add, remove: request.remove } })).catch((error: unknown) => {
+    queue.current = queue.current.then(() => saveMarks({ data: { project_id: request.blockId, add: request.add, remove: request.remove } })).then(() => rememberMarks(client, request, new Date().toISOString().slice(0, 10))).catch((error: unknown) => {
       toast.error(error instanceof Error ? error.message : tr('Не удалось сохранить отметку'));
       setMarked(({ [request.blockId]: _dropped, ...rest }) => rest);
       void site.refetch();
@@ -136,7 +139,7 @@ function ConstructionPage() {
         const status = blockStatus(list);
         return <article key={p.id} className="flex w-full min-w-0 max-w-[340px] flex-col rounded-lg border border-border bg-card p-3">
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
-            <h2 className="break-words text-sm font-bold">{p.name}</h2>
+            <h2 className="break-words text-sm font-bold"><Link to="/construction/$id" params={{ id: p.id }} className="hover:underline">{p.name}</Link></h2>
             <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-medium ${status === 'progress' ? 'border-warning/50 bg-warning/15 text-warning-foreground' : status === 'done' ? 'border-success/50 bg-success/15 text-success' : 'border-border bg-muted text-muted-foreground'}`}>
               <span className={`h-1.5 w-1.5 rounded-full ${status === 'progress' ? 'bg-warning' : status === 'done' ? 'bg-success' : 'bg-muted-foreground'}`} />{tr(status === 'progress' ? 'В процессе' : status === 'done' ? 'Завершено' : 'Не начато')}
             </span>
@@ -163,7 +166,7 @@ function ConstructionPage() {
             </div>
           </div>
           <div className="mt-auto grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 pt-2">
-            <Link to="/projects/$id" params={{ id: p.id }} aria-label={`${tr('Открыть объект')} «${p.name}»`} className="min-w-0 break-words font-display text-base font-extrabold tracking-tight text-primary hover:underline">
+            <Link to="/construction/$id" params={{ id: p.id }} aria-label={`${tr('Открыть объект')} «${p.name}»`} className="min-w-0 break-words font-display text-base font-extrabold tracking-tight text-primary hover:underline">
               {withMoney ? <>{tr('Итог')} {money ? formatMoney(spent.get(p.id) ?? 0) : '—'}</> : tr('Открыть объект')}
             </Link>
             <Button size="sm" variant="ghost" className="h-7 px-1.5 text-[11px]" onClick={() => setSelected(p)}><HardHat className="mr-1.5 h-3.5 w-3.5" />{tr('Изменить этапы')}</Button>

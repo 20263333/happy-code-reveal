@@ -61,6 +61,7 @@ import { Route as BlogAccountingGuideRouteImport } from './routes/blog.accountin
 import { Route as KioskScreenTokenRouteImport } from './routes/kiosk-screen.$token'
 import { Route as PIdRouteImport } from './routes/p.$id'
 import { Route as TabelScreenTokenRouteImport } from './routes/tabel-screen.$token'
+import { Route as AppConstructionIdRouteImport } from './routes/_app/construction_.$id'
 import { Route as AppKioskIndexRouteImport } from './routes/_app/kiosk/index'
 import { Route as AppKioskProjectIdRouteImport } from './routes/_app/kiosk/$projectId'
 import { Route as AppProjectsIndexRouteImport } from './routes/_app/projects/index'
@@ -336,6 +337,11 @@ const TabelScreenTokenRoute = TabelScreenTokenRouteImport.update({
   path: '/tabel-screen/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppConstructionIdRoute = AppConstructionIdRouteImport.update({
+  id: '/construction_/$id',
+  path: '/construction/$id',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppKioskIndexRoute = AppKioskIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -470,6 +476,7 @@ export interface FileRoutesByFullPath {
   '/kiosk-screen/$token': typeof KioskScreenTokenRoute
   '/p/$id': typeof PIdRoute
   '/tabel-screen/$token': typeof TabelScreenTokenRoute
+  '/construction/$id': typeof AppConstructionIdRoute
   '/kiosk/$projectId': typeof AppKioskProjectIdRoute
   '/projects/$id': typeof AppProjectsIdRoute
   '/api/public/ai-proxy': typeof ApiPublicAiProxyRoute
@@ -537,6 +544,7 @@ export interface FileRoutesByTo {
   '/kiosk-screen/$token': typeof KioskScreenTokenRoute
   '/p/$id': typeof PIdRoute
   '/tabel-screen/$token': typeof TabelScreenTokenRoute
+  '/construction/$id': typeof AppConstructionIdRoute
   '/kiosk/$projectId': typeof AppKioskProjectIdRoute
   '/projects/$id': typeof AppProjectsIdRoute
   '/api/public/ai-proxy': typeof ApiPublicAiProxyRoute
@@ -607,6 +615,7 @@ export interface FileRoutesById {
   '/kiosk-screen/$token': typeof KioskScreenTokenRoute
   '/p/$id': typeof PIdRoute
   '/tabel-screen/$token': typeof TabelScreenTokenRoute
+  '/_app/construction_/$id': typeof AppConstructionIdRoute
   '/_app/kiosk/$projectId': typeof AppKioskProjectIdRoute
   '/_app/projects/$id': typeof AppProjectsIdRoute
   '/api/public/ai-proxy': typeof ApiPublicAiProxyRoute
@@ -677,6 +686,7 @@ export interface FileRouteTypes {
     | '/kiosk-screen/$token'
     | '/p/$id'
     | '/tabel-screen/$token'
+    | '/construction/$id'
     | '/kiosk/$projectId'
     | '/projects/$id'
     | '/api/public/ai-proxy'
@@ -744,6 +754,7 @@ export interface FileRouteTypes {
     | '/kiosk-screen/$token'
     | '/p/$id'
     | '/tabel-screen/$token'
+    | '/construction/$id'
     | '/kiosk/$projectId'
     | '/projects/$id'
     | '/api/public/ai-proxy'
@@ -813,6 +824,7 @@ export interface FileRouteTypes {
     | '/kiosk-screen/$token'
     | '/p/$id'
     | '/tabel-screen/$token'
+    | '/_app/construction_/$id'
     | '/_app/kiosk/$projectId'
     | '/_app/projects/$id'
     | '/api/public/ai-proxy'
@@ -1225,6 +1237,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TabelScreenTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/construction_/$id': {
+      id: '/_app/construction_/$id'
+      path: '/construction/$id'
+      fullPath: '/construction/$id'
+      preLoaderRoute: typeof AppConstructionIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/kiosk/': {
       id: '/_app/kiosk/'
       path: '/'
@@ -1385,6 +1404,7 @@ interface AppRouteChildren {
   AppTaxReportsRoute: typeof AppTaxReportsRoute
   AppWarehouseRoute: typeof AppWarehouseRoute
   AppWhatsappRoute: typeof AppWhatsappRoute
+  AppConstructionIdRoute: typeof AppConstructionIdRoute
   AppProjectsIdRoute: typeof AppProjectsIdRoute
   AppProjectsIndexRoute: typeof AppProjectsIndexRoute
 }
@@ -1427,6 +1447,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppTaxReportsRoute: AppTaxReportsRoute,
   AppWarehouseRoute: AppWarehouseRoute,
   AppWhatsappRoute: AppWhatsappRoute,
+  AppConstructionIdRoute: AppConstructionIdRoute,
   AppProjectsIdRoute: AppProjectsIdRoute,
   AppProjectsIndexRoute: AppProjectsIndexRoute,
 }

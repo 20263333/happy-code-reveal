@@ -1,5 +1,12 @@
 # Roadmap
 
+## Block card (SuControl «Ход строительства» → block)
+- [x] SuControl block page walked read-only with the test account: header totals, Работа / Материал / Оплата tabs, stage chips, level buttons with per-level percent, per-element status with rebar/concrete volumes, materials-and-rates tables, photo report per element, readiness reconciliation (plan vs delivery notes), brigade accruals per floor with rate per m³, payouts, object passport, element register from drawings, material acceptance journal, gallery by floor.
+- [x] First delivery: /construction/$id opened from the block card — totals, three tabs, stage chips, floor buttons coloured by readiness, every column / stiffening wall / plate / wall of a floor as a clickable element (owner marks, «mark all»), stage history and photos, expenses by category and by floor, block materials, worker payments, block 3D. Three new tests; signed-in desktop/phone check with temporary records (removed) passed, including mark → reload → unmark.
+- [x] Fixed on the way: a mark saved on the construction page or the block card looked lost after an immediate reload, because loaded data is kept for a minute.
+- [ ] Not built yet, each needs new records the ERP does not hold: planned volumes (m³, tonnes) per element and floor; concrete/rebar deliveries tied to a floor; brigade rate per m³ and accrual per floor; three-state element status with «в работе»; photos tied to one element; locking a finished level; level names (основание, техэтаж, магазины). Awaiting the owner's choice of what comes next.
+- [ ] Deploy the block card on VPS — awaiting the owner's server update.
+
 ## Complete block framing
 - [x] Shared monitoring/construction camera fits tall blocks, roof captions and pits around the full model centre; flat fallback no longer starts over-zoomed. Fifty-four tests pass, including 1/16/32-floor projection bounds. Isolated live-browser views of a 24-floor block passed at 1064px, 1810px and 390px in 3D and flat mode, with rotation, wheel zoom and pit/reset checked; no page errors or overflow. No company records changed.
 - [ ] Deploy complete block framing on VPS — awaiting the owner's server update.

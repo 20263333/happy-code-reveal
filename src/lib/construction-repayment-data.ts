@@ -5,7 +5,7 @@ import { cleanFootprint, type Footprint } from './footprint';
 import { cleanWallMarks, type WallMarks } from './wall-marks';
 
 // Read complete datasets without relying on VPS relationship metadata.
-async function pages<T>(read: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
+export async function pages<T>(read: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
   const result: T[] = [];
   for (let from = 0; ; from += 500) {
     const { data, error } = await read(from, from + 499);
@@ -36,7 +36,7 @@ export function useConstructionRows(companyId: string | null, projects: ProjectR
   }});
 }
 /** Each read degrades on its own: a failed one is null, so the block cards still show without the picture or the money. */
-async function soft<T>(name: string, read: () => Promise<T>): Promise<T | null> {
+export async function soft<T>(name: string, read: () => Promise<T>): Promise<T | null> {
   try { return await read(); } catch (error) { console.warn(`[construction] ${name} unavailable`, error instanceof Error ? error.message : ''); return null; }
 }
 export type StockRow = { id: string; name: string; unit: string; quantity: number; unit_price: number };
