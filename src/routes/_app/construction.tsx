@@ -32,7 +32,7 @@ const eyebrow = 'text-[11px] font-bold uppercase tracking-[0.14em] text-primary'
 /** Progress ring with a ticked outer rim. */
 function Ring({ value }: { value: number }) {
   const r = 42; const length = 2 * Math.PI * r;
-  return <div className="relative h-12 w-12 shrink-0">
+  return <div className="relative h-10 w-10 shrink-0">
     <svg viewBox="0 0 104 104" className="h-full w-full -rotate-90" aria-hidden="true">
       <circle cx="52" cy="52" r="50" fill="none" strokeWidth="2" strokeDasharray="1 3.2" className="stroke-primary/40" />
       <circle cx="52" cy="52" r={r} fill="none" strokeWidth="6" className="stroke-primary/20" />
@@ -110,40 +110,40 @@ function ConstructionPage() {
     <ZhkBlockFilter projects={projects} value={filter} onChange={setFilter} />
 
     {error ? <p role="alert" className="text-destructive">{tr('Хатогӣ ҳангоми боркунӣ')}</p> : loading ? <p role="status">{tr('Загрузка…')}</p> : !visible.length ? <p className="rounded-2xl border border-border bg-card p-8 text-center text-muted-foreground">{tr('Нет доступных блоков')}</p> : <>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{visible.map(p => {
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,300px),1fr))] items-start gap-3">{visible.map(p => {
         const list: StageRow[] = stagesOf(p.id);
         const status = blockStatus(list);
-        return <article key={p.id} className="flex min-w-0 flex-col rounded-xl border border-border bg-card p-3.5">
+        return <article key={p.id} className="flex w-full min-w-0 max-w-[340px] flex-col rounded-lg border border-border bg-card p-3">
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
-            <h2 className="break-words text-base font-bold tracking-tight">{p.name}</h2>
+            <h2 className="break-words text-sm font-bold">{p.name}</h2>
             <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-medium ${status === 'progress' ? 'border-warning/50 bg-warning/15 text-warning-foreground' : status === 'done' ? 'border-success/50 bg-success/15 text-success' : 'border-border bg-muted text-muted-foreground'}`}>
               <span className={`h-1.5 w-1.5 rounded-full ${status === 'progress' ? 'bg-warning' : status === 'done' ? 'bg-success' : 'bg-muted-foreground'}`} />{tr(status === 'progress' ? 'В процессе' : status === 'done' ? 'Завершено' : 'Не начато')}
             </span>
           </div>
-          <div className="mt-2 space-y-2.5">
-            <div className="flex items-center gap-3">
+          <div className="mt-1 space-y-1">
+            <div className="flex items-center justify-between gap-2">
               <h3 className={eyebrow}>{tr('Общий прогресс')}</h3>
               <Ring value={exactProgress(list)} />
             </div>
             <div className="min-w-0">
               <h3 className={eyebrow}>{tr('Выполнение работ')}</h3>
-              {list.length ? <ul className="mt-1.5 space-y-1.5">{list.map(s => <li key={s.id}>
-                <div className="flex items-baseline justify-between gap-3 text-[13px]"><span className="min-w-0 break-words">{s.name}</span><strong className="shrink-0 font-bold tabular-nums text-primary">{percent(Math.min(100, Math.max(0, Number(s.progress) || 0)))}</strong></div>
-                <div className="mt-1 h-0.5 overflow-hidden rounded-full bg-primary/15"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, Math.max(0, Number(s.progress) || 0))}%` }} /></div>
+              {list.length ? <ul className="mt-1 space-y-1">{list.map(s => <li key={s.id}>
+                <div className="flex items-baseline justify-between gap-2 text-xs leading-4"><span className="min-w-0 break-words">{s.name}</span><strong className="shrink-0 font-bold tabular-nums text-primary">{percent(Math.min(100, Math.max(0, Number(s.progress) || 0)))}</strong></div>
+                <div className="mt-0.5 h-0.5 overflow-hidden rounded-full bg-primary/15"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, Math.max(0, Number(s.progress) || 0))}%` }} /></div>
               </li>)}</ul> : <>
-                <ul className="mt-1.5 space-y-1.5" data-testid="default-stages">{DEFAULT_STAGES.map(name => <li key={name}>
-                  <div className="flex items-baseline justify-between gap-3 text-[13px]"><span className="min-w-0 break-words">{name}</span><strong className="shrink-0 font-bold tabular-nums text-primary">0%</strong></div>
-                  <div className="mt-1 h-0.5 rounded-full bg-primary/15" />
+                <ul className="mt-1 space-y-1" data-testid="default-stages">{DEFAULT_STAGES.map(name => <li key={name}>
+                  <div className="flex items-baseline justify-between gap-2 text-xs leading-4"><span className="min-w-0 break-words">{name}</span><strong className="shrink-0 font-bold tabular-nums text-primary">0%</strong></div>
+                  <div className="mt-0.5 h-0.5 rounded-full bg-primary/15" />
                 </li>)}</ul>
                 <p className="mt-2 text-[11px] text-muted-foreground">{tr('Этапы ещё не созданы — добавьте их кнопкой «Изменить этапы».')}</p>
               </>}
             </div>
           </div>
-          <div className="mt-auto grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3 pt-3">
+          <div className="mt-auto grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 pt-2">
             <Link to="/projects/$id" params={{ id: p.id }} aria-label={`${tr('Открыть объект')} «${p.name}»`} className="min-w-0 break-words font-display text-base font-extrabold tracking-tight text-primary hover:underline">
               {withMoney ? <>{tr('Итог')} {money ? formatMoney(spent.get(p.id) ?? 0) : '—'}</> : tr('Открыть объект')}
             </Link>
-            <Button size="sm" variant="ghost" className="h-8 px-2 text-xs" onClick={() => setSelected(p)}><HardHat className="mr-1.5 h-3.5 w-3.5" />{tr('Изменить этапы')}</Button>
+            <Button size="sm" variant="ghost" className="h-7 px-1.5 text-[11px]" onClick={() => setSelected(p)}><HardHat className="mr-1.5 h-3.5 w-3.5" />{tr('Изменить этапы')}</Button>
           </div>
         </article>;
       })}</div>
