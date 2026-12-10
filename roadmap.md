@@ -1,5 +1,9 @@
 # Roadmap
 
+## Walls recognised from the scheme
+- [x] Exterior and interior walls are recognised as separate editable segments and saved inside projects.footprint; 3D and flat views use built concrete grey, work yellow and unbuilt dark grey. Thirty-six tests pass. The owner's uploaded plan was recognised in the signed-in UI (76 walls), one manual wall was added and saved (77 per floor, 308 over four floors), and a fresh mobile read-back passed with no page errors or horizontal overflow. Temporary records were removed.
+- [ ] Deploy scheme wall recognition on VPS — awaiting the owner's server update.
+
 ## Scheme editor
 - [x] Enlarged the scheme dialog to nearly the full screen; added wheel/button/pinch zoom, pan, direct corner marking and zoom-correct corner dragging. Twenty-three tests and desktop/mobile browser checks passed, including touch pinch and tap marking. Recognition was deliberately unavailable in the isolated browser check; saved-outline rules and server code were unchanged.
 - [ ] Deploy enlarged scheme editor on VPS — awaiting the owner's server update.

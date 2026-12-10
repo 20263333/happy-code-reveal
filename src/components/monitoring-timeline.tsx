@@ -5,6 +5,7 @@ import { useT } from '@/lib/i18n';
 import { draw3DProblem, Fallback3D } from './3d/draw-guard';
 import Monitoring2D from './monitoring-2d';
 import { wallMarksAt } from '@/lib/wall-marks';
+import { WALL_COLORS } from '@/lib/monitoring-3d-model';
 import { frameStages, monthRange, PIT_STAGES, stageShare, stagesAt, WALL_STAGES, weightedProgress, type MonitoringBlock, type MonitoringDetail, type MonitoringFrame, type StageUpdate } from '@/lib/block-monitoring';
 
 const Monitoring3D = lazy(() => import('./monitoring-3d'));
@@ -101,7 +102,7 @@ export function MonitoringTimeline({ blocks, detail, frame: source, today, sold,
       <span>{tr('Каркас готов')} <strong className="text-foreground tabular-nums">{frame == null ? '—' : `${frame}%`}</strong></span>
       {mean(pits) == null ? null : <span>{tr('Котлован и фундамент')} <strong className="text-foreground tabular-nums">{mean(pits)}%</strong></span>}
       {mean(walls) == null ? null : <span>{tr('Стены')} <strong className="text-foreground tabular-nums">{mean(walls)}%</strong></span>}
-      <span className="flex flex-wrap gap-x-3"><span><span className="text-muted-foreground">■</span> {tr('построено')}</span><span><span className="text-warning">■</span> {tr('в работе')}</span><span><span className="opacity-40">□</span> {tr('впереди')}</span><span><span style={{ color: '#c9896a' }}>■</span> {tr('стены')}</span></span>
+      <span className="flex flex-wrap gap-x-3"><span><span className="text-muted-foreground">■</span> {tr('построено')}</span><span><span className="text-warning">■</span> {tr('в работе')}</span><span><span className="opacity-40">□</span> {tr('впереди')}</span><span><span style={{ color: WALL_COLORS.built }}>■</span> {tr('стены')}</span></span>
     </div>
     {empty.length ? <p className="text-xs text-muted-foreground">{tr('Этажи ещё не добавлены')}: {empty.join(', ')}</p> : null}
     <p className="text-xs text-warning-foreground">{updates == null && !isNow ? tr('История хода строительства недоступна') : work.length ? `${tr('В этом месяце')}: ${work.slice(0, 4).join('; ')}${work.length > 4 ? ` +${work.length - 4}` : ''}` : tr('В этом месяце работы не отмечены.')}</p>

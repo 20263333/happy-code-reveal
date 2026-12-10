@@ -1,7 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
-import { cleanFootprint } from './footprint';
+import { cleanFootprint, MAX_FOOTPRINT_WALLS } from './footprint';
 
 const image = z.string().max(6_000_000).regex(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/);
 
@@ -15,12 +15,14 @@ export const recognizeFootprint = createServerFn({ method: 'POST' })
     return { footprint: await recogniseFootprint(data.image, data.aspect) };
   });
 
-const points = z.array(z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)])).min(3).max(60);
+const point = z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)]);
+const points = z.array(point).min(3).max(60);
+const walls = z.array(z.object({ a: point, b: point, exterior: z.boolean() })).max(MAX_FOOTPRINT_WALLS);
 
-/** Saves the confirmed outline of a block, or clears it so the block is drawn the standard way again. */
+/** Saves the confirmed outline and individual walls of a block, or clears them so the block is drawn the standard way again. */
 export const saveFootprint = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input) => z.object({ project_id: z.string().uuid(), footprint: z.object({ points, aspect: z.number().min(0.2).max(5) }).nullable() }).parse(input))
+  .inputValidator((input) => z.object({ project_id: z.string().uuid(), footprint: z.object({ points, walls, aspect: z.number().min(0.2).max(5) }).nullable() }).parse(input))
   .handler(async ({ data, context }) => {
     const { requireOwnedBlock, storeFootprint } = await import('./footprint.server');
     const companyId = await requireOwnedBlock(context.supabase, context.userId, data.project_id);

@@ -1,4 +1,4 @@
-import { pitQuads, type Box, type Scene3D } from './monitoring-3d-model';
+import { pitQuads, WALL_COLORS, type Box, type Scene3D } from './monitoring-3d-model';
 
 /** One filled polygon of the flat drawing, in model units on the screen plane (y grows downwards). */
 export type FlatFace = { points: [number, number][]; color: string; opacity: number; line: string | null; /** The wall this face belongs to, so a click can find it. */ wall?: string };
@@ -67,7 +67,7 @@ export function flatScene(scene: Scene3D, yaw: number, pitch: number, ahead = fa
       faces: [{ points: ring(plate.y), color: shade(color, 0.78), opacity, line: null }, { points: ring(plate.y + plate.h), color, opacity, line }],
     });
   }
-  for (const [walls, color, opacity] of [[scene.walls, '#c9896a', 1], [scene.wallWork, '#e39a2d', 1], [ahead ? scene.wallAhead : [], '#c9896a', 0.28]] as const) for (const wall of walls) {
+  for (const [walls, color, opacity] of [[scene.walls, WALL_COLORS.built, 1], [scene.wallWork, WALL_COLORS.work, 1], [ahead ? scene.wallAhead : [], WALL_COLORS.ahead, 0.28]] as const) for (const wall of walls) {
     const mx = (wall.ax + wall.bx) / 2, mz = (wall.az + wall.bz) / 2;
     items.push({ group: group(mx, mz), level: wall.y, depth: depth(mx, wall.y, mz), faces: [{ points: [at(wall.ax, wall.y, wall.az), at(wall.bx, wall.y, wall.bz), at(wall.bx, wall.y + wall.h, wall.bz), at(wall.ax, wall.y + wall.h, wall.az)], color, opacity, line: null, ...(wall.id ? { wall: wall.id } : {}) }] });
   }

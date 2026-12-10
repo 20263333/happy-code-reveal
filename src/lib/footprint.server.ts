@@ -7,11 +7,12 @@ import { resolveOcrProvider } from './passport-ocr.server';
 
 const PROMPT = [
   'The image is an architectural drawing of one building seen from above (floor plan or site plan).',
-  'Find the outer contour of the main building: the outside face of its exterior walls. Ignore dimension lines, axes, text, stamps, tables, furniture, inner walls and neighbouring buildings.',
-  'Reply with JSON only: {"found": true, "points": [[x, y], ...]}.',
-  'x and y are fractions from 0 to 1 of the image width and height, measured from the top-left corner.',
-  'List only the corners of the contour, in order around the building, between 4 and 40 corners, without repeating the first one at the end.',
-  'If the image is not such a drawing or the contour cannot be seen, reply {"found": false, "points": []}.',
+  'Find two things: the outer contour of the main building at the outside face of its exterior walls, and every visible exterior and interior structural or partition wall.',
+  'For walls, trace the centre line of each individual straight wall segment. Split at corners and wall junctions, but do not split one continuous straight wall arbitrarily. Include corridor and between-room walls and short wall pieces around bathrooms, kitchens, halls, staircases, lifts and balconies. Do not return only rectangles around whole rooms or apartments: trace their real wall segments, including short attached pieces. Do not stop after only the main apartment divisions: completeness matters more than simplicity. Ignore dimension lines, grid axes, text, door and window symbols, furniture, hatch lines, room-colour boundaries and neighbouring buildings.',
+  'Reply with JSON only: {"found": true, "points": [[x, y], ...], "walls": [{"a": [x1, y1], "b": [x2, y2], "kind": "exterior" | "interior"}, ...]}.',
+  'All coordinates are fractions from 0 to 1 of the full image width and height, measured from the top-left corner.',
+  'List contour corners in order around the building, between 4 and 40 corners, without repeating the first one at the end. Return up to 240 distinct wall segments, with no reversed duplicates; exterior means the wall belongs to the outside shell.',
+  'If walls cannot be read reliably, return the contour with "walls": []. If the image is not such a drawing or no building can be seen, reply {"found": false, "points": [], "walls": []}.',
 ].join(' ');
 
 /** Only the company owner may change a block's outline; the block must belong to the owner's company. */
@@ -36,9 +37,9 @@ function parseOutline(text: string, aspect: number): Footprint | null {
   if (start < 0 || end <= start) return null;
   let parsed: unknown;
   try { parsed = JSON.parse(text.slice(start, end + 1)); } catch { return null; }
-  const result = parsed as { found?: unknown; points?: unknown };
+  const result = parsed as { found?: unknown; points?: unknown; walls?: unknown };
   if (result.found === false) return null;
-  return cleanFootprint({ points: result.points, aspect });
+  return cleanFootprint({ points: result.points, walls: result.walls, aspect });
 }
 
 /** Asks the vision service for the building contour; returns null when it sees no building. One attempt, no automatic repeats.

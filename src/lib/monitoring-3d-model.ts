@@ -1,6 +1,8 @@
 import { footprintMetres, insidePolygon, type Footprint } from './footprint';
 import type { MarkRequest, WallMarks } from './wall-marks';
 
+export const WALL_COLORS = { built: '#aeb4b8', work: '#eab308', ahead: '#6b7280' } as const;
+
 export type Block3D = { id: string; name: string; floors: number; units: number; progress: number | null; outline?: Footprint | null;
   /** Recorded progress of the pit/foundation stage and of the masonry stage; absent when the block has no such stage. */
   pit?: number | null; walls?: number | null;
@@ -70,7 +72,7 @@ export function buildScene(blocks: Block3D[]): Scene3D {
     const bays = Math.max(3, Math.min(9, Math.ceil(perFloor / 2) + 1));
     // A recognised outline keeps its real proportions; its longer side takes the size the block would have had.
     const outline = block.outline ? footprintMetres(block.outline, Math.max(bays * BAY, 16)) : null;
-    return outline ? { block, bays, width: outline.width, depth: outline.depth, outline: outline.points } : { block, bays, width: bays * BAY, depth: DEPTH, outline: null };
+    return outline ? { block, bays, width: outline.width, depth: outline.depth, outline: outline.points, planWalls: outline.walls } : { block, bays, width: bays * BAY, depth: DEPTH, outline: null, planWalls: [] };
   });
   const cols = sized.length <= 1 ? 1 : sized.length <= 4 ? 2 : Math.ceil(Math.sqrt(sized.length));
   const rows = Math.ceil(sized.length / cols);
@@ -78,7 +80,7 @@ export function buildScene(blocks: Block3D[]): Scene3D {
   const cellZ = Math.max(DEPTH, ...sized.map(item => item.depth)) + GAP + 3;
   scene.spanX = cols * cellX;
   scene.spanZ = rows * cellZ;
-  sized.forEach(({ block, bays, width, depth, outline }, index) => {
+  sized.forEach(({ block, bays, width, depth, outline, planWalls }, index) => {
     const x = ((index % cols) - (cols - 1) / 2) * cellX;
     const z = (Math.floor(index / cols) - (rows - 1) / 2) * cellZ;
     const { built, active } = floorStates(block.floors, block.progress);
@@ -126,8 +128,9 @@ export function buildScene(blocks: Block3D[]): Scene3D {
       segs.forEach((seg, i) => {
         const key = `${floor}:${i}`, id = `${block.id}|${key}`;
         const side = { ax: x + seg.a[0], az: z + seg.a[1], bx: x + seg.b[0], bz: z + seg.b[1] };
-        // Hand-made marks decide wall by wall; without them the masonry percent lays the walls in order.
-        const state = marks ? (marks[key] ? 'done' : 'ahead') : i < done ? 'done' : i === done && floor === laid?.active ? 'work' : 'ahead';
+        // Hand-made marks decide what is built; the masonry stage still leaves its current wall yellow.
+        const working = i === done && floor === laid?.active;
+        const state = marks ? (marks[key] ? 'done' : working ? 'work' : 'ahead') : i < done ? 'done' : working ? 'work' : 'ahead';
         if (state === 'ahead') { scene.wallAhead.push({ ...side, y: base, h: wall, id }); return; }
         if (state === 'done') scene.wallsDone++;
         const pieces = seg.open ? windowed(side, base, wall) : [{ ...side, y: base, h: wall }];
@@ -149,7 +152,8 @@ export function buildScene(blocks: Block3D[]): Scene3D {
       scene.plates.push({ shape, x, z, y: 0.05, h: SLAB, kind: started ? 'solid' : 'ghost' });
       if (dug) scene.plates.push({ shape, x, z, y: basementFloor, h: SLAB, kind: started ? 'solid' : 'ghost' });
       basementShell(ring);
-      const segs = around(ring);
+      // Recognised walls keep their real position and identity; older schemes without walls use the outline shell.
+      const segs: Seg[] = planWalls.length ? planWalls.map(wall => ({ a: wall.a, b: wall.b, open: wall.exterior })) : around(ring);
       foundation(posts);
       basement(posts);
       for (let floor = 0; floor < block.floors; floor++) {

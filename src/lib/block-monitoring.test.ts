@@ -5,7 +5,7 @@ import type { Database } from '@/integrations/supabase/types';
 import { loadBlockMonitoring } from './block-monitoring.server';
 import { frameStages, monthRange, stagesAt, weightedProgress, monthlyCashflow, mapLimited, scheduleRemaining, isOverdue, periodRanges, percentChange } from './block-monitoring';
 import type { DashboardStats } from './dashboard.functions';
-import { buildScene, floorStates, pitQuads, plateEdges, preferredPit } from './monitoring-3d-model';
+import { buildScene, floorStates, pitQuads, plateEdges, preferredPit, WALL_COLORS } from './monitoring-3d-model';
 import { cleanFootprint, footprintMetres } from './footprint';
 const stats: DashboardStats = { projects: 0, customers: 1, apartmentsTotal: 10, sold: 2, available: 8, revenue: 1000, paymentsSum: 400, expensesSum: 150, totalDebt: 600, warehouse: 0, workers: 0, payingCustomers: 1, payFull: 0, payInst: 1 };
 const company = '00000000-0000-0000-0000-000000000001';
@@ -345,7 +345,7 @@ test('walls marked by hand replace the masonry percent, and the first mark keeps
  assert.deepEqual(first?.remove, []);
  const marks = applyWallMarks(null, first?.add ?? [], [], '2026-12-10');
  const byHand = buildScene([{ ...block, marks }]);
- assert.deepEqual([byHand.wallsDone, byHand.wallsTotal, byHand.wallWork.length], [45, 88, 0]);
+ assert.deepEqual([byHand.wallsDone, byHand.wallsTotal, byHand.wallWork.length], [45, 88, 4]);
  assert.ok(byHand.walls.some(wall => wall.id === 'a|3:5'));
  // Clicking a marked wall removes only that mark; an empty list still means "marked by hand".
  assert.deepEqual(markRequest(byHand, [{ ...block, marks }], 'a|3:5'), { blockId: 'a', add: [], remove: ['3:5'] });
@@ -354,4 +354,46 @@ test('walls marked by hand replace the masonry percent, and the first mark keeps
  assert.deepEqual(wallMarksAt({ '0:1': '2026-11-01', '0:2': '2026-12-10' }, '2026-11'), { '0:1': '2026-11-01' });
  assert.equal(cleanWallMarks(null), null);
  assert.deepEqual(cleanWallMarks({ '0:1': '2026-11-01T10:00', x: 1 }), { '0:1': '2026-11-01' });
+});
+
+test('each recognised scheme wall reaches 3D separately and keeps its own mark key', () => {
+ const outline = {
+  points: [[0.1, 0.1], [0.9, 0.1], [0.9, 0.9], [0.1, 0.9]] as [number, number][], aspect: 1,
+  walls: [
+   { a: [0.1, 0.1] as [number, number], b: [0.9, 0.1] as [number, number], exterior: true },
+   { a: [0.5, 0.1] as [number, number], b: [0.5, 0.9] as [number, number], exterior: false },
+  ],
+ };
+ const cleaned = cleanFootprint(outline);
+ assert.deepEqual(cleaned, outline);
+ assert.equal(footprintMetres(outline, 20).walls.length, 2);
+ const scene = buildScene([{ id: 'a', name: 'A', floors: 1, units: 2, progress: 100, walls: 100, outline }]);
+ assert.deepEqual([scene.wallsDone, scene.wallsTotal], [2, 2]);
+ assert.equal(scene.walls.length, 5, 'one windowed exterior wall and one solid interior wall');
+ assert.deepEqual(new Set(scene.walls.map(wall => wall.id)), new Set(['a|0:0', 'a|0:1']));
+});
+
+test('wall states use natural concrete grey, construction yellow and unbuilt dark grey in both renderers', async () => {
+ assert.deepEqual(WALL_COLORS, { built: '#aeb4b8', work: '#eab308', ahead: '#6b7280' });
+ const { flatScene } = await import('./monitoring-flat-model');
+ const scene = buildScene([{ id: 'a', name: 'A', floors: 4, units: 16, progress: 100, walls: 50 }]);
+ const colors = new Set(flatScene(scene, 0.675, 0.52, true).faces.map(face => face.color));
+ assert.ok(colors.has(WALL_COLORS.built));
+ assert.ok(colors.has(WALL_COLORS.work));
+ assert.ok(colors.has(WALL_COLORS.ahead));
+});
+
+test('marking the yellow in-work wall moves it to the concrete-grey built set', async () => {
+ const { markRequest } = await import('./monitoring-3d-model');
+ const { applyWallMarks } = await import('./wall-marks');
+ const block = { id: 'a', name: 'A', floors: 4, units: 16, progress: 100, walls: 50 };
+ const before = buildScene([block]);
+ const id = before.wallWork[0]?.id;
+ assert.ok(id);
+ const request = markRequest(before, [block], id);
+ assert.ok(request);
+ const marks = applyWallMarks(null, request.add, request.remove, '2026-12-11');
+ const after = buildScene([{ ...block, marks }]);
+ assert.ok(after.walls.some(wall => wall.id === id));
+ assert.ok(!after.wallWork.some(wall => wall.id === id));
 });

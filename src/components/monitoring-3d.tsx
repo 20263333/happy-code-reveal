@@ -4,7 +4,7 @@ import { OrbitControls } from '@react-three/drei';
 import { ArrowDownToLine, Focus, Hammer, Maximize2 } from 'lucide-react';
 import { BufferGeometry, CanvasTexture, ExtrudeGeometry, Float32BufferAttribute, Matrix4, Shape, Vector3, type Camera, type InstancedMesh } from 'three';
 import type { MarkRequest } from '@/lib/wall-marks';
-import { buildScene, edgePositions, markRequest, plateEdges, preferredPit, type Block3D, type Box, type Label, type Pit, type Plate, type Wall } from '@/lib/monitoring-3d-model';
+import { buildScene, edgePositions, markRequest, plateEdges, preferredPit, WALL_COLORS, type Block3D, type Box, type Label, type Pit, type Plate, type Wall } from '@/lib/monitoring-3d-model';
 import { useT } from '@/lib/i18n';
 
 function Boxes({ items, color, opacity = 1 }: { items: Box[]; color: string; opacity?: number }) {
@@ -234,9 +234,9 @@ export default function Monitoring3D({ blocks, spinning: spin = false, onMark }:
       <Boxes items={scene.ghostFrame} color="#cdb893" opacity={0.16} />
       <Boxes items={scene.ghostSlabs} color="#efe0c4" opacity={0.26} />
       <Outline items={scene.ghostSlabs} extra={ghostEdges} color="#b3a384" opacity={0.5} />
-      <Walls items={scene.walls} color="#c9896a" onPick={pick} />
-      <Walls items={scene.wallWork} color="#e39a2d" onPick={pick} />
-      {marking ? <Walls items={scene.wallAhead} color="#c9896a" opacity={0.28} onPick={pick} /> : null}
+      <Walls items={scene.walls} color={WALL_COLORS.built} onPick={pick} />
+      <Walls items={scene.wallWork} color={WALL_COLORS.work} onPick={pick} />
+      {marking ? <Walls items={scene.wallAhead} color={WALL_COLORS.ahead} opacity={0.28} onPick={pick} /> : null}
       <Walls items={scene.basementWalls.filter(wall => wall.kind === 'solid')} color="#c3c8ce" />
       <Walls items={scene.basementWalls.filter(wall => wall.kind === 'ghost')} color="#cdb893" opacity={0.18} />
       <Labels labels={scene.labels} />

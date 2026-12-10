@@ -8,7 +8,7 @@ import { FootprintEditor } from '@/components/footprint-editor';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { isAiServiceFailure } from '@/lib/ai-service-errors';
-import type { Footprint } from '@/lib/footprint';
+import type { Footprint, PlanWall } from '@/lib/footprint';
 import { recognizeFootprint, saveFootprint } from '@/lib/footprint.functions';
 import { useT } from '@/lib/i18n';
 
@@ -35,7 +35,7 @@ async function readPicture(file: File): Promise<{ url: string; aspect: number }>
   } finally { URL.revokeObjectURL(source); }
 }
 
-/** Owner uploads a plan of a block, the outline is recognised, corrected by dragging its corners and saved for the 3D picture. */
+/** Owner uploads a plan, corrects its recognised outline and individual walls, then saves them for the 3D picture. */
 export function MonitoringFootprint({ blocks, outlines }: { blocks: { id: string; name: string }[]; outlines: Record<string, Footprint> | null }) {
   const { tr } = useT();
   const client = useQueryClient();
@@ -46,6 +46,7 @@ export function MonitoringFootprint({ blocks, outlines }: { blocks: { id: string
   const [picture, setPicture] = useState<string | null>(null);
   const [aspect, setAspect] = useState(1);
   const [points, setPoints] = useState<Point[] | null>(null);
+  const [walls, setWalls] = useState<PlanWall[]>([]);
   const [note, setNote] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
   const current = blockId || blocks[0]?.id || '';
@@ -55,6 +56,7 @@ export function MonitoringFootprint({ blocks, outlines }: { blocks: { id: string
     const outline = outlines?.[id] ?? null;
     setBlockId(id); setPicture(null); setNote(null);
     setPoints(outline ? outline.points : null);
+    setWalls(outline?.walls ?? []);
     setAspect(outline?.aspect ?? 1);
   };
   const toggle = (next: boolean) => { setOpen(next); if (next) pick(current); };
@@ -65,13 +67,16 @@ export function MonitoringFootprint({ blocks, outlines }: { blocks: { id: string
     let shown = false;
     try {
       const shrunk = await readPicture(file);
-      setPicture(shrunk.url); setAspect(shrunk.aspect); setPoints(null);
+      setPicture(shrunk.url); setAspect(shrunk.aspect); setPoints(null); setWalls([]);
       shown = true;
       const result = await recognise({ data: { project_id: current, image: shrunk.url, aspect: shrunk.aspect } });
-      if (result.footprint) setPoints(result.footprint.points);
-      else { setPoints(BOX); setNote(tr('Контур здания на схеме не распознан. Передвиньте точки на углы здания вручную.')); }
+      if (result.footprint) {
+        setPoints(result.footprint.points);
+        setWalls(result.footprint.walls ?? []);
+        if (!result.footprint.walls?.length) setNote(tr('Контур распознан, но стены не найдены. Добавьте их кнопкой «Добавить стену».'));
+      } else { setPoints(BOX); setNote(tr('Контур здания на схеме не распознан. Передвиньте точки на углы здания вручную.')); }
     } catch (error) {
-      // The picture stays on screen, so the owner can still mark the corners by hand.
+      // The picture stays on screen, so the owner can still mark the outline and walls by hand.
       if (shown) setPoints(BOX);
       setNote(error instanceof Error && (isAiServiceFailure(error) || /соҳиби ширкат|Блок ёфт нашуд/.test(error.message)) ? error.message : tr('Не удалось распознать схему. Выберите изображение JPG или PNG и попробуйте ещё раз.'));
     } finally { setReading(false); }
@@ -80,7 +85,10 @@ export function MonitoringFootprint({ blocks, outlines }: { blocks: { id: string
   const store = useMutation({
     mutationFn: (footprint: Footprint | null) => save({ data: { project_id: current, footprint } }),
     onSuccess: async (_result, footprint) => {
-      await client.invalidateQueries({ queryKey: ['block-monitoring'] });
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['block-monitoring'] }),
+        client.invalidateQueries({ queryKey: ['construction-site'] }),
+      ]);
       toast.success(tr(footprint ? '3D блока построено по схеме' : 'Схема убрана, блок показан в стандартном виде'));
       setOpen(false);
     },
@@ -92,7 +100,7 @@ export function MonitoringFootprint({ blocks, outlines }: { blocks: { id: string
     <DialogContent className="flex h-[96dvh] max-h-[96dvh] w-[96vw] max-w-none flex-col gap-3 overflow-hidden p-3 sm:p-5">
       <DialogHeader>
         <DialogTitle>{tr('3D по схеме блока')}</DialogTitle>
-        <DialogDescription className="sr-only">{tr('Загрузите план блока (вид сверху). Программа распознает контур здания, вы поправите точки и сохраните — 3D будет построено по этому контуру.')}</DialogDescription>
+        <DialogDescription className="sr-only">{tr('Загрузите план блока. Программа распознает контур и каждую стену; вы можете исправить их перед сохранением 3D.')}</DialogDescription>
       </DialogHeader>
       <div className="flex flex-wrap items-center gap-2">
         <Select value={current} onValueChange={pick}>
@@ -106,14 +114,14 @@ export function MonitoringFootprint({ blocks, outlines }: { blocks: { id: string
             <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={reading} onChange={event => { void choose(event.target.files?.[0]); event.target.value = ''; }} />
           </label>
         </Button>
-        <span className="text-xs text-muted-foreground">{tr(saved ? 'Схема сохранена' : 'Схемы нет — стандартный вид')}</span>
+        <span className="text-xs text-muted-foreground">{saved?.walls?.length ? `${tr('Схема сохранена')} · ${tr('Стены')}: ${saved.walls.length}` : tr(saved ? 'Схема сохранена' : 'Схемы нет — стандартный вид')}</span>
       </div>
       {note ? <p role="alert" className="max-h-20 shrink-0 overflow-y-auto text-sm text-destructive">{note}</p> : null}
-      {picture || points ? <FootprintEditor key={`${current}-${picture ?? 'saved'}`} picture={picture} aspect={aspect} points={points ?? []} onChange={setPoints} />
+      {picture || points ? <FootprintEditor key={`${current}-${picture ?? 'saved'}`} picture={picture} aspect={aspect} points={points ?? []} walls={walls} onChange={setPoints} onWallsChange={setWalls} />
         : <p className="flex min-h-0 flex-1 items-center justify-center rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">{tr('Выберите блок и загрузите изображение плана (JPG или PNG).')}</p>}
       <div className="flex flex-wrap justify-between gap-2">
         {saved ? <Button variant="ghost" size="sm" className="gap-1.5 text-destructive" disabled={store.isPending} onClick={() => store.mutate(null)}><Trash2 className="h-4 w-4" />{tr('Убрать схему')}</Button> : <span />}
-        <Button className="max-w-full whitespace-normal" disabled={!points || points.length < 3 || store.isPending || reading} onClick={() => points && store.mutate({ points, aspect })}>{store.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{tr('Сохранить и построить 3D')}</Button>
+        <Button className="max-w-full whitespace-normal" disabled={!points || points.length < 3 || store.isPending || reading} onClick={() => points && store.mutate({ points, walls, aspect })}>{store.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{tr('Сохранить и построить 3D')}</Button>
       </div>
     </DialogContent>
   </Dialog>;
