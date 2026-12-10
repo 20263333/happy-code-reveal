@@ -131,7 +131,7 @@ test('a failed money read leaves the 3D floors and history available', async () 
  const { client } = fixture({ failSales: true });
  const result = await loadBlockMonitoring(client, 'user', { year: 2026, today: '2026-12-06' });
  assert.equal(result.detail, null);
- assert.deepEqual(result.frame, { floors: { a: 2 }, updates: [], outlines: {} });
+ assert.deepEqual(result.frame, { floors: { a: 2 }, updates: [], outlines: {}, marks: {} });
 });
 test('a block without floors is still drawn as a named empty plot', () => {
  const scene = buildScene([{ id:'a', name:'A', floors:0, units:0, progress:null }]);
@@ -184,7 +184,7 @@ test('rows without a date are skipped instead of breaking the whole page', async
  const { client } = fixture({ emptyDates: true });
  const result = await loadBlockMonitoring(client, 'user', { year: 2026, today: '2026-12-06' });
  assert.equal(result.blocks.length, 2);
- assert.deepEqual(result.frame, { floors: { a: 2 }, updates: [], outlines: {} });
+ assert.deepEqual(result.frame, { floors: { a: 2 }, updates: [], outlines: {}, marks: {} });
  assert.deepEqual(result.detail?.receipts, [{ date: '2026-12-03', first: 300, repayment: 0 }, { date: '2026-12-04', first: 0, repayment: 70 }]);
 });
 test('a recognised outline is kept only when it is a real shape inside the picture', () => {
@@ -331,4 +331,27 @@ test('basement follows the uploaded outline and remains in the flat view from un
  const flat = flatScene(scene, 0.675, -0.6);
  assert.ok(flat.faces.some(face => face.color === '#c3c8ce'));
  assert.ok(flat.faces.every(face => face.points.every(([x, y]) => Number.isFinite(x) && Number.isFinite(y))));
+});
+
+test('walls marked by hand replace the masonry percent, and the first mark keeps what the percent had laid', async () => {
+ const { markRequest } = await import('./monitoring-3d-model');
+ const { applyWallMarks, cleanWallMarks, wallMarksAt } = await import('./wall-marks');
+ const block = { id: 'a', name: 'A', floors: 4, units: 16, progress: 100, walls: 50 };
+ const byPercent = buildScene([block]);
+ assert.equal(byPercent.wallsDone + byPercent.wallAhead.length + 1, 88, 'every wall is laid, in work or still ahead');
+ // Marking a wall on the top floor of a block that was drawn by percent keeps its 44 laid walls.
+ const first = markRequest(byPercent, [block], 'a|3:5');
+ assert.equal(first?.add.length, 45);
+ assert.deepEqual(first?.remove, []);
+ const marks = applyWallMarks(null, first?.add ?? [], [], '2026-12-10');
+ const byHand = buildScene([{ ...block, marks }]);
+ assert.deepEqual([byHand.wallsDone, byHand.wallsTotal, byHand.wallWork.length], [45, 88, 0]);
+ assert.ok(byHand.walls.some(wall => wall.id === 'a|3:5'));
+ // Clicking a marked wall removes only that mark; an empty list still means "marked by hand".
+ assert.deepEqual(markRequest(byHand, [{ ...block, marks }], 'a|3:5'), { blockId: 'a', add: [], remove: ['3:5'] });
+ assert.equal(buildScene([{ ...block, marks: {} }]).wallsDone, 0);
+ assert.deepEqual(applyWallMarks({ '0:1': '2026-11-01' }, ['0:1', '0:2', 'bad'], [], '2026-12-10'), { '0:1': '2026-11-01', '0:2': '2026-12-10' });
+ assert.deepEqual(wallMarksAt({ '0:1': '2026-11-01', '0:2': '2026-12-10' }, '2026-11'), { '0:1': '2026-11-01' });
+ assert.equal(cleanWallMarks(null), null);
+ assert.deepEqual(cleanWallMarks({ '0:1': '2026-11-01T10:00', x: 1 }), { '0:1': '2026-11-01' });
 });

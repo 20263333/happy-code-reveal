@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react';
-import { Canvas, useThree } from '@react-three/fiber';
+import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
-import { ArrowDownToLine, Focus, Maximize2 } from 'lucide-react';
+import { ArrowDownToLine, Focus, Hammer, Maximize2 } from 'lucide-react';
 import { BufferGeometry, CanvasTexture, ExtrudeGeometry, Float32BufferAttribute, Matrix4, Shape, Vector3, type Camera, type InstancedMesh } from 'three';
-import { buildScene, edgePositions, plateEdges, preferredPit, type Block3D, type Box, type Label, type Pit, type Plate, type Wall } from '@/lib/monitoring-3d-model';
+import type { MarkRequest } from '@/lib/wall-marks';
+import { buildScene, edgePositions, markRequest, plateEdges, preferredPit, type Block3D, type Box, type Label, type Pit, type Plate, type Wall } from '@/lib/monitoring-3d-model';
 import { useT } from '@/lib/i18n';
 
 function Boxes({ items, color, opacity = 1 }: { items: Box[]; color: string; opacity?: number }) {
@@ -27,7 +28,7 @@ function Boxes({ items, color, opacity = 1 }: { items: Box[]; color: string; opa
 }
 
 /** Outer wall pieces: thin boxes turned along their own line on the plan. */
-function Walls({ items, color, opacity = 1 }: { items: Wall[]; color: string; opacity?: number }) {
+function Walls({ items, color, opacity = 1, onPick }: { items: Wall[]; color: string; opacity?: number; onPick?: ((id: string) => void) | undefined }) {
   const ref = useRef<InstancedMesh>(null);
   const invalidate = useThree(state => state.invalidate);
   useLayoutEffect(() => {
@@ -39,11 +40,19 @@ function Walls({ items, color, opacity = 1 }: { items: Wall[]; color: string; op
       mesh.setMatrixAt(i, turn);
     });
     mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
     invalidate();
   }, [items, invalidate]);
   if (!items.length) return null;
+  // A click that ends a turn of the picture is not a pick.
+  const click = (event: ThreeEvent<MouseEvent>) => {
+    if (event.delta > 5) return;
+    event.stopPropagation();
+    const id = items[event.instanceId ?? -1]?.id;
+    if (id) onPick?.(id);
+  };
   return (
-    <instancedMesh key={items.length} ref={ref} args={[undefined, undefined, items.length]} frustumCulled={false}>
+    <instancedMesh key={items.length} ref={ref} args={[undefined, undefined, items.length]} frustumCulled={false} {...(onPick ? { onClick: click } : {})}>
       <boxGeometry />
       <meshStandardMaterial color={color} roughness={0.95} transparent={opacity < 1} opacity={opacity} depthWrite={opacity === 1} />
     </instancedMesh>
@@ -152,8 +161,11 @@ function Fit({ distance, height, pit, below, controls }: { distance: number; hei
 }
 
 /** Frame model of every block down to its pit: grey is built, translucent is still ahead, orange is in work, brick is laid walls. */
-export default function Monitoring3D({ blocks, spinning = false }: { blocks: Block3D[]; spinning?: boolean }) {
+export default function Monitoring3D({ blocks, spinning: spin = false, onMark }: { blocks: Block3D[]; spinning?: boolean; onMark?: ((request: MarkRequest) => void) | undefined }) {
   const { tr } = useT();
+  const [marking, setMarking] = useState(false);
+  // The picture stands still while walls are being picked.
+  const spinning = spin && !marking;
   /** 0 is the whole site, 1 the pit from above, 2 the pit from underneath. */
   const [pitView, setPitView] = useState(0);
   const controls = useRef<Controls>(null);
@@ -162,6 +174,7 @@ export default function Monitoring3D({ blocks, spinning = false }: { blocks: Blo
   const signature = JSON.stringify(blocks);
   const scene = useMemo(() => buildScene(JSON.parse(signature) as Block3D[]), [signature]);
   const focusedPit = pitView ? preferredPit(scene) : null;
+  const pick = marking && onMark ? (id: string) => { const request = markRequest(scene, blocks, id); if (request) onMark(request); } : undefined;
   const distance = Math.max(scene.spanX, scene.spanZ, scene.height) * 0.8 + 18;
   const solidEdges = useMemo(() => plateEdges(scene, 'solid'), [scene]);
   const ghostEdges = useMemo(() => plateEdges(scene, 'ghost'), [scene]);
@@ -221,14 +234,19 @@ export default function Monitoring3D({ blocks, spinning = false }: { blocks: Blo
       <Boxes items={scene.ghostFrame} color="#cdb893" opacity={0.16} />
       <Boxes items={scene.ghostSlabs} color="#efe0c4" opacity={0.26} />
       <Outline items={scene.ghostSlabs} extra={ghostEdges} color="#b3a384" opacity={0.5} />
-      <Walls items={scene.walls} color="#c9896a" />
-      <Walls items={scene.wallWork} color="#e39a2d" />
+      <Walls items={scene.walls} color="#c9896a" onPick={pick} />
+      <Walls items={scene.wallWork} color="#e39a2d" onPick={pick} />
+      {marking ? <Walls items={scene.wallAhead} color="#c9896a" opacity={0.28} onPick={pick} /> : null}
       <Walls items={scene.basementWalls.filter(wall => wall.kind === 'solid')} color="#c3c8ce" />
       <Walls items={scene.basementWalls.filter(wall => wall.kind === 'ghost')} color="#cdb893" opacity={0.18} />
       <Labels labels={scene.labels} />
       <OrbitControls ref={controls} makeDefault enablePan enableDamping autoRotate={spinning} autoRotateSpeed={0.9} minDistance={1} maxDistance={farthest} />
     </Canvas>
     {scene.wallsTotal ? <p data-testid="walls-count" className="pointer-events-none absolute left-3 top-3 z-10 rounded-full border border-border bg-background/90 px-3 py-1 text-xs font-medium tabular-nums text-foreground shadow-sm">{tr('Стены')}: {scene.wallsDone} / {scene.wallsTotal}</p> : null}
+    {onMark ? <button type="button" data-testid="mark-walls" aria-pressed={marking} onClick={() => setMarking(value => !value)} className={`absolute left-3 top-12 z-10 flex h-9 items-center gap-2 rounded-full border px-3 text-xs font-medium shadow-sm transition-opacity hover:opacity-80 ${marking ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background/90 text-foreground'}`}>
+      <Hammer className="h-4 w-4" />{tr(marking ? 'Готово' : 'Отметить стены')}
+    </button> : null}
+    {marking ? <p className="pointer-events-none absolute left-1/2 top-3 z-10 w-max max-w-[55%] -translate-x-1/2 rounded-xl border border-border bg-background/90 px-3 py-1 text-center text-xs text-foreground shadow-sm">{tr('Нажмите на стену, чтобы отметить её построенной; ещё раз — снять отметку.')}</p> : null}
     {scene.pits.length ? <button type="button" data-testid="pit-zoom" onClick={() => setPitView(value => (value + 1) % 3)} className="absolute bottom-3 left-3 z-10 flex h-9 items-center gap-2 rounded-full border border-border bg-background/90 px-3 text-xs font-medium text-foreground shadow-sm transition-opacity hover:opacity-80">
       {pitView === 0 ? <Focus className="h-4 w-4" /> : pitView === 1 ? <ArrowDownToLine className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}{tr(pitView === 0 ? 'Котлован' : pitView === 1 ? 'Котлован снизу' : 'Общий вид')}
     </button> : null}

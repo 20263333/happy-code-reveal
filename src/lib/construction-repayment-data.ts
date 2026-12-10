@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import type { ProjectRow, StageRow, ExpenseRow } from './construction-repayment';
 import { cleanFootprint, type Footprint } from './footprint';
+import { cleanWallMarks, type WallMarks } from './wall-marks';
 
 // Read complete datasets without relying on VPS relationship metadata.
 async function pages<T>(read: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
@@ -53,12 +54,18 @@ export function useConstructionSite(companyId: string | null, projects: ProjectR
       for (const ids of chunks) for (const row of await pages<{ id: string; footprint: unknown }>((from, to) => supabase.from('projects').select('id, footprint').in('id', ids).order('id').range(from, to))) { const outline = cleanFootprint(row.footprint); if (outline) found[row.id] = outline; }
       return found;
     });
+    // Read apart from the outlines, so a server without this column still shows the picture.
+    const marks = await soft('wall marks', async () => {
+      const found: Record<string, WallMarks> = {};
+      for (const ids of chunks) for (const row of await pages<{ id: string; wall_marks: unknown }>((from, to) => supabase.from('projects').select('id, wall_marks').in('id', ids).order('id').range(from, to))) { const own = cleanWallMarks(row.wall_marks); if (own) found[row.id] = own; }
+      return found;
+    });
     const expenses = !withMoney ? null : await soft('expenses', async () => {
       const rows: ExpenseRow[] = [];
       for (const ids of chunks) rows.push(...await pages<ExpenseRow>((from, to) => supabase.from('expenses').select('id, project_id, category, amount').in('project_id', ids).order('id').range(from, to)));
       return rows;
     });
     const stock = !withMoney || !companyId ? null : await soft('stock', () => pages<StockRow>((from, to) => supabase.from('warehouse_items').select('id, name, unit, quantity, unit_price').eq('company_id', companyId).order('id').range(from, to)));
-    return { floors, outlines, expenses, stock };
+    return { floors, outlines, marks, expenses, stock };
   }});
 }

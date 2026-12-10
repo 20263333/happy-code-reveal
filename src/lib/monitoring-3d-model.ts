@@ -1,11 +1,14 @@
 import { footprintMetres, insidePolygon, type Footprint } from './footprint';
+import type { MarkRequest, WallMarks } from './wall-marks';
 
 export type Block3D = { id: string; name: string; floors: number; units: number; progress: number | null; outline?: Footprint | null;
   /** Recorded progress of the pit/foundation stage and of the masonry stage; absent when the block has no such stage. */
   pit?: number | null; walls?: number | null;
+  /** Walls marked as built by hand; when present they replace the masonry percent for this block. */
+  marks?: WallMarks | null;
 };
 /** One straight piece of outer wall between two columns: both ends on the ground plan, bottom height and height. */
-export type Wall = { ax: number; az: number; bx: number; bz: number; y: number; h: number };
+export type Wall = { ax: number; az: number; bx: number; bz: number; y: number; h: number; /** "block|floor:wall" of the wall this piece belongs to. */ id?: string };
 /** One floor plate cut to a recognised outline: which outline, bottom height, thickness and state. */
 export type Plate = { shape: number; x: number; z: number; y: number; h: number; kind: 'solid' | 'ghost' | 'work' };
 /** Centre and size of one box: x, y, z, width, height, depth. */
@@ -23,6 +26,8 @@ export type Scene3D = {
   earth: Box[]; plots: Box[]; pits: Pit[]; pitBottoms: Box[]; centres: [number, number][];
   /** Outer walls already laid and the piece being laid now. */
   walls: Wall[]; wallWork: Wall[];
+  /** Walls not laid yet, one piece each; shown only while walls are being marked. */
+  wallAhead: Wall[];
   /** Basement retaining walls follow the same outline as the floors; future walls remain translucent. */
   basementWalls: (Wall & { kind: 'solid' | 'ghost' })[];
   /** Separate walls laid so far and walls in all, counted only for blocks that have a masonry stage. */
@@ -59,7 +64,7 @@ export function floorStates(floors: number, progress: number | null): { built: n
 
 /** Procedural frame of every block: slabs, columns and core walls per real floor, split into built, in-work and future parts. */
 export function buildScene(blocks: Block3D[]): Scene3D {
-  const scene: Scene3D = { solidSlabs: [], solidFrame: [], ghostSlabs: [], ghostFrame: [], formwork: [], pads: [], labels: [], spanX: 0, spanZ: 0, height: 0, shapes: [], plates: [], earth: [], plots: [], pits: [], pitBottoms: [], centres: [], walls: [], wallWork: [], basementWalls: [], wallsDone: 0, wallsTotal: 0 };
+  const scene: Scene3D = { solidSlabs: [], solidFrame: [], ghostSlabs: [], ghostFrame: [], formwork: [], pads: [], labels: [], spanX: 0, spanZ: 0, height: 0, shapes: [], plates: [], earth: [], plots: [], pits: [], pitBottoms: [], centres: [], walls: [], wallWork: [], wallAhead: [], basementWalls: [], wallsDone: 0, wallsTotal: 0 };
   const sized = blocks.map(block => {
     const perFloor = block.floors > 0 && block.units > 0 ? Math.ceil(block.units / block.floors) : 6;
     const bays = Math.max(3, Math.min(9, Math.ceil(perFloor / 2) + 1));
@@ -115,14 +120,18 @@ export function buildScene(blocks: Block3D[]): Scene3D {
     const laid = block.walls == null ? null : floorStates(block.floors, block.walls);
     const part = block.walls == null ? 0 : block.floors * share(block.walls) - (laid?.built ?? 0);
     const lay = (segs: Seg[], floor: number, base: number) => {
-      if (!laid) return;
-      scene.wallsTotal += segs.length;
-      const done = floor < laid.built ? segs.length : floor === laid.active ? Math.round(part * segs.length) : -1;
+      const marks = block.marks;
+      if (marks || laid) scene.wallsTotal += segs.length;
+      const done = !laid ? -1 : floor < laid.built ? segs.length : floor === laid.active ? Math.round(part * segs.length) : -1;
       segs.forEach((seg, i) => {
-        if (i > done || (i === done && floor !== laid.active)) return;
+        const key = `${floor}:${i}`, id = `${block.id}|${key}`;
         const side = { ax: x + seg.a[0], az: z + seg.a[1], bx: x + seg.b[0], bz: z + seg.b[1] };
-        if (i < done) scene.wallsDone++;
-        (i < done ? scene.walls : scene.wallWork).push(...(seg.open ? windowed(side, base, wall) : [{ ...side, y: base, h: wall }]));
+        // Hand-made marks decide wall by wall; without them the masonry percent lays the walls in order.
+        const state = marks ? (marks[key] ? 'done' : 'ahead') : i < done ? 'done' : i === done && floor === laid?.active ? 'work' : 'ahead';
+        if (state === 'ahead') { scene.wallAhead.push({ ...side, y: base, h: wall, id }); return; }
+        if (state === 'done') scene.wallsDone++;
+        const pieces = seg.open ? windowed(side, base, wall) : [{ ...side, y: base, h: wall }];
+        (state === 'done' ? scene.walls : scene.wallWork).push(...pieces.map(piece => ({ ...piece, id })));
       });
     };
     if (outline) {
@@ -209,6 +218,17 @@ export function buildScene(blocks: Block3D[]): Scene3D {
     scene.labels.push({ text: block.name, x, y: roof + 2.6, z, size: 3 });
   });
   return scene;
+}
+
+/** What to save when a wall is clicked: the first hand-made mark of a block also keeps the walls the masonry percent had already laid. */
+export function markRequest(scene: Scene3D, blocks: Block3D[], id: string): MarkRequest | null {
+  const cut = id.indexOf('|');
+  const blockId = id.slice(0, cut), key = id.slice(cut + 1);
+  const block = blocks.find(item => item.id === blockId);
+  if (cut < 0 || !block) return null;
+  const done = new Set(scene.walls.flatMap(wall => wall.id?.startsWith(`${blockId}|`) ? [wall.id.slice(cut + 1)] : []));
+  const kept = block.marks ? [] : Array.from(done).filter(item => item !== key);
+  return done.has(key) ? { blockId, add: kept, remove: [key] } : { blockId, add: [...kept, key], remove: [] };
 }
 
 /** The least-built excavation is the clearest one to inspect: a finished tower does not cover its own pit. */

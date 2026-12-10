@@ -3555,6 +3555,7 @@ export type Database = {
           show_prices: boolean
           status: Database["public"]["Enums"]["project_status"]
           updated_at: string
+          wall_marks: Json | null
         }
         ComputedFields: never
         Insert: {
@@ -3575,6 +3576,7 @@ export type Database = {
           show_prices?: boolean
           status?: Database["public"]["Enums"]["project_status"]
           updated_at?: string
+          wall_marks?: Json | null
         }
         Update: {
           company_id?: string | null
@@ -3594,6 +3596,7 @@ export type Database = {
           show_prices?: boolean
           status?: Database["public"]["Enums"]["project_status"]
           updated_at?: string
+          wall_marks?: Json | null
         }
         Relationships: [
           {

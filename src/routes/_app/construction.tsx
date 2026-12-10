@@ -1,5 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { useServerFn } from '@tanstack/react-start';
+import { toast } from 'sonner';
 import { ChevronDown, HardHat, Images, RefreshCw, Truck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -16,6 +18,8 @@ import { EXPENSE_CATEGORIES } from '@/lib/constants';
 import { useAuth } from '@/hooks/use-auth';
 import { usePrefs } from '@/lib/preferences';
 import { useT } from '@/lib/i18n';
+import { markWalls } from '@/lib/wall-marks.functions';
+import { applyWallMarks, type MarkRequest, type WallMarks } from '@/lib/wall-marks';
 
 export const Route = createFileRoute('/_app/construction')({
   head: () => ({ meta: [{ title: 'Рафти сохтмон — Binosoz.tj' }, { name: 'description', content: 'Блокҳо, марҳилаҳо ва таърихи иҷрои сохтмон дар Binosoz.tj.' }, { property: 'og:title', content: 'Рафти сохтмон — Binosoz.tj' }, { property: 'og:description', content: 'Блокҳо, марҳилаҳо ва таърихи иҷрои сохтмон.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' }] }),
@@ -63,9 +67,22 @@ function ConstructionPage() {
   const error = projectsQuery.isError || rows.isError;
   const title = projects.find(p => p.id === filter.zhkId)?.name ?? tr('Все объекты');
   const floors = site.data?.floors;
+  // Walls marked in this visit show at once; saves go one after another so two quick clicks cannot overwrite each other.
+  const saveMarks = useServerFn(markWalls);
+  const [marked, setMarked] = useState<Record<string, WallMarks>>({});
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const savedMarks = site.data?.marks;
+  const onMark = isOwner && savedMarks ? (request: MarkRequest) => {
+    setMarked(previous => ({ ...previous, [request.blockId]: applyWallMarks(previous[request.blockId] ?? savedMarks[request.blockId] ?? null, request.add, request.remove, new Date().toISOString().slice(0, 10)) }));
+    queue.current = queue.current.then(() => saveMarks({ data: { project_id: request.blockId, add: request.add, remove: request.remove } })).catch((error: unknown) => {
+      toast.error(error instanceof Error ? error.message : tr('Не удалось сохранить отметку'));
+      setMarked(({ [request.blockId]: _dropped, ...rest }) => rest);
+      void site.refetch();
+    });
+  } : undefined;
   const models = floors ? visible.map(p => {
     const list = stagesOf(p.id).map(s => ({ id: s.id, project_id: s.project_id, name: s.name, progress: s.progress, weight: Number(s.weight ?? 1), updated_at: '' }));
-    return { id: p.id, name: p.name, floors: floors[p.id] ?? 0, units: 0, outline: site.data?.outlines?.[p.id] ?? null, progress: weightedProgress(frameStages(list)), pit: stageShare(list, PIT_STAGES), walls: stageShare(list, WALL_STAGES) };
+    return { id: p.id, name: p.name, floors: floors[p.id] ?? 0, units: 0, outline: site.data?.outlines?.[p.id] ?? null, progress: weightedProgress(frameStages(list)), pit: stageShare(list, PIT_STAGES), walls: stageShare(list, WALL_STAGES), marks: marked[p.id] ?? savedMarks?.[p.id] ?? null };
   }) : null;
   const money = site.data?.expenses ? siteMoney(site.data.expenses, visible.map(p => p.id)) : null;
   const spent = new Map(money?.blocks.map(b => [b.id, b.amount]));
@@ -131,7 +148,7 @@ function ConstructionPage() {
         </article>;
       })}</div>
 
-      {site.isLoading ? <p role="status" className="text-sm text-muted-foreground">{tr('Загрузка данных…')}</p> : <Construction3D blocks={models} />}
+      {site.isLoading ? <p role="status" className="text-sm text-muted-foreground">{tr('Загрузка данных…')}</p> : <Construction3D blocks={models} onMark={onMark} />}
 
       {withMoney && !site.isLoading && <section className="rounded-2xl border border-border bg-card p-5">
         <p className={eyebrow}>{tr('Деньги площадки')}</p>

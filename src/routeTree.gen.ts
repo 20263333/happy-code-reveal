@@ -20,7 +20,6 @@ import { Route as PassportScannerRouteImport } from './routes/passport-scanner'
 import { Route as PendingRouteImport } from './routes/pending'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TrustRouteImport } from './routes/trust'
-import { Route as ZzWallsCheckRouteImport } from './routes/zz-walls-check'
 import { Route as AppAdminRouteImport } from './routes/_app/admin'
 import { Route as AppAiCreditsRouteImport } from './routes/_app/ai-credits'
 import { Route as AppAttendanceRouteImport } from './routes/_app/attendance'
@@ -130,11 +129,6 @@ const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
 const TrustRoute = TrustRouteImport.update({
   id: '/trust',
   path: '/trust',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ZzWallsCheckRoute = ZzWallsCheckRouteImport.update({
-  id: '/zz-walls-check',
-  path: '/zz-walls-check',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppAdminRoute = AppAdminRouteImport.update({
@@ -435,7 +429,6 @@ export interface FileRoutesByFullPath {
   '/pending': typeof PendingRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/trust': typeof TrustRoute
-  '/zz-walls-check': typeof ZzWallsCheckRoute
   '/admin': typeof AppAdminRoute
   '/ai-credits': typeof AppAiCreditsRoute
   '/attendance': typeof AppAttendanceRoute
@@ -504,7 +497,6 @@ export interface FileRoutesByTo {
   '/pending': typeof PendingRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/trust': typeof TrustRoute
-  '/zz-walls-check': typeof ZzWallsCheckRoute
   '/admin': typeof AppAdminRoute
   '/ai-credits': typeof AppAiCreditsRoute
   '/attendance': typeof AppAttendanceRoute
@@ -574,7 +566,6 @@ export interface FileRoutesById {
   '/pending': typeof PendingRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/trust': typeof TrustRoute
-  '/zz-walls-check': typeof ZzWallsCheckRoute
   '/_app/admin': typeof AppAdminRoute
   '/_app/ai-credits': typeof AppAiCreditsRoute
   '/_app/attendance': typeof AppAttendanceRoute
@@ -645,7 +636,6 @@ export interface FileRouteTypes {
     | '/pending'
     | '/sitemap.xml'
     | '/trust'
-    | '/zz-walls-check'
     | '/admin'
     | '/ai-credits'
     | '/attendance'
@@ -714,7 +704,6 @@ export interface FileRouteTypes {
     | '/pending'
     | '/sitemap.xml'
     | '/trust'
-    | '/zz-walls-check'
     | '/admin'
     | '/ai-credits'
     | '/attendance'
@@ -783,7 +772,6 @@ export interface FileRouteTypes {
     | '/pending'
     | '/sitemap.xml'
     | '/trust'
-    | '/zz-walls-check'
     | '/_app/admin'
     | '/_app/ai-credits'
     | '/_app/attendance'
@@ -854,7 +842,6 @@ export interface RootRouteChildren {
   PendingRoute: typeof PendingRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TrustRoute: typeof TrustRoute
-  ZzWallsCheckRoute: typeof ZzWallsCheckRoute
   BlogAccountingGuideRoute: typeof BlogAccountingGuideRoute
   KioskScreenTokenRoute: typeof KioskScreenTokenRoute
   PIdRoute: typeof PIdRoute
@@ -949,13 +936,6 @@ declare module '@tanstack/react-router' {
       path: '/trust'
       fullPath: '/trust'
       preLoaderRoute: typeof TrustRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/zz-walls-check': {
-      id: '/zz-walls-check'
-      path: '/zz-walls-check'
-      fullPath: '/zz-walls-check'
-      preLoaderRoute: typeof ZzWallsCheckRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/admin': {
@@ -1465,7 +1445,6 @@ const rootRouteChildren: RootRouteChildren = {
   PendingRoute: PendingRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TrustRoute: TrustRoute,
-  ZzWallsCheckRoute: ZzWallsCheckRoute,
   BlogAccountingGuideRoute: BlogAccountingGuideRoute,
   KioskScreenTokenRoute: KioskScreenTokenRoute,
   PIdRoute: PIdRoute,

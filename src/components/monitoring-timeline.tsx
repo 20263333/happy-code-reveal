@@ -4,6 +4,7 @@ import { Pause, Play, RotateCw } from 'lucide-react';
 import { useT } from '@/lib/i18n';
 import { draw3DProblem, Fallback3D } from './3d/draw-guard';
 import Monitoring2D from './monitoring-2d';
+import { wallMarksAt } from '@/lib/wall-marks';
 import { frameStages, monthRange, PIT_STAGES, stageShare, stagesAt, WALL_STAGES, weightedProgress, type MonitoringBlock, type MonitoringDetail, type MonitoringFrame, type StageUpdate } from '@/lib/block-monitoring';
 
 const Monitoring3D = lazy(() => import('./monitoring-3d'));
@@ -50,7 +51,7 @@ export function MonitoringTimeline({ blocks, detail, frame: source, today, sold,
   const mean = (values: (number | null)[]) => { const known = values.flatMap(value => value == null ? [] : [value]); return known.length ? Math.round(known.reduce((sum, value) => sum + value, 0) / known.length) : null; };
   // A block without floors is still drawn as an empty plot with its name, so no block disappears from the picture.
   const floors = source.floors;
-  const models = floors ? blocks.map((block, i) => ({ id: block.id, name: block.name, floors: floors[block.id] ?? 0, outline: source.outlines?.[block.id] ?? null, units: block.stats?.apartmentsTotal ?? 0, progress: frames[i] ?? null, pit: pits[i] ?? null, walls: walls[i] ?? null })) : [];
+  const models = floors ? blocks.map((block, i) => ({ id: block.id, name: block.name, floors: floors[block.id] ?? 0, outline: source.outlines?.[block.id] ?? null, units: block.stats?.apartmentsTotal ?? 0, progress: frames[i] ?? null, pit: pits[i] ?? null, walls: walls[i] ?? null, marks: ((own) => own ? (isNow ? own : wallMarksAt(own, month)) : null)(source.marks?.[block.id]) })) : [];
   // Without graphics acceleration the same model is painted on a plain canvas; the browser's reason stays in the hint.
   const noDraw = (reason: string) => <div className="relative h-full w-full">
     <Fallback3D note={() => <p role="alert" className="p-4 text-sm text-destructive">{tr('Этот браузер не смог показать 3D. Обновите страницу или откройте в другом браузере.')}</p>}><Monitoring2D blocks={models} spinning={playing || turning} /></Fallback3D>

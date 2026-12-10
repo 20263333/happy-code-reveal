@@ -1,7 +1,7 @@
 import { pitQuads, type Box, type Scene3D } from './monitoring-3d-model';
 
 /** One filled polygon of the flat drawing, in model units on the screen plane (y grows downwards). */
-export type FlatFace = { points: [number, number][]; color: string; opacity: number; line: string | null };
+export type FlatFace = { points: [number, number][]; color: string; opacity: number; line: string | null; /** The wall this face belongs to, so a click can find it. */ wall?: string };
 export type FlatLabel = { text: string; x: number; y: number; size: number };
 export type FlatScene = { faces: FlatFace[]; labels: FlatLabel[] };
 
@@ -10,9 +10,10 @@ const shade = (hex: string, k: number) => `#${[1, 3, 5].map(i => Math.round(pars
 /**
  * The same block model drawn without a graphics card: every box and floor plate becomes a few flat polygons,
  * ordered far to near (block by block, floor by floor), so a plain 2D canvas can paint them in order.
+ * ahead also draws the walls not laid yet, faintly, for marking them.
  * yaw turns the picture around the vertical axis, pitch is how far the viewer looks down; a negative pitch looks up from under the ground.
  */
-export function flatScene(scene: Scene3D, yaw: number, pitch: number): FlatScene {
+export function flatScene(scene: Scene3D, yaw: number, pitch: number, ahead = false): FlatScene {
   const ca = Math.cos(yaw), sa = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
   const at = (x: number, y: number, z: number): [number, number] => [x * ca - z * sa, (x * sa + z * ca) * sp - y * cp];
   const depth = (x: number, y: number, z: number) => (x * sa + z * ca) * cp + y * sp;
@@ -66,9 +67,9 @@ export function flatScene(scene: Scene3D, yaw: number, pitch: number): FlatScene
       faces: [{ points: ring(plate.y), color: shade(color, 0.78), opacity, line: null }, { points: ring(plate.y + plate.h), color, opacity, line }],
     });
   }
-  for (const [walls, color] of [[scene.walls, '#c9896a'], [scene.wallWork, '#e39a2d']] as const) for (const wall of walls) {
+  for (const [walls, color, opacity] of [[scene.walls, '#c9896a', 1], [scene.wallWork, '#e39a2d', 1], [ahead ? scene.wallAhead : [], '#c9896a', 0.28]] as const) for (const wall of walls) {
     const mx = (wall.ax + wall.bx) / 2, mz = (wall.az + wall.bz) / 2;
-    items.push({ group: group(mx, mz), level: wall.y, depth: depth(mx, wall.y, mz), faces: [{ points: [at(wall.ax, wall.y, wall.az), at(wall.bx, wall.y, wall.bz), at(wall.bx, wall.y + wall.h, wall.bz), at(wall.ax, wall.y + wall.h, wall.az)], color, opacity: 1, line: null }] });
+    items.push({ group: group(mx, mz), level: wall.y, depth: depth(mx, wall.y, mz), faces: [{ points: [at(wall.ax, wall.y, wall.az), at(wall.bx, wall.y, wall.bz), at(wall.bx, wall.y + wall.h, wall.bz), at(wall.ax, wall.y + wall.h, wall.az)], color, opacity, line: null, ...(wall.id ? { wall: wall.id } : {}) }] });
   }
   for (const wall of scene.basementWalls) {
     const mx = (wall.ax + wall.bx) / 2, mz = (wall.az + wall.bz) / 2;

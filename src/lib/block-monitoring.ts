@@ -1,4 +1,5 @@
 import type { Footprint } from './footprint';
+import type { WallMarks } from './wall-marks';
 import type { DashboardStats } from './dashboard.functions';
 export type MonitoringStage = { id: string; project_id: string; name: string; progress: number; weight: number; updated_at: string };
 /** Latest recorded progress of a stage within one month. */
@@ -20,7 +21,9 @@ export type MonitoringDetail = {
 };
 /** What the 3D picture needs: floor count per block and recorded stage progress history; each is null when it could not be read. */
 /** floors, stage history and outlines recognised from uploaded plans; each is null when its own read failed. */
-export type MonitoringFrame = { floors: Record<string, number> | null; updates: StageUpdate[] | null; outlines: Record<string, Footprint> | null };
+export type MonitoringFrame = { floors: Record<string, number> | null; updates: StageUpdate[] | null; outlines: Record<string, Footprint> | null;
+  /** Walls marked by hand per block; null when the read failed, and then the masonry percent draws the walls. */
+  marks: Record<string, WallMarks> | null };
 export type PeriodFigures = { contracts: number; received: number; spent: number };
 export type PeriodKey = 'today' | 'yesterday' | 'week' | 'month' | 'prevMonth';
 export type SpentKey = 'all' | 'today' | 'yesterday' | 'week';

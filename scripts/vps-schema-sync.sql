@@ -1879,6 +1879,9 @@ ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS scheme_pins jsonb DEFAULT '
 -- Контури бино, ки аз схемаи боркардашуда шинохта шудааст (3D-и мониторинг)
 ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS footprint jsonb;
 
+-- Деворҳое, ки дар 3D дастӣ «сохта шуд» қайд шудаанд: "ошёна:девор" → сана
+ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS wall_marks jsonb;
+
 -- Нусхаи маълумоти ҳар ширкат дар Google Sheets (танҳо сервер мехонад ва менависад)
 CREATE TABLE IF NOT EXISTS public.company_sheets (
   company_id uuid PRIMARY KEY REFERENCES public.companies(id) ON DELETE CASCADE,
