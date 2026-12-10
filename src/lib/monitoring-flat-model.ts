@@ -18,11 +18,11 @@ export function flatScene(scene: Scene3D, yaw: number, pitch: number): FlatScene
   const depth = (x: number, y: number, z: number) => (x * sa + z * ca) * cp + y * sp;
   const group = (x: number, z: number) => {
     let best = 0, bestGap = Infinity;
-    scene.pads.forEach(([px, , pz], i) => { const gap = Math.hypot(x - px, z - pz); if (gap < bestGap) { bestGap = gap; best = i; } });
+    scene.centres.forEach(([px, pz], i) => { const gap = Math.hypot(x - px, z - pz); if (gap < bestGap) { bestGap = gap; best = i; } });
     return best;
   };
   const items: { group: number; level: number; depth: number; faces: FlatFace[] }[] = [];
-  const box = ([x, y, z, w, h, d]: Box, color: string, opacity: number, line: string | null, sides = true) => {
+  const box = ([x, y, z, w, h, d]: Box, color: string, opacity: number, line: string | null, sides = true, look?: { top: string; level: number }) => {
     const x0 = x - w / 2, x1 = x + w / 2, y0 = y - h / 2, y1 = y + h / 2, z0 = z - d / 2, z1 = z + d / 2;
     const faces: FlatFace[] = [];
     if (sides) {
@@ -31,9 +31,18 @@ export function flatScene(scene: Scene3D, yaw: number, pitch: number): FlatScene
       faces.push({ points: [at(fx, y0, z0), at(fx, y0, z1), at(fx, y1, z1), at(fx, y1, z0)], color: shade(color, 0.72), opacity, line });
       faces.push({ points: [at(x0, y0, fz), at(x1, y0, fz), at(x1, y1, fz), at(x0, y1, fz)], color: shade(color, 0.86), opacity, line });
     }
-    faces.push({ points: [at(x0, y1, z0), at(x1, y1, z0), at(x1, y1, z1), at(x0, y1, z1)], color, opacity, line });
-    items.push({ group: group(x, z), level: y0, depth: depth(x, y, z), faces });
+    faces.push({ points: [at(x0, y1, z0), at(x1, y1, z0), at(x1, y1, z1), at(x0, y1, z1)], color: look?.top ?? color, opacity, line });
+    items.push({ group: group(x, z), level: look?.level ?? y0, depth: depth(x, y, z), faces });
   };
+  // The layer under the plots is the bottom of every pit and is painted first.
+  const ground = scene.base ? (box(scene.base, '#86725a', 1, null), items.pop()?.faces ?? []) : [];
+  // Soil behind a pit is painted before what stands in the pit and soil in front of it after, so the pit reads as a hole.
+  for (const item of scene.earth) {
+    const centre = scene.centres[group(item[0], item[2])];
+    const far = !centre || depth(item[0], 0, item[2]) <= depth(centre[0], 0, centre[1]);
+    box(item, '#a08a6c', 1, null, true, { top: '#a8bda4', level: far ? -100 : -0.5 });
+  }
+  for (const item of scene.pads) box(item, '#b9cbb4', 1, '#8fa58b', false, { top: '#b9cbb4', level: -99 });
   for (const item of scene.solidSlabs) box(item, '#d3d8de', 1, '#7b838d');
   for (const item of scene.solidFrame) box(item, '#9ca4ae', 1, null);
   for (const item of scene.formwork) box(item, '#e39a2d', 1, null);
@@ -50,12 +59,12 @@ export function flatScene(scene: Scene3D, yaw: number, pitch: number): FlatScene
       faces: [{ points: ring(plate.y), color: shade(color, 0.78), opacity, line: null }, { points: ring(plate.y + plate.h), color, opacity, line }],
     });
   }
-  const order = scene.pads.map(([x, y, z]) => depth(x, y, z));
+  for (const [walls, color] of [[scene.walls, '#c9896a'], [scene.wallWork, '#e39a2d']] as const) for (const wall of walls) {
+    const mx = (wall.ax + wall.bx) / 2, mz = (wall.az + wall.bz) / 2;
+    items.push({ group: group(mx, mz), level: wall.y, depth: depth(mx, wall.y, mz), faces: [{ points: [at(wall.ax, wall.y, wall.az), at(wall.bx, wall.y, wall.bz), at(wall.bx, wall.y + wall.h, wall.bz), at(wall.ax, wall.y + wall.h, wall.az)], color, opacity: 1, line: null }] });
+  }
+  const order = scene.centres.map(([x, z]) => depth(x, 0, z));
   items.sort((a, b) => (order[a.group] ?? 0) - (order[b.group] ?? 0) || a.level - b.level || a.depth - b.depth);
-  const ground: FlatFace[] = [];
-  const hx = scene.spanX / 2 + 3, hz = scene.spanZ / 2 + 3;
-  ground.push({ points: [at(-hx, -0.02, -hz), at(hx, -0.02, -hz), at(hx, -0.02, hz), at(-hx, -0.02, hz)], color: '#a8bda4', opacity: 1, line: null });
-  for (const [x, y, z, w, , d] of scene.pads) ground.push({ points: [at(x - w / 2, y, z - d / 2), at(x + w / 2, y, z - d / 2), at(x + w / 2, y, z + d / 2), at(x - w / 2, y, z + d / 2)], color: '#b9cbb4', opacity: 1, line: '#8fa58b' });
   return {
     faces: [...ground, ...items.flatMap(item => item.faces)],
     labels: scene.labels.map(label => { const [x, y] = at(label.x, label.y, label.z); return { text: label.text, x, y, size: label.size }; }),

@@ -10,7 +10,7 @@ import { ConstructionGallery } from '@/components/construction-gallery';
 import { ZhkBlockFilter, useZhkBlockFilter } from '@/components/zhk-block-filter';
 import { useWorkProjects, useConstructionRows, useConstructionSite } from '@/lib/construction-repayment-data';
 import { blockStatus, exactProgress, siteMoney, type ProjectRow, type StageRow } from '@/lib/construction-repayment';
-import { frameStages, weightedProgress } from '@/lib/block-monitoring';
+import { frameStages, PIT_STAGES, stageShare, WALL_STAGES, weightedProgress } from '@/lib/block-monitoring';
 import { computeAllowedPages } from '@/lib/app-pages';
 import { EXPENSE_CATEGORIES } from '@/lib/constants';
 import { useAuth } from '@/hooks/use-auth';
@@ -65,7 +65,7 @@ function ConstructionPage() {
   const floors = site.data?.floors;
   const models = floors ? visible.map(p => {
     const list = stagesOf(p.id).map(s => ({ id: s.id, project_id: s.project_id, name: s.name, progress: s.progress, weight: Number(s.weight ?? 1), updated_at: '' }));
-    return { id: p.id, name: p.name, floors: floors[p.id] ?? 0, units: 0, outline: site.data?.outlines?.[p.id] ?? null, progress: weightedProgress(frameStages(list)) };
+    return { id: p.id, name: p.name, floors: floors[p.id] ?? 0, units: 0, outline: site.data?.outlines?.[p.id] ?? null, progress: weightedProgress(frameStages(list)), pit: stageShare(list, PIT_STAGES), walls: stageShare(list, WALL_STAGES) };
   }) : null;
   const money = site.data?.expenses ? siteMoney(site.data.expenses, visible.map(p => p.id)) : null;
   const spent = new Map(money?.blocks.map(b => [b.id, b.amount]));

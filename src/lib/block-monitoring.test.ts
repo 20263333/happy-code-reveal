@@ -194,7 +194,9 @@ test('3D of a block with a scheme follows the scheme: one plate per floor in the
  const scene = buildScene([{ id: 'a', name: 'A', floors: 4, units: 0, progress: 50, outline }]);
  assert.equal(scene.shapes.length, 1);
  assert.equal(scene.shapes[0]?.length, 6);
- assert.deepEqual(scene.plates.map(plate => plate.kind), ['solid', 'solid', 'solid', 'work', 'ghost']);
+ // Ground slab, the foundation at the bottom of the pit, then one plate per floor.
+ assert.deepEqual(scene.plates.map(plate => plate.kind), ['solid', 'solid', 'solid', 'solid', 'work', 'ghost']);
+ assert.ok((scene.plates[1]?.y ?? 0) < 0);
  assert.equal(scene.solidSlabs.length, 0);
  assert.ok(plateEdges(scene, 'solid').length > 0);
  const plain = buildScene([{ id: 'a', name: 'A', floors: 4, units: 0, progress: 50 }]);
@@ -217,4 +219,34 @@ test('without a graphics card the same blocks are still drawn, far block first a
   // Seen from the other side the nearer block changes, so the painting order changes with it.
   const first = (yaw: number) => flatScene(buildScene([{ id: 'a', name: 'A', floors: 2, units: 4, progress: 100 }, { id: 'b', name: 'B', floors: 2, units: 4, progress: 100 }]), yaw, 0.52).faces[3]?.points[0]?.[0];
   assert.notEqual(Math.sign(first(Math.PI / 2) ?? 0), Math.sign(first(-Math.PI / 2) ?? 0));
+});
+test('the pit is dug in the picture only when digging or the frame is recorded', () => {
+ const idle = buildScene([{ id: 'a', name: 'A', floors: 4, units: 16, progress: 0, pit: 0 }]);
+ assert.equal(idle.earth.length, 1);
+ assert.equal(idle.pads.length, 1);
+ const digging = buildScene([{ id: 'a', name: 'A', floors: 4, units: 16, progress: 0, pit: 40 }]);
+ assert.equal(digging.earth.length, 4);
+ assert.equal(digging.pads.length, 0);
+ assert.ok(digging.formwork.some(box => box[1] < 0), 'the foundation in work sits below ground');
+ const framed = buildScene([{ id: 'a', name: 'A', floors: 4, units: 16, progress: 50 }]);
+ assert.equal(framed.earth.length, 4);
+ assert.ok(framed.solidSlabs.some(box => box[1] < 0));
+ assert.ok(framed.solidFrame.some(box => box[1] < 0));
+});
+test('walls rise floor by floor from the masonry stage and are absent without one', async () => {
+ const { stageShare, WALL_STAGES, PIT_STAGES } = await import('./block-monitoring');
+ const stage = (name: string, progress: number) => ({ id: name, project_id: 'a', name, progress, weight: 1, updated_at: '' });
+ const stages = [stage('Котлован', 100), stage('Кладка стен', 50), stage('Кровля', 0)];
+ assert.equal(stageShare(stages, WALL_STAGES), 50);
+ assert.equal(stageShare(stages, PIT_STAGES), 100);
+ assert.equal(stageShare([stage('Кровля', 10)], WALL_STAGES), null);
+ const none = buildScene([{ id: 'a', name: 'A', floors: 4, units: 16, progress: 100 }]);
+ assert.equal(none.walls.length + none.wallWork.length, 0);
+ const half = buildScene([{ id: 'a', name: 'A', floors: 4, units: 16, progress: 100, walls: 50 }]);
+ // 12 pieces around a floor, a sill and a lintel each, on two finished floors; the next piece is in work.
+ assert.equal(half.walls.length, 2 * 12 * 2);
+ assert.equal(half.wallWork.length, 2);
+ assert.ok(Math.max(...half.walls.map(wall => wall.y)) < 2 * 3 + 0.3);
+ const part = buildScene([{ id: 'a', name: 'A', floors: 4, units: 16, progress: 100, walls: 12.5 }]);
+ assert.equal(part.walls.length, 6 * 2);
 });

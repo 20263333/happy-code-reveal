@@ -85,6 +85,14 @@ export function frameStages(stages: MonitoringStage[]): MonitoringStage[] {
   const named = stages.filter(stage => /монолит|каркас|бетон|скелет/i.test(stage.name));
   return named.length ? named : stages;
 }
+/** Stage names that mean the pit and foundation, and those that mean laying the walls. */
+export const PIT_STAGES = /котлован|фундамент|земл|замин|таҳкурс|пойдевор|нулев/i;
+export const WALL_STAGES = /кладк|стен|девор|кирпич|хишт|перегород/i;
+/** Progress of the stages whose name matches; unknown when the block has no such stage. */
+export function stageShare(stages: MonitoringStage[], pattern: RegExp): number | null {
+  const named = stages.filter(stage => pattern.test(stage.name));
+  return named.length ? weightedProgress(named) : null;
+}
 /** Stages as they stood at the end of a month (YYYY-MM): the latest recorded update up to then; a stage with no recorded history counts from the month it was last edited. */
 export function stagesAt(stages: MonitoringStage[], updates: StageUpdate[], month: string): MonitoringStage[] {
   return stages.map(stage => {

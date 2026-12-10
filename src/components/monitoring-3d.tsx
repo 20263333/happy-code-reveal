@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import { BufferGeometry, CanvasTexture, ExtrudeGeometry, Float32BufferAttribute, Matrix4, Shape, type InstancedMesh } from 'three';
-import { buildScene, edgePositions, plateEdges, type Block3D, type Box, type Label, type Plate } from '@/lib/monitoring-3d-model';
+import { buildScene, edgePositions, plateEdges, type Block3D, type Box, type Label, type Plate, type Wall } from '@/lib/monitoring-3d-model';
 
 function Boxes({ items, color, opacity = 1 }: { items: Box[]; color: string; opacity?: number }) {
   const ref = useRef<InstancedMesh>(null);
@@ -20,6 +20,30 @@ function Boxes({ items, color, opacity = 1 }: { items: Box[]; color: string; opa
     <instancedMesh key={items.length} ref={ref} args={[undefined, undefined, items.length]} frustumCulled={false}>
       <boxGeometry />
       <meshStandardMaterial color={color} transparent={opacity < 1} opacity={opacity} depthWrite={opacity === 1} roughness={0.9} />
+    </instancedMesh>
+  );
+}
+
+/** Outer wall pieces: thin boxes turned along their own line on the plan. */
+function Walls({ items, color }: { items: Wall[]; color: string }) {
+  const ref = useRef<InstancedMesh>(null);
+  const invalidate = useThree(state => state.invalidate);
+  useLayoutEffect(() => {
+    const mesh = ref.current;
+    if (!mesh) return;
+    const turn = new Matrix4(), size = new Matrix4();
+    items.forEach(({ ax, az, bx, bz, y, h }, i) => {
+      turn.makeRotationY(Math.atan2(az - bz, bx - ax)).multiply(size.makeScale(Math.hypot(bx - ax, bz - az), h, 0.22)).setPosition((ax + bx) / 2, y + h / 2, (az + bz) / 2);
+      mesh.setMatrixAt(i, turn);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    invalidate();
+  }, [items, invalidate]);
+  if (!items.length) return null;
+  return (
+    <instancedMesh key={items.length} ref={ref} args={[undefined, undefined, items.length]} frustumCulled={false}>
+      <boxGeometry />
+      <meshStandardMaterial color={color} roughness={0.95} />
     </instancedMesh>
   );
 }
@@ -100,23 +124,23 @@ function Fit({ distance }: { distance: number }) {
   return null;
 }
 
-/** Frame model of every block: grey is built, translucent is still ahead, orange is the floor in work. */
+/** Frame model of every block down to its pit: grey is built, translucent is still ahead, orange is in work, brick is laid walls. */
 export default function Monitoring3D({ blocks, spinning = false }: { blocks: Block3D[]; spinning?: boolean }) {
   const signature = JSON.stringify(blocks);
   const scene = useMemo(() => buildScene(JSON.parse(signature) as Block3D[]), [signature]);
   const distance = Math.max(scene.spanX, scene.spanZ, scene.height) * 0.8 + 18;
   const solidEdges = useMemo(() => plateEdges(scene, 'solid'), [scene]);
+  const turf = useMemo(() => scene.earth.map(([x, , z, w, , d]): Box => [x, 0.03, z, w, 0.06, d]), [scene]);
   const ghostEdges = useMemo(() => plateEdges(scene, 'ghost'), [scene]);
   return (
-    <Canvas key={blocks.map(block => block.id).join()} frameloop={spinning ? 'always' : 'demand'} camera={{ position: [distance * 0.8, distance * 0.72, distance], fov: 30, near: 1, far: 2000 }} dpr={[1, 1.75]}>
+    <Canvas key={blocks.map(block => block.id).join()} frameloop={spinning ? 'always' : 'demand'} camera={{ position: [distance * 0.8, distance * 0.72, distance], fov: 30, near: 0.3, far: 6000 }} dpr={[1, 1.75]}>
       <Fit distance={distance} />
       <ambientLight intensity={1.5} />
       <directionalLight position={[40, 80, 30]} intensity={1.7} />
       <directionalLight position={[-40, 30, -50]} intensity={0.5} />
-      <mesh rotation-x={-Math.PI / 2} position-y={-0.02}>
-        <planeGeometry args={[scene.spanX + 6, scene.spanZ + 6]} />
-        <meshStandardMaterial color="#a8bda4" roughness={1} />
-      </mesh>
+      {scene.base ? <Boxes items={[scene.base]} color="#86725a" /> : null}
+      <Boxes items={scene.earth} color="#a08a6c" />
+      <Boxes items={turf} color="#a8bda4" />
       <Boxes items={scene.pads} color="#b9cbb4" />
       <Outline items={scene.pads} color="#8fa58b" opacity={0.8} />
       <Boxes items={scene.solidSlabs} color="#d3d8de" />
@@ -129,8 +153,10 @@ export default function Monitoring3D({ blocks, spinning = false }: { blocks: Blo
       <Boxes items={scene.ghostFrame} color="#cdb893" opacity={0.16} />
       <Boxes items={scene.ghostSlabs} color="#efe0c4" opacity={0.26} />
       <Outline items={scene.ghostSlabs} extra={ghostEdges} color="#b3a384" opacity={0.5} />
+      <Walls items={scene.walls} color="#c9896a" />
+      <Walls items={scene.wallWork} color="#e39a2d" />
       <Labels labels={scene.labels} />
-      <OrbitControls makeDefault enablePan={false} enableDamping autoRotate={spinning} autoRotateSpeed={0.9} minDistance={18} maxDistance={distance * 4} maxPolarAngle={Math.PI / 2.08} target={[0, scene.height / 3, 0]} />
+      <OrbitControls makeDefault enablePan zoomToCursor enableDamping autoRotate={spinning} autoRotateSpeed={0.9} minDistance={1.5} maxDistance={distance * 12} maxPolarAngle={Math.PI / 2.08} target={[0, scene.height / 3, 0]} />
     </Canvas>
   );
 }

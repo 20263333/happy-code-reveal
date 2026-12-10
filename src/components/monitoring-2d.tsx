@@ -5,7 +5,7 @@ import { flatScene } from '@/lib/monitoring-flat-model';
 /** The block model painted on a plain 2D canvas, for browsers whose graphics acceleration is off. Drag turns it, the wheel zooms. */
 export default function Monitoring2D({ blocks, spinning = false }: { blocks: Block3D[]; spinning?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const view = useRef({ yaw: 0.675, pitch: 0.52, zoom: 1.2 });
+  const view = useRef({ yaw: 0.675, pitch: 0.52, zoom: 1.2, px: 0, py: 0 });
   const signature = JSON.stringify(blocks);
   const scene = useMemo(() => buildScene(JSON.parse(signature) as Block3D[]), [signature]);
 
@@ -16,7 +16,7 @@ export default function Monitoring2D({ blocks, spinning = false }: { blocks: Blo
     let frame = 0;
     const paint = () => {
       frame = 0;
-      const { yaw, pitch, zoom } = view.current;
+      const { yaw, pitch, zoom, px, py } = view.current;
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       const width = canvas.clientWidth, height = canvas.clientHeight;
       if (!width || !height) return;
@@ -26,9 +26,9 @@ export default function Monitoring2D({ blocks, spinning = false }: { blocks: Blo
       // The fit does not depend on the turn, so the picture does not pulse while it rotates.
       const radius = Math.hypot(scene.spanX, scene.spanZ) / 2 + 4;
       const top = -radius * Math.sin(pitch) - (scene.height + 6) * Math.cos(pitch);
-      const bottom = radius * Math.sin(pitch);
+      const bottom = radius * Math.sin(pitch) + 4.4 * Math.cos(pitch);
       const scale = Math.min(width / (radius * 2), height / (bottom - top)) * 0.94 * zoom;
-      const ox = width / 2, oy = height / 2 - ((top + bottom) / 2) * scale;
+      const ox = width / 2 + px, oy = height / 2 + py - ((top + bottom) / 2) * scale;
       const flat = flatScene(scene, yaw, pitch);
       ctx.lineJoin = 'round';
       ctx.lineWidth = 0.7;
@@ -73,7 +73,14 @@ export default function Monitoring2D({ blocks, spinning = false }: { blocks: Blo
     const wheel = (event: WheelEvent) => {
       event.preventDefault();
       const step = Math.max(-60, Math.min(60, event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY));
-      view.current.zoom = Math.max(0.5, Math.min(5, view.current.zoom * Math.exp(-step * 0.002)));
+      const before = view.current.zoom;
+      const next = Math.max(0.4, Math.min(60, before * Math.exp(-step * 0.002)));
+      // The point under the cursor stays where it is, so any detail can be zoomed into.
+      const rect = canvas.getBoundingClientRect();
+      const cx = event.clientX - rect.left - rect.width / 2, cy = event.clientY - rect.top - rect.height / 2;
+      view.current.px = next <= 1 ? 0 : cx - (cx - view.current.px) * (next / before);
+      view.current.py = next <= 1 ? 0 : cy - (cy - view.current.py) * (next / before);
+      view.current.zoom = next;
       request();
     };
     canvas.addEventListener('pointerdown', down);
