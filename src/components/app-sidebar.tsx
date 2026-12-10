@@ -180,7 +180,6 @@ export function AppSidebar() {
           { title: tr("Мониторинг"), url: "/monitoring", icon: TrendingUp, show: (isOwner || isDirector) && mod("dashboard") },
           { title: t("nav.projects"), url: "/projects", icon: Building2, show: mod("projects") },
           { title: tr("Ход строительства"), url: "/construction", icon: HardHat, show: mod("projects") },
-          { title: tr("Погашение"), url: "/repayment", icon: HandCoins, show: (isOwner || isAccountant || isDirector) && mod("payments") },
           { title: t("nav.customers"), url: "/customers", icon: Users, show: mod("customers") },
           {
             title: tr("Воронка продаж"),
@@ -449,7 +448,6 @@ export function AppSidebar() {
       const g = deptGroups[key];
       const items = g.items.filter((i) => allowed.has(i.url));
       if (key === "construction" && allowed.has("/construction")) items.push({ title: tr("Ход строительства"), url: "/construction", icon: HardHat, show: mod("projects") });
-      if (key === "sales" && allowed.has("/repayment")) items.push({ title: tr("Погашение"), url: "/repayment", icon: HandCoins, show: mod("payments") });
       if (items.length > 0) groups.push({ label: g.label, icon: g.icon, items });
     }
     groups.push({

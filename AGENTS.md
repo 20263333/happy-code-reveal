@@ -1,6 +1,6 @@
 # Architecture rules
 
-- Construction and repayment are separate frontend views of existing stages/history and sale schedules; inherit projects/payments access and module gates, use paged tenant reads with separate joins, and send payment actions to the existing workflow so no alternate financial allocation is introduced.
+- Construction is a frontend view of existing stages/history; inherit projects access and module gates and use paged tenant reads with separate joins, because presenting construction must not expand staff access.
 - The construction page shows money (block totals, site money, stock value) only to people who may already open /expenses, and reads floors, outlines, expenses and stock as separate degrading reads, because the page inherits /projects access and a failed money read must not hide stages.
 
 - All outgoing OSON SMS entry points use the shared archive dispatcher: persist a tenant-scoped pending record before sending and check the result update, because provider calls cannot be rolled back or safely retried after a storage failure.

@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { computeAllowedPages } from "./app-pages";
+import { APP_PAGES, computeAllowedPages } from "./app-pages";
 
 describe("monitoring retains dashboard access when moved", () => {
   it("inherits sales dashboard access", () => {
@@ -20,18 +20,17 @@ describe("monitoring retains dashboard access when moved", () => {
   });
 });
 
-describe("construction and repayment preserve their source page access", () => {
+describe("construction preserves project access", () => {
   it("construction inherits projects but respects projects denial", () => {
     assert.equal(computeAllowedPages("sales").has("/construction"), true);
     assert.equal(computeAllowedPages("sales", [], ["/projects"]).has("/construction"), false);
+    assert.equal(computeAllowedPages("sales", [], ["/construction"]).has("/construction"), false);
   });
-  it("repayment inherits payments but respects payments denial", () => {
-    assert.equal(computeAllowedPages("sales").has("/repayment"), true);
-    assert.equal(computeAllowedPages("sales", [], ["/payments"]).has("/repayment"), false);
-  });
-  it("separate denials remain effective and no access is added without the source", () => {
-    assert.equal(computeAllowedPages("accounting").has("/repayment"), false);
-    assert.equal(computeAllowedPages("sales", [], ["/construction", "/repayment"]).has("/construction"), false);
-    assert.equal(computeAllowedPages("sales", [], ["/construction", "/repayment"]).has("/repayment"), false);
-  });
+});
+
+it("removes the added repayment page while preserving original payments", () => {
+  assert.equal(APP_PAGES.some(page => page.url === "/repayment"), false);
+  assert.equal(APP_PAGES.some(page => page.url === "/payments"), true);
+  assert.equal(computeAllowedPages("sales").has("/repayment"), false);
+  assert.equal(computeAllowedPages("sales").has("/payments"), true);
 });

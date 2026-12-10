@@ -46,7 +46,6 @@ import { Route as AppPayablesRouteImport } from './routes/_app/payables'
 import { Route as AppPaymentsRouteImport } from './routes/_app/payments'
 import { Route as AppPermitsRouteImport } from './routes/_app/permits'
 import { Route as AppQualityRouteImport } from './routes/_app/quality'
-import { Route as AppRepaymentRouteImport } from './routes/_app/repayment'
 import { Route as AppReportsRouteImport } from './routes/_app/reports'
 import { Route as AppScanCreditsRouteImport } from './routes/_app/scan-credits'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
@@ -262,11 +261,6 @@ const AppQualityRoute = AppQualityRouteImport.update({
   path: '/quality',
   getParentRoute: () => AppRoute,
 } as any)
-const AppRepaymentRoute = AppRepaymentRouteImport.update({
-  id: '/repayment',
-  path: '/repayment',
-  getParentRoute: () => AppRoute,
-} as any)
 const AppReportsRoute = AppReportsRouteImport.update({
   id: '/reports',
   path: '/reports',
@@ -461,7 +455,6 @@ export interface FileRoutesByFullPath {
   '/payments': typeof AppPaymentsRoute
   '/permits': typeof AppPermitsRoute
   '/quality': typeof AppQualityRoute
-  '/repayment': typeof AppRepaymentRoute
   '/reports': typeof AppReportsRoute
   '/scan-credits': typeof AppScanCreditsRoute
   '/settings': typeof AppSettingsRoute
@@ -529,7 +522,6 @@ export interface FileRoutesByTo {
   '/payments': typeof AppPaymentsRoute
   '/permits': typeof AppPermitsRoute
   '/quality': typeof AppQualityRoute
-  '/repayment': typeof AppRepaymentRoute
   '/reports': typeof AppReportsRoute
   '/scan-credits': typeof AppScanCreditsRoute
   '/settings': typeof AppSettingsRoute
@@ -600,7 +592,6 @@ export interface FileRoutesById {
   '/_app/payments': typeof AppPaymentsRoute
   '/_app/permits': typeof AppPermitsRoute
   '/_app/quality': typeof AppQualityRoute
-  '/_app/repayment': typeof AppRepaymentRoute
   '/_app/reports': typeof AppReportsRoute
   '/_app/scan-credits': typeof AppScanCreditsRoute
   '/_app/settings': typeof AppSettingsRoute
@@ -671,7 +662,6 @@ export interface FileRouteTypes {
     | '/payments'
     | '/permits'
     | '/quality'
-    | '/repayment'
     | '/reports'
     | '/scan-credits'
     | '/settings'
@@ -739,7 +729,6 @@ export interface FileRouteTypes {
     | '/payments'
     | '/permits'
     | '/quality'
-    | '/repayment'
     | '/reports'
     | '/scan-credits'
     | '/settings'
@@ -809,7 +798,6 @@ export interface FileRouteTypes {
     | '/_app/payments'
     | '/_app/permits'
     | '/_app/quality'
-    | '/_app/repayment'
     | '/_app/reports'
     | '/_app/scan-credits'
     | '/_app/settings'
@@ -1132,13 +1120,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppQualityRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/repayment': {
-      id: '/_app/repayment'
-      path: '/repayment'
-      fullPath: '/repayment'
-      preLoaderRoute: typeof AppRepaymentRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_app/reports': {
       id: '/_app/reports'
       path: '/reports'
@@ -1393,7 +1374,6 @@ interface AppRouteChildren {
   AppPaymentsRoute: typeof AppPaymentsRoute
   AppPermitsRoute: typeof AppPermitsRoute
   AppQualityRoute: typeof AppQualityRoute
-  AppRepaymentRoute: typeof AppRepaymentRoute
   AppReportsRoute: typeof AppReportsRoute
   AppScanCreditsRoute: typeof AppScanCreditsRoute
   AppSettingsRoute: typeof AppSettingsRoute
@@ -1436,7 +1416,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppPaymentsRoute: AppPaymentsRoute,
   AppPermitsRoute: AppPermitsRoute,
   AppQualityRoute: AppQualityRoute,
-  AppRepaymentRoute: AppRepaymentRoute,
   AppReportsRoute: AppReportsRoute,
   AppScanCreditsRoute: AppScanCreditsRoute,
   AppSettingsRoute: AppSettingsRoute,

@@ -1,11 +1,11 @@
 # Roadmap
 
-## Construction progress and repayment pages
+## Construction progress
+- [x] Remove the SuControl-inspired repayment page, menu entries and dedicated reads; preserve original payments and construction.
 - [x] Add SuControl-inspired construction overview with block filters, stages, existing tasks/photos dialog and recorded history.
-- [x] Add repayment ledger with monthly schedule, customer/block filters, balances, print and links to existing payment actions; no alternate payment allocation.
 - [x] Ten tests and signed-in desktop/mobile checks passed: block/stage/history display, customer schedule, month filtering and opening original project payment tab. No page errors or horizontal page overflow. Temporary company records removed.
 - [x] Rebuild «Ход строительства» in the SuControl layout after re-walking it with the test account: title with «Приёмка материалов» and «Галерея» per block, two-column block cards with status badge, progress ring and every stage as a thin bar, block total from recorded expenses, combined 3D of the shown blocks, «Деньги площадки» (expenses by category, by block with share, warehouse stock). Six tests and a signed-in desktop/mobile check with temporary records (cleaned up) passed. Not copied: per-stage volumes (m³, tonnes) and per-stage material/payment split — the ERP does not record expenses against a stage; colours stay Binosoz's own. Gallery was checked only as an empty block.
-- [ ] Deploy construction and repayment pages on VPS — awaiting owner's server update. These are adapted ERP views, not an exact visual copy of SuControl.
+- [ ] Deploy construction changes and repayment-page removal on VPS — awaiting owner's server update. These are adapted ERP views, not an exact visual copy of SuControl.
 
 ## Automatic SMS archive
 - [x] Save every outgoing SMS through one checked archive path, including manual/customer receipt sends; four tests pass for success, provider failure and archive failures. Real database write/read and signed-in archive display passed with a simulated provider, without sending external SMS; temporary records removed.
