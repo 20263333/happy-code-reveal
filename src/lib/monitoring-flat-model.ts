@@ -1,4 +1,4 @@
-import type { Box, Scene3D } from './monitoring-3d-model';
+import { pitQuads, type Box, type Scene3D } from './monitoring-3d-model';
 
 /** One filled polygon of the flat drawing, in model units on the screen plane (y grows downwards). */
 export type FlatFace = { points: [number, number][]; color: string; opacity: number; line: string | null };
@@ -35,14 +35,19 @@ export function flatScene(scene: Scene3D, yaw: number, pitch: number): FlatScene
     items.push({ group: group(x, z), level: look?.level ?? y0, depth: depth(x, y, z), faces });
   };
   // The layer under the plots is the bottom of every pit and is painted first.
-  const ground = scene.base ? (box(scene.base, '#86725a', 1, null), items.pop()?.faces ?? []) : [];
+  const ground = scene.base ? (box(scene.base, '#b5beaa', 1, null), items.pop()?.faces ?? []) : [];
   // Soil behind a pit is painted before what stands in the pit and soil in front of it after, so the pit reads as a hole.
   for (const item of scene.earth) {
     const centre = scene.centres[group(item[0], item[2])];
     const far = !centre || depth(item[0], 0, item[2]) <= depth(centre[0], 0, centre[1]);
-    box(item, '#a08a6c', 1, null, true, { top: '#a8bda4', level: far ? -100 : -0.5 });
+    box(item, '#c7cebb', 1, null, true, { top: '#d9dfd1', level: far ? -100 : -0.5 });
   }
-  for (const item of scene.pads) box(item, '#b9cbb4', 1, '#8fa58b', false, { top: '#b9cbb4', level: -99 });
+  for (const item of scene.pitBottoms) box(item, '#d4d8cc', 1, null, false, { top: '#d4d8cc', level: -3.1 });
+  for (const pit of scene.pits) for (const quad of pitQuads(pit)) {
+    const centre = quad.reduce((sum, point) => [sum[0] + point[0] / 4, sum[1] + point[1] / 4, sum[2] + point[2] / 4], [0, 0, 0]);
+    items.push({ group: group(centre[0], centre[2]), level: -pit.depth + 0.15, depth: depth(centre[0], centre[1], centre[2]), faces: [{ points: quad.map(([x, y, z]) => at(x, y, z)), color: '#aab69f', opacity: 1, line: null }] });
+  }
+  for (const item of scene.pads) box(item, '#d9dfd1', 1, '#aab69f', false, { top: '#d9dfd1', level: -99 });
   for (const item of scene.solidSlabs) box(item, '#d3d8de', 1, '#7b838d');
   for (const item of scene.solidFrame) box(item, '#9ca4ae', 1, null);
   for (const item of scene.formwork) box(item, '#e39a2d', 1, null);

@@ -24,7 +24,7 @@ export function Construction3D({ blocks }: { blocks: Block3D[] | null }) {
     {blocks?.length ? <button type="button" onClick={() => setTurning(value => !value)} aria-pressed={turning} aria-label={tr(turning ? 'Остановить вращение' : 'Вращать автоматически')} title={tr(turning ? 'Остановить вращение' : 'Вращать автоматически')} className="absolute right-2 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-border bg-background/85 text-foreground shadow-sm transition-opacity hover:opacity-80">
       {turning ? <Pause className="h-4 w-4" /> : <RotateCw className="h-4 w-4" />}
     </button> : null}
-    <div className="mt-2 h-[360px] w-full touch-none overflow-hidden rounded-xl sm:h-[460px]" role="img" aria-label={tr('Общая 3D-модель блоков. Вращайте мышью или пальцем, приближайте колёсиком.')}>
+    <div className="mt-2 h-[360px] w-full touch-none overflow-hidden rounded-xl sm:h-[460px]" role="group" aria-label={tr('Общая 3D-модель блоков. Вращайте мышью или пальцем, приближайте колёсиком.')}>
       {blocks?.length
         ? <ClientOnly fallback={null}><Suspense fallback={<p role="status" className="p-4 text-sm text-muted-foreground">{tr('Загрузка данных…')}</p>}>{problem === null ? <Fallback3D note={flat}><Monitoring3D blocks={blocks} spinning={turning} /></Fallback3D> : flat(problem)}</Suspense></ClientOnly>
         : <p role="alert" className="p-4 text-sm text-destructive">{tr('Не удалось прочитать этажи блоков')}</p>}

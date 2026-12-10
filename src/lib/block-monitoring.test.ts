@@ -5,7 +5,7 @@ import type { Database } from '@/integrations/supabase/types';
 import { loadBlockMonitoring } from './block-monitoring.server';
 import { frameStages, monthRange, stagesAt, weightedProgress, monthlyCashflow, mapLimited, scheduleRemaining, isOverdue, periodRanges, percentChange } from './block-monitoring';
 import type { DashboardStats } from './dashboard.functions';
-import { buildScene, floorStates, plateEdges } from './monitoring-3d-model';
+import { buildScene, floorStates, pitQuads, plateEdges, preferredPit } from './monitoring-3d-model';
 import { cleanFootprint, footprintMetres } from './footprint';
 const stats: DashboardStats = { projects: 0, customers: 1, apartmentsTotal: 10, sold: 2, available: 8, revenue: 1000, paymentsSum: 400, expensesSum: 150, totalDebt: 600, warehouse: 0, workers: 0, payingCustomers: 1, payFull: 0, payInst: 1 };
 const company = '00000000-0000-0000-0000-000000000001';
@@ -194,10 +194,11 @@ test('3D of a block with a scheme follows the scheme: one plate per floor in the
  const scene = buildScene([{ id: 'a', name: 'A', floors: 4, units: 0, progress: 50, outline }]);
  assert.equal(scene.shapes.length, 1);
  assert.equal(scene.shapes[0]?.length, 6);
- // Ground slab, the foundation at the bottom of the pit, then one plate per floor.
- assert.deepEqual(scene.plates.map(plate => plate.kind), ['solid', 'solid', 'solid', 'solid', 'work', 'ghost']);
- assert.ok((scene.plates[1]?.y ?? 0) < 0);
- assert.equal(scene.solidSlabs.length, 0);
+ // Ground slab and one plate per floor; the foundation is separate pads, not another full-footprint plate.
+ assert.deepEqual(scene.plates.map(plate => plate.kind), ['solid', 'solid', 'solid', 'work', 'ghost']);
+ assert.ok(scene.plates.every(plate => plate.y >= 0));
+ assert.ok(scene.solidSlabs.length > 1);
+ assert.ok(scene.solidSlabs.every(box => box[3] <= 1.05 && box[5] <= 1.05));
  assert.ok(plateEdges(scene, 'solid').length > 0);
  const plain = buildScene([{ id: 'a', name: 'A', floors: 4, units: 0, progress: 50 }]);
  assert.equal(plain.plates.length, 0);
@@ -227,7 +228,18 @@ test('the pit is dug in the picture only when digging or the frame is recorded',
  const digging = buildScene([{ id: 'a', name: 'A', floors: 4, units: 16, progress: 0, pit: 40 }]);
  assert.equal(digging.earth.length, 4);
  assert.equal(digging.pads.length, 0);
+ assert.equal(digging.pits.length, 1);
+ assert.equal(digging.pitBottoms.length, 1);
+ const pit = digging.pits[0]!;
+ const slopes = pitQuads(pit);
+ assert.equal(slopes.length, 4);
+ assert.ok(pit.topW > pit.bottomW && pit.topD > pit.bottomD, 'the opening is wider than the bottom');
+ assert.ok(slopes.flat(2).every(Number.isFinite));
+ assert.ok(slopes.every(quad => quad[0]?.[1] === 0 && quad[2]?.[1] === -pit.depth));
+ assert.ok(digging.earth.every(box => box[4] < 0.5), 'soil caps do not leave vertical box walls inside the pit');
  assert.ok(digging.formwork.some(box => box[1] < 0), 'the foundation in work sits below ground');
+ const site = buildScene([{ id: 'built', name: 'Built', floors: 4, units: 16, progress: 80 }, { id: 'digging', name: 'Digging', floors: 4, units: 16, progress: 0, pit: 40 }]);
+ assert.equal(preferredPit(site)?.blockId, 'digging', 'pit zoom chooses the excavation not covered by a finished frame');
  const framed = buildScene([{ id: 'a', name: 'A', floors: 4, units: 16, progress: 50 }]);
  assert.equal(framed.earth.length, 4);
  assert.ok(framed.solidSlabs.some(box => box[1] < 0));

@@ -1,8 +1,10 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
-import { BufferGeometry, CanvasTexture, ExtrudeGeometry, Float32BufferAttribute, Matrix4, Shape, type InstancedMesh } from 'three';
-import { buildScene, edgePositions, plateEdges, type Block3D, type Box, type Label, type Plate, type Wall } from '@/lib/monitoring-3d-model';
+import { Focus, Maximize2 } from 'lucide-react';
+import { BufferGeometry, CanvasTexture, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, Matrix4, Shape, type InstancedMesh } from 'three';
+import { buildScene, edgePositions, pitQuads, plateEdges, preferredPit, type Block3D, type Box, type Label, type Pit, type Plate, type Wall } from '@/lib/monitoring-3d-model';
+import { useT } from '@/lib/i18n';
 
 function Boxes({ items, color, opacity = 1 }: { items: Box[]; color: string; opacity?: number }) {
   const ref = useRef<InstancedMesh>(null);
@@ -65,6 +67,21 @@ function Plates({ shapes, plates, kind, color, opacity = 1 }: { shapes: [number,
   })}</>;
 }
 
+/** Four smooth sloping faces, like the broad excavations in the reference monitoring view. */
+function PitWalls({ pit }: { pit: Pit }) {
+  const geometry = useMemo(() => {
+    const next = new BufferGeometry();
+    const positions = pitQuads(pit).flatMap(quad => [0, 1, 2, 0, 2, 3].flatMap(index => quad[index] ?? []));
+    next.setAttribute('position', new Float32BufferAttribute(positions, 3));
+    next.computeVertexNormals();
+    return next;
+  }, [pit]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  return <mesh geometry={geometry} frustumCulled={false} receiveShadow>
+    <meshStandardMaterial color="#aab69f" side={DoubleSide} roughness={1} />
+  </mesh>;
+}
+
 function Outline({ items, extra, color, opacity }: { items: Box[]; extra?: number[]; color: string; opacity: number }) {
   const geometry = useMemo(() => {
     const next = new BufferGeometry();
@@ -111,38 +128,55 @@ function Labels({ labels }: { labels: Label[] }) {
   })}</>;
 }
 
-/** Pulls the camera back on narrow canvases so every block stays in view. */
-function Fit({ distance }: { distance: number }) {
+type Controls = ComponentRef<typeof OrbitControls>;
+
+/** Fits the whole site, or moves the orbit target into the excavation so both wheel and pinch zoom inspect the pit. */
+function Fit({ distance, height, pit, controls }: { distance: number; height: number; pit: Pit | null; controls: RefObject<Controls | null> }) {
   const camera = useThree(state => state.camera);
   const aspect = useThree(state => state.size.width / Math.max(1, state.size.height));
   const invalidate = useThree(state => state.invalidate);
   useEffect(() => {
-    const reach = distance * Math.max(1.45, 1.35 / aspect);
-    camera.position.set(reach * 0.8, reach * 0.72, reach);
+    if (pit) {
+      const reach = Math.max(pit.topW, pit.topD) * 0.82 + 3;
+      const targetY = -pit.depth * 0.48;
+      camera.position.set(pit.x + reach * 0.72, targetY + reach * 0.72, pit.z + reach);
+      controls.current?.target.set(pit.x, targetY, pit.z);
+    } else {
+      const reach = distance * Math.max(1.45, 1.35 / aspect);
+      camera.position.set(reach * 0.8, reach * 0.72, reach);
+      controls.current?.target.set(0, height / 3, 0);
+    }
+    controls.current?.update();
     invalidate();
-  }, [camera, distance, aspect, invalidate]);
+  }, [camera, distance, height, pit, aspect, controls, invalidate]);
   return null;
 }
 
 /** Frame model of every block down to its pit: grey is built, translucent is still ahead, orange is in work, brick is laid walls. */
 export default function Monitoring3D({ blocks, spinning = false }: { blocks: Block3D[]; spinning?: boolean }) {
+  const { tr } = useT();
+  const [pitFocused, setPitFocused] = useState(false);
+  const controls = useRef<Controls>(null);
   const signature = JSON.stringify(blocks);
   const scene = useMemo(() => buildScene(JSON.parse(signature) as Block3D[]), [signature]);
+  const focusedPit = pitFocused ? preferredPit(scene) : null;
   const distance = Math.max(scene.spanX, scene.spanZ, scene.height) * 0.8 + 18;
   const solidEdges = useMemo(() => plateEdges(scene, 'solid'), [scene]);
   const turf = useMemo(() => scene.earth.map(([x, , z, w, , d]): Box => [x, 0.03, z, w, 0.06, d]), [scene]);
   const ghostEdges = useMemo(() => plateEdges(scene, 'ghost'), [scene]);
-  return (
-    <Canvas key={blocks.map(block => block.id).join()} frameloop={spinning ? 'always' : 'demand'} camera={{ position: [distance * 0.8, distance * 0.72, distance], fov: 30, near: 0.3, far: 6000 }} dpr={[1, 1.75]}>
-      <Fit distance={distance} />
+  return <div className="relative h-full w-full">
+    <Canvas key={blocks.map(block => block.id).join()} frameloop={spinning ? 'always' : 'demand'} camera={{ position: [distance * 0.8, distance * 0.72, distance], fov: 30, near: 0.05, far: 6000 }} dpr={[1, 1.75]}>
+      <Fit distance={distance} height={scene.height} pit={focusedPit} controls={controls} />
       <ambientLight intensity={1.5} />
       <directionalLight position={[40, 80, 30]} intensity={1.7} />
       <directionalLight position={[-40, 30, -50]} intensity={0.5} />
-      {scene.base ? <Boxes items={[scene.base]} color="#86725a" /> : null}
-      <Boxes items={scene.earth} color="#a08a6c" />
-      <Boxes items={turf} color="#a8bda4" />
-      <Boxes items={scene.pads} color="#b9cbb4" />
-      <Outline items={scene.pads} color="#8fa58b" opacity={0.8} />
+      {scene.base ? <Boxes items={[scene.base]} color="#b5beaa" /> : null}
+      <Boxes items={scene.earth} color="#c7cebb" />
+      <Boxes items={turf} color="#d9dfd1" />
+      {scene.pits.map(pit => <PitWalls key={`${pit.x}:${pit.z}`} pit={pit} />)}
+      <Boxes items={scene.pitBottoms} color="#d4d8cc" />
+      <Boxes items={scene.pads} color="#d9dfd1" />
+      <Outline items={scene.pads} color="#aab69f" opacity={0.8} />
       <Boxes items={scene.solidSlabs} color="#d3d8de" />
       <Boxes items={scene.solidFrame} color="#9ca4ae" />
       <Outline items={scene.solidSlabs} extra={solidEdges} color="#7b838d" opacity={0.55} />
@@ -156,7 +190,10 @@ export default function Monitoring3D({ blocks, spinning = false }: { blocks: Blo
       <Walls items={scene.walls} color="#c9896a" />
       <Walls items={scene.wallWork} color="#e39a2d" />
       <Labels labels={scene.labels} />
-      <OrbitControls makeDefault enablePan zoomToCursor enableDamping autoRotate={spinning} autoRotateSpeed={0.9} minDistance={1.5} maxDistance={distance * 12} maxPolarAngle={Math.PI / 2.08} target={[0, scene.height / 3, 0]} />
+      <OrbitControls ref={controls} makeDefault enablePan zoomToCursor enableDamping autoRotate={spinning} autoRotateSpeed={0.9} minDistance={0.15} maxDistance={distance * 12} maxPolarAngle={Math.PI / 1.95} zoomSpeed={1.15} />
     </Canvas>
-  );
+    {scene.pits.length ? <button type="button" data-testid="pit-zoom" aria-pressed={pitFocused} onClick={() => setPitFocused(value => !value)} className="absolute bottom-3 left-3 z-10 flex h-9 items-center gap-2 rounded-full border border-border bg-background/90 px-3 text-xs font-medium text-foreground shadow-sm transition-opacity hover:opacity-80">
+      {pitFocused ? <Maximize2 className="h-4 w-4" /> : <Focus className="h-4 w-4" />}{tr(pitFocused ? 'Общий вид' : 'Котлован')}
+    </button> : null}
+  </div>;
 }

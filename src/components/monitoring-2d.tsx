@@ -1,13 +1,24 @@
-import { useEffect, useMemo, useRef } from 'react';
-import { buildScene, type Block3D } from '@/lib/monitoring-3d-model';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Focus, Maximize2 } from 'lucide-react';
+import { buildScene, preferredPit, type Block3D } from '@/lib/monitoring-3d-model';
 import { flatScene } from '@/lib/monitoring-flat-model';
+import { useT } from '@/lib/i18n';
 
 /** The block model painted on a plain 2D canvas, for browsers whose graphics acceleration is off. Drag turns it, the wheel zooms. */
 export default function Monitoring2D({ blocks, spinning = false }: { blocks: Block3D[]; spinning?: boolean }) {
+  const { tr } = useT();
   const ref = useRef<HTMLCanvasElement>(null);
-  const view = useRef({ yaw: 0.675, pitch: 0.52, zoom: 1.2, px: 0, py: 0 });
+  const [pitFocused, setPitFocused] = useState(false);
+  const view = useRef({ yaw: 0.675, pitch: 0.52, zoom: 1.2, px: 0, py: 0, focus: null as [number, number, number] | null });
   const signature = JSON.stringify(blocks);
   const scene = useMemo(() => buildScene(JSON.parse(signature) as Block3D[]), [signature]);
+  useEffect(() => {
+    const pit = pitFocused ? preferredPit(scene) : null;
+    view.current.focus = pit ? [pit.x, -pit.depth * 0.48, pit.z] : null;
+    view.current.zoom = pit ? 1.5 : 1.2;
+    view.current.px = 0;
+    view.current.py = 0;
+  }, [scene, pitFocused]);
 
   useEffect(() => {
     const canvas = ref.current;
@@ -16,7 +27,7 @@ export default function Monitoring2D({ blocks, spinning = false }: { blocks: Blo
     let frame = 0;
     const paint = () => {
       frame = 0;
-      const { yaw, pitch, zoom, px, py } = view.current;
+      const { yaw, pitch, zoom, px, py, focus } = view.current;
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       const width = canvas.clientWidth, height = canvas.clientHeight;
       if (!width || !height) return;
@@ -27,8 +38,13 @@ export default function Monitoring2D({ blocks, spinning = false }: { blocks: Blo
       const radius = Math.hypot(scene.spanX, scene.spanZ) / 2 + 4;
       const top = -radius * Math.sin(pitch) - (scene.height + 6) * Math.cos(pitch);
       const bottom = radius * Math.sin(pitch) + 4.4 * Math.cos(pitch);
-      const scale = Math.min(width / (radius * 2), height / (bottom - top)) * 0.94 * zoom;
-      const ox = width / 2 + px, oy = height / 2 + py - ((top + bottom) / 2) * scale;
+      const scale = Math.min(width / (radius * 2), height / (bottom - top)) * 0.94 * zoom * (focus ? 1.35 : 1);
+      let ox = width / 2 + px, oy = height / 2 + py - ((top + bottom) / 2) * scale;
+      if (focus) {
+        const [fx, fy, fz] = focus;
+        ox = width / 2 + px - (fx * Math.cos(yaw) - fz * Math.sin(yaw)) * scale;
+        oy = height / 2 + py - ((fx * Math.sin(yaw) + fz * Math.cos(yaw)) * Math.sin(pitch) - fy * Math.cos(pitch)) * scale;
+      }
       const flat = flatScene(scene, yaw, pitch);
       ctx.lineJoin = 'round';
       ctx.lineWidth = 0.7;
@@ -104,7 +120,12 @@ export default function Monitoring2D({ blocks, spinning = false }: { blocks: Blo
       canvas.removeEventListener('pointercancel', up);
       canvas.removeEventListener('wheel', wheel);
     };
-  }, [scene, spinning]);
+  }, [scene, spinning, pitFocused]);
 
-  return <canvas ref={ref} data-testid="monitoring-2d" className="block h-full w-full cursor-grab active:cursor-grabbing" />;
+  return <div className="relative h-full w-full">
+    <canvas ref={ref} data-testid="monitoring-2d" className="block h-full w-full cursor-grab active:cursor-grabbing" />
+    {scene.pits.length ? <button type="button" data-testid="pit-zoom-2d" aria-pressed={pitFocused} onClick={() => setPitFocused(value => !value)} className="absolute bottom-4 left-3 z-10 flex h-9 items-center gap-2 rounded-full border border-border bg-background/90 px-3 text-xs font-medium text-foreground shadow-sm transition-opacity hover:opacity-80">
+      {pitFocused ? <Maximize2 className="h-4 w-4" /> : <Focus className="h-4 w-4" />}{tr(pitFocused ? 'Общий вид' : 'Котлован')}
+    </button> : null}
+  </div>;
 }

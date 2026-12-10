@@ -101,3 +101,5 @@
 
 ## 3D like SuControl
 - [x] Pit and foundation below ground, outer walls rising with the masonry stage, automatic turning with a stop button, deep zoom to the cursor (3D and the flat fallback); checked in a browser with sample blocks.
+- [x] Rebuilt the pit after a fresh SuControl comparison: wide sloping earthen sides instead of vertical boxes, separate footing pads and ground beams instead of a solid orange slab, and a «Котлован» focus button that chooses the least-built visible excavation. Wheel zoom, reset, the flat fallback and a 390px touch viewport were browser-checked without page errors or horizontal overflow; 23 model tests pass.
+- [ ] Deploy the redesigned pit and pit zoom on VPS — awaiting the owner's server update.
