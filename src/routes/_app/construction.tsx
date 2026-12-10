@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { StagesPanel } from '@/components/stages-panel';
+import { frameByFloor } from '@/lib/monitoring-3d-model';
 import { Construction3D } from '@/components/construction-3d';
 import { ConstructionGallery } from '@/components/construction-gallery';
 import { ZhkBlockFilter, useZhkBlockFilter } from '@/components/zhk-block-filter';
@@ -27,6 +28,8 @@ export const Route = createFileRoute('/_app/construction')({
 });
 
 const percent = (value: number) => `${value.toLocaleString('ru-RU', { maximumFractionDigits: 1 })}%`;
+/** The stage that stands for the poured frame; its row opens into the floors. */
+const FRAME_STAGE = /монолит|каркас|бетон|скелет/i;
 const eyebrow = 'text-[11px] font-bold uppercase tracking-[0.14em] text-primary';
 
 /** Progress ring with a ticked outer rim. */
@@ -84,6 +87,24 @@ function ConstructionPage() {
     const list = stagesOf(p.id).map(s => ({ id: s.id, project_id: s.project_id, name: s.name, progress: s.progress, weight: Number(s.weight ?? 1), updated_at: '' }));
     return { id: p.id, name: p.name, floors: floors[p.id] ?? 0, units: 0, outline: site.data?.outlines?.[p.id] ?? null, progress: weightedProgress(frameStages(list)), pit: stageShare(list, PIT_STAGES), walls: stageShare(list, WALL_STAGES), marks: marked[p.id] ?? savedMarks?.[p.id] ?? null };
   }) : null;
+  // The poured frame floor by floor, from the same model the picture is drawn from.
+  const frameFloors = (id: string) => {
+    const model = models?.find(item => item.id === id);
+    const floors = model ? frameByFloor(model) : [];
+    if (!floors.length) return null;
+    const ready = floors.filter(floor => floor.total > 0 && floor.done === floor.total).length;
+    return <details className="mt-1 rounded-md bg-muted/40 px-2 py-1" data-testid="frame-floors">
+      <summary className="cursor-pointer select-none text-[11px] leading-4 text-muted-foreground">{tr('По этажам')}: <strong className="tabular-nums text-foreground">{ready} / {floors.length}</strong></summary>
+      <ul className="mt-1 space-y-0.5">{floors.map((floor, i) => {
+        const share = floor.total ? floor.done / floor.total * 100 : 0;
+        return <li key={i} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 text-[11px] leading-4">
+          <span className="tabular-nums text-muted-foreground">{i + 1} {tr('этаж')}</span>
+          <span className="h-0.5 overflow-hidden rounded-full bg-primary/15"><span className="block h-full rounded-full bg-primary" style={{ width: `${share}%` }} /></span>
+          <strong className="tabular-nums text-primary">{percent(share)}</strong>
+        </li>;
+      })}</ul>
+    </details>;
+  };
   const money = site.data?.expenses ? siteMoney(site.data.expenses, visible.map(p => p.id)) : null;
   const spent = new Map(money?.blocks.map(b => [b.id, b.amount]));
   const stock = (site.data?.stock ?? null)?.map(item => ({ ...item, value: Number(item.quantity) * Number(item.unit_price) })).filter(item => item.value > 0).sort((a, b) => b.value - a.value) ?? null;
@@ -130,10 +151,12 @@ function ConstructionPage() {
               {list.length ? <ul className="mt-1 space-y-1">{list.map(s => <li key={s.id}>
                 <div className="flex items-baseline justify-between gap-2 text-xs leading-4"><span className="min-w-0 break-words">{s.name}</span><strong className="shrink-0 font-bold tabular-nums text-primary">{percent(Math.min(100, Math.max(0, Number(s.progress) || 0)))}</strong></div>
                 <div className="mt-0.5 h-0.5 overflow-hidden rounded-full bg-primary/15"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, Math.max(0, Number(s.progress) || 0))}%` }} /></div>
+                {s.id === list.find(item => FRAME_STAGE.test(item.name))?.id ? frameFloors(p.id) : null}
               </li>)}</ul> : <>
                 <ul className="mt-1 space-y-1" data-testid="default-stages">{DEFAULT_STAGES.map(name => <li key={name}>
                   <div className="flex items-baseline justify-between gap-2 text-xs leading-4"><span className="min-w-0 break-words">{name}</span><strong className="shrink-0 font-bold tabular-nums text-primary">0%</strong></div>
                   <div className="mt-0.5 h-0.5 rounded-full bg-primary/15" />
+                  {FRAME_STAGE.test(name) ? frameFloors(p.id) : null}
                 </li>)}</ul>
                 <p className="mt-2 text-[11px] text-muted-foreground">{tr('Этапы ещё не созданы — добавьте их кнопкой «Изменить этапы».')}</p>
               </>}

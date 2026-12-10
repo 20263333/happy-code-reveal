@@ -239,6 +239,18 @@ export function buildScene(blocks: Block3D[]): Scene3D {
   return scene;
 }
 
+/** Poured share of the frame of every floor of one block, bottom floor first: pieces poured and pieces in all. */
+export function frameByFloor(block: Block3D): { done: number; total: number }[] {
+  const floors = Array.from({ length: Math.max(0, block.floors) }, () => ({ done: 0, total: 0 }));
+  for (const part of buildScene([block]).frameParts) {
+    const floor = floors[Number(part.id.slice(part.id.indexOf('|') + 1).split(':')[0])];
+    if (!floor) continue;
+    floor.total++;
+    if (part.done) floor.done++;
+  }
+  return floors;
+}
+
 /** What to save when a wall or a frame piece is clicked: the first hand-made mark of a kind also keeps what the percent had already built. */
 export function markRequest(scene: Scene3D, blocks: Block3D[], id: string): MarkRequest | null {
   const cut = id.indexOf('|');

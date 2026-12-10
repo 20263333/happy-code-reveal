@@ -427,3 +427,13 @@ test('poured frame pieces are marked floor by floor and replace the frame percen
  assert.ok(picks('frame').has('a|3:p') && picks('frame').has('a|0:m0'));
  assert.ok(!picks('walls').has('a|3:p'));
 });
+
+test('the frame of a block is reported floor by floor for the block card', async () => {
+ const { frameByFloor } = await import('./monitoring-3d-model');
+ const floors = frameByFloor({ id: 'a', name: 'A', floors: 4, units: 16, progress: 50 });
+ assert.equal(floors.length, 4);
+ assert.ok(floors[0]!.done === floors[0]!.total && floors[1]!.done === floors[1]!.total, 'the two lower floors are fully poured');
+ assert.equal(floors[3]!.done, 0);
+ const marked = frameByFloor({ id: 'a', name: 'A', floors: 4, units: 16, progress: 50, marks: { '3:p': '2026-12-11' } });
+ assert.deepEqual(marked.map(floor => floor.done), [0, 0, 0, 1], 'by hand only the marked plate of the top floor counts');
+});
