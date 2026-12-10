@@ -34,18 +34,18 @@ export function flatScene(scene: Scene3D, yaw: number, pitch: number): FlatScene
     faces.push({ points: [at(x0, y1, z0), at(x1, y1, z0), at(x1, y1, z1), at(x0, y1, z1)], color: look?.top ?? color, opacity, line });
     items.push({ group: group(x, z), level: look?.level ?? y0, depth: depth(x, y, z), faces });
   };
-  // The layer under the plots is the bottom of every pit and is painted first.
-  const ground = scene.base ? (box(scene.base, '#b5beaa', 1, null), items.pop()?.faces ?? []) : [];
   // Soil behind a pit is painted before what stands in the pit and soil in front of it after, so the pit reads as a hole.
   for (const item of scene.earth) {
     const centre = scene.centres[group(item[0], item[2])];
     const far = !centre || depth(item[0], 0, item[2]) <= depth(centre[0], 0, centre[1]);
-    box(item, '#c7cebb', 1, null, true, { top: '#d9dfd1', level: far ? -100 : -0.5 });
+    box(item, '#a9b9a5', 1, null, true, { top: '#a9b9a5', level: far ? -100 : -0.5 });
   }
-  for (const item of scene.pitBottoms) box(item, '#d4d8cc', 1, null, false, { top: '#d4d8cc', level: -3.1 });
+  for (const item of scene.pitBottoms) box(item, '#f1ede3', 1, null, false, { top: '#f1ede3', level: -3.2 });
   for (const pit of scene.pits) for (const quad of pitQuads(pit)) {
     const centre = quad.reduce((sum, point) => [sum[0] + point[0] / 4, sum[1] + point[1] / 4, sum[2] + point[2] / 4], [0, 0, 0]);
-    items.push({ group: group(centre[0], centre[2]), level: -pit.depth + 0.15, depth: depth(centre[0], centre[1], centre[2]), faces: [{ points: quad.map(([x, y, z]) => at(x, y, z)), color: '#aab69f', opacity: 1, line: null }] });
+    // Seen from above only the far sides of the tub show; the near ones are under the ground plate.
+    if (depth(centre[0], 0, centre[2]) > depth(pit.x, 0, pit.z)) continue;
+    items.push({ group: group(centre[0], centre[2]), level: -pit.depth + 0.15, depth: depth(centre[0], centre[1], centre[2]), faces: [{ points: quad.map(([x, y, z]) => at(x, y, z)), color: '#e2ddd0', opacity: 1, line: '#c9c3b4' }] });
   }
   for (const item of scene.pads) box(item, '#d9dfd1', 1, '#aab69f', false, { top: '#d9dfd1', level: -99 });
   for (const item of scene.solidSlabs) box(item, '#d3d8de', 1, '#7b838d');
@@ -71,7 +71,7 @@ export function flatScene(scene: Scene3D, yaw: number, pitch: number): FlatScene
   const order = scene.centres.map(([x, z]) => depth(x, 0, z));
   items.sort((a, b) => (order[a.group] ?? 0) - (order[b.group] ?? 0) || a.level - b.level || a.depth - b.depth);
   return {
-    faces: [...ground, ...items.flatMap(item => item.faces)],
+    faces: items.flatMap(item => item.faces),
     labels: scene.labels.map(label => { const [x, y] = at(label.x, label.y, label.z); return { text: label.text, x, y, size: label.size }; }),
   };
 }

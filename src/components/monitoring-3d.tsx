@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
-import { Focus, Maximize2 } from 'lucide-react';
-import { BufferGeometry, CanvasTexture, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, Matrix4, Shape, type InstancedMesh } from 'three';
+import { ArrowDownToLine, Focus, Maximize2 } from 'lucide-react';
+import { BufferGeometry, CanvasTexture, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, Matrix4, Shape, Vector3, type Camera, type InstancedMesh } from 'three';
 import { buildScene, edgePositions, pitQuads, plateEdges, preferredPit, type Block3D, type Box, type Label, type Pit, type Plate, type Wall } from '@/lib/monitoring-3d-model';
 import { useT } from '@/lib/i18n';
 
@@ -67,7 +67,7 @@ function Plates({ shapes, plates, kind, color, opacity = 1 }: { shapes: [number,
   })}</>;
 }
 
-/** Four smooth sloping faces, like the broad excavations in the reference monitoring view. */
+/** The light, see-through sides of the tub under the ground opening, readable from above and from below. */
 function PitWalls({ pit }: { pit: Pit }) {
   const geometry = useMemo(() => {
     const next = new BufferGeometry();
@@ -77,8 +77,8 @@ function PitWalls({ pit }: { pit: Pit }) {
     return next;
   }, [pit]);
   useEffect(() => () => geometry.dispose(), [geometry]);
-  return <mesh geometry={geometry} frustumCulled={false} receiveShadow>
-    <meshStandardMaterial color="#aab69f" side={DoubleSide} roughness={1} />
+  return <mesh geometry={geometry} frustumCulled={false}>
+    <meshStandardMaterial color="#ebe6da" side={DoubleSide} roughness={1} transparent opacity={0.55} depthWrite={false} />
   </mesh>;
 }
 
@@ -130,16 +130,28 @@ function Labels({ labels }: { labels: Label[] }) {
 
 type Controls = ComponentRef<typeof OrbitControls>;
 
-/** Fits the whole site, or moves the orbit target into the excavation so both wheel and pinch zoom inspect the pit. */
-function Fit({ distance, height, pit, controls }: { distance: number; height: number; pit: Pit | null; controls: RefObject<Controls | null> }) {
+type Rig = { camera: Camera; invalidate: () => void };
+/** Shortest orbit radius the wheel leaves: below it the wheel keeps flying forward instead of slowing to a stop. */
+const NEAR = 5;
+
+/** Hands the camera to the wheel handler that lives outside the canvas. */
+function RigLink({ rig }: { rig: RefObject<Rig | null> }) {
+  const camera = useThree(state => state.camera);
+  const invalidate = useThree(state => state.invalidate);
+  useEffect(() => { rig.current = { camera, invalidate }; return () => { rig.current = null; }; }, [camera, invalidate, rig]);
+  return null;
+}
+
+/** Fits the whole site, or looks into the excavation from above or from underneath. */
+function Fit({ distance, height, pit, below, controls }: { distance: number; height: number; pit: Pit | null; below: boolean; controls: RefObject<Controls | null> }) {
   const camera = useThree(state => state.camera);
   const aspect = useThree(state => state.size.width / Math.max(1, state.size.height));
   const invalidate = useThree(state => state.invalidate);
   useEffect(() => {
     if (pit) {
-      const reach = Math.max(pit.topW, pit.topD) * 0.82 + 3;
-      const targetY = -pit.depth * 0.48;
-      camera.position.set(pit.x + reach * 0.72, targetY + reach * 0.72, pit.z + reach);
+      const reach = Math.max(pit.topW, pit.topD) * Math.max(1.45, 1.3 / aspect) + 4;
+      const targetY = below ? -pit.depth : -pit.depth / 2;
+      camera.position.set(pit.x + reach * 0.55, targetY + reach * (below ? -0.75 : 0.8), pit.z + reach * 0.8);
       controls.current?.target.set(pit.x, targetY, pit.z);
     } else {
       const reach = distance * Math.max(1.45, 1.35 / aspect);
@@ -148,33 +160,69 @@ function Fit({ distance, height, pit, controls }: { distance: number; height: nu
     }
     controls.current?.update();
     invalidate();
-  }, [camera, distance, height, pit, aspect, controls, invalidate]);
+  }, [camera, distance, height, pit, below, aspect, controls, invalidate]);
   return null;
 }
 
 /** Frame model of every block down to its pit: grey is built, translucent is still ahead, orange is in work, brick is laid walls. */
 export default function Monitoring3D({ blocks, spinning = false }: { blocks: Block3D[]; spinning?: boolean }) {
   const { tr } = useT();
-  const [pitFocused, setPitFocused] = useState(false);
+  /** 0 is the whole site, 1 the pit from above, 2 the pit from underneath. */
+  const [pitView, setPitView] = useState(0);
   const controls = useRef<Controls>(null);
+  const rig = useRef<Rig | null>(null);
+  const frame = useRef<HTMLDivElement>(null);
   const signature = JSON.stringify(blocks);
   const scene = useMemo(() => buildScene(JSON.parse(signature) as Block3D[]), [signature]);
-  const focusedPit = pitFocused ? preferredPit(scene) : null;
+  const focusedPit = pitView ? preferredPit(scene) : null;
   const distance = Math.max(scene.spanX, scene.spanZ, scene.height) * 0.8 + 18;
   const solidEdges = useMemo(() => plateEdges(scene, 'solid'), [scene]);
-  const turf = useMemo(() => scene.earth.map(([x, , z, w, , d]): Box => [x, 0.03, z, w, 0.06, d]), [scene]);
   const ghostEdges = useMemo(() => plateEdges(scene, 'ghost'), [scene]);
-  return <div className="relative h-full w-full">
+  const farthest = distance * 12;
+  useEffect(() => {
+    const element = frame.current;
+    if (!element) return;
+    // The wheel moves the camera along the line under the cursor and never stalls: close up it keeps a steady step,
+    // so one can fly down into the pit, through the ground and out underneath.
+    const wheel = (event: WheelEvent) => {
+      const orbit = controls.current, link = rig.current;
+      if (!orbit || !link) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const { camera } = link;
+      const rect = element.getBoundingClientRect();
+      const step = Math.max(-240, Math.min(240, event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY));
+      const k = 1 - Math.exp(-Math.abs(step) * 0.0016);
+      const ray = new Vector3(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1, 0.5).unproject(camera).sub(camera.position).normalize();
+      const look = new Vector3().subVectors(orbit.target, camera.position);
+      const radius = look.length();
+      look.normalize();
+      let next = radius;
+      if (step < 0) {
+        camera.position.addScaledVector(ray, Math.max(radius, NEAR) * k);
+        next = Math.max(NEAR, radius * (1 - k));
+      } else {
+        next = Math.min(farthest, radius / (1 - k));
+        camera.position.addScaledVector(ray, radius - next);
+      }
+      orbit.target.copy(camera.position).addScaledVector(look, next);
+      orbit.update();
+      link.invalidate();
+    };
+    element.addEventListener('wheel', wheel, { capture: true, passive: false });
+    return () => element.removeEventListener('wheel', wheel, { capture: true });
+  }, [farthest]);
+  return <div ref={frame} className="relative h-full w-full">
     <Canvas key={blocks.map(block => block.id).join()} frameloop={spinning ? 'always' : 'demand'} camera={{ position: [distance * 0.8, distance * 0.72, distance], fov: 30, near: 0.05, far: 6000 }} dpr={[1, 1.75]}>
-      <Fit distance={distance} height={scene.height} pit={focusedPit} controls={controls} />
+      <RigLink rig={rig} />
+      <Fit distance={distance} height={scene.height} pit={focusedPit} below={pitView === 2} controls={controls} />
       <ambientLight intensity={1.5} />
       <directionalLight position={[40, 80, 30]} intensity={1.7} />
       <directionalLight position={[-40, 30, -50]} intensity={0.5} />
-      {scene.base ? <Boxes items={[scene.base]} color="#b5beaa" /> : null}
-      <Boxes items={scene.earth} color="#c7cebb" />
-      <Boxes items={turf} color="#d9dfd1" />
+      <Boxes items={scene.earth} color="#a9b9a5" />
+      <Outline items={scene.plots} color="#7f8e7b" opacity={0.55} />
       {scene.pits.map(pit => <PitWalls key={`${pit.x}:${pit.z}`} pit={pit} />)}
-      <Boxes items={scene.pitBottoms} color="#d4d8cc" />
+      <Boxes items={scene.pitBottoms} color="#f1ede3" opacity={0.7} />
       <Boxes items={scene.pads} color="#d9dfd1" />
       <Outline items={scene.pads} color="#aab69f" opacity={0.8} />
       <Boxes items={scene.solidSlabs} color="#d3d8de" />
@@ -190,10 +238,10 @@ export default function Monitoring3D({ blocks, spinning = false }: { blocks: Blo
       <Walls items={scene.walls} color="#c9896a" />
       <Walls items={scene.wallWork} color="#e39a2d" />
       <Labels labels={scene.labels} />
-      <OrbitControls ref={controls} makeDefault enablePan zoomToCursor enableDamping autoRotate={spinning} autoRotateSpeed={0.9} minDistance={0.15} maxDistance={distance * 12} maxPolarAngle={Math.PI / 1.95} zoomSpeed={1.15} />
+      <OrbitControls ref={controls} makeDefault enablePan enableDamping autoRotate={spinning} autoRotateSpeed={0.9} minDistance={1} maxDistance={farthest} />
     </Canvas>
-    {scene.pits.length ? <button type="button" data-testid="pit-zoom" aria-pressed={pitFocused} onClick={() => setPitFocused(value => !value)} className="absolute bottom-3 left-3 z-10 flex h-9 items-center gap-2 rounded-full border border-border bg-background/90 px-3 text-xs font-medium text-foreground shadow-sm transition-opacity hover:opacity-80">
-      {pitFocused ? <Maximize2 className="h-4 w-4" /> : <Focus className="h-4 w-4" />}{tr(pitFocused ? 'Общий вид' : 'Котлован')}
+    {scene.pits.length ? <button type="button" data-testid="pit-zoom" onClick={() => setPitView(value => (value + 1) % 3)} className="absolute bottom-3 left-3 z-10 flex h-9 items-center gap-2 rounded-full border border-border bg-background/90 px-3 text-xs font-medium text-foreground shadow-sm transition-opacity hover:opacity-80">
+      {pitView === 0 ? <Focus className="h-4 w-4" /> : pitView === 1 ? <ArrowDownToLine className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}{tr(pitView === 0 ? 'Котлован' : pitView === 1 ? 'Котлован снизу' : 'Общий вид')}
     </button> : null}
   </div>;
 }

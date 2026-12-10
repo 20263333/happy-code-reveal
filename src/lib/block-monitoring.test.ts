@@ -233,10 +233,10 @@ test('the pit is dug in the picture only when digging or the frame is recorded',
  const pit = digging.pits[0]!;
  const slopes = pitQuads(pit);
  assert.equal(slopes.length, 4);
- assert.ok(pit.topW > pit.bottomW && pit.topD > pit.bottomD, 'the opening is wider than the bottom');
+ assert.ok(pit.topW === pit.bottomW && pit.topD === pit.bottomD, 'the pit is a straight-sided tub under the opening');
  assert.ok(slopes.flat(2).every(Number.isFinite));
  assert.ok(slopes.every(quad => quad[0]?.[1] === 0 && quad[2]?.[1] === -pit.depth));
- assert.ok(digging.earth.every(box => box[4] < 0.5), 'soil caps do not leave vertical box walls inside the pit');
+ assert.ok([...digging.earth, ...digging.pitBottoms].every(box => box[4] < 0.2), 'only a thin ground plate and pit floor: nothing solid hides the pit from below');
  assert.ok(digging.formwork.some(box => box[1] < 0), 'the foundation in work sits below ground');
  const site = buildScene([{ id: 'built', name: 'Built', floors: 4, units: 16, progress: 80 }, { id: 'digging', name: 'Digging', floors: 4, units: 16, progress: 0, pit: 40 }]);
  assert.equal(preferredPit(site)?.blockId, 'digging', 'pit zoom chooses the excavation not covered by a finished frame');
