@@ -41,15 +41,13 @@ export function flatScene(scene: Scene3D, yaw: number, pitch: number): FlatScene
   for (const item of scene.earth) {
     const centre = scene.centres[group(item[0], item[2])];
     const far = !centre || depth(item[0], 0, item[2]) <= depth(centre[0], 0, centre[1]);
-    box(item, '#a9b9a5', 1, null, true, { top: '#a9b9a5', level: far && !under ? -100 : -0.5 });
+    box(item, '#6f7463', 1, null, true, { top: '#6f7463', level: far && !under ? -100 : -0.5 });
   }
-  // Only the inner faces of a pit are drawn: from above its floor and far sides, from underneath nothing, so the foundation shows.
-  if (!under) for (const pit of scene.pits) pitQuads(pit).forEach((quad, i) => {
-    const centre = quad.reduce((sum, point) => [sum[0] + point[0] / 4, sum[1] + point[1] / 4, sum[2] + point[2] / 4], [0, 0, 0]);
-    const floor = i === 4;
-    if (!floor && depth(centre[0], 0, centre[2]) > depth(pit.x, 0, pit.z)) return;
-    items.push({ group: group(pit.x, pit.z), level: floor ? -pit.depth - 0.2 : -pit.depth - 0.1, depth: depth(centre[0], centre[1], centre[2]), faces: [{ points: quad.map(([x, y, z]) => at(x, y, z)), color: floor ? '#806e52' : shade('#b89f76', i % 2 ? 0.9 : 1), opacity: 1, line: floor ? null : '#8f7a58' }] });
-  });
+  // The pit has no drawn sides: only the dark slab at its floor, painted from above; from underneath the foundation shows.
+  if (!under) for (const pit of scene.pits) {
+    const quad = pitQuads(pit)[4];
+    if (quad) items.push({ group: group(pit.x, pit.z), level: -pit.depth - 0.2, depth: depth(pit.x, -pit.depth, pit.z), faces: [{ points: quad.map(([x, y, z]) => at(x, y, z)), color: '#5d605a', opacity: 1, line: null }] });
+  }
   // A plot marking lies on top of the ground, so it cannot be seen from underneath.
   if (!under) for (const item of scene.pads) box(item, '#d9dfd1', 1, '#aab69f', false, { top: '#d9dfd1', level: -99 });
   for (const item of scene.solidSlabs) box(item, '#d3d8de', 1, '#7b838d');
@@ -74,7 +72,7 @@ export function flatScene(scene: Scene3D, yaw: number, pitch: number): FlatScene
   }
   for (const wall of scene.basementWalls) {
     const mx = (wall.ax + wall.bx) / 2, mz = (wall.az + wall.bz) / 2;
-    items.push({ group: group(mx, mz), level: wall.y, depth: depth(mx, wall.y + wall.h / 2, mz), faces: [{ points: [at(wall.ax, wall.y, wall.az), at(wall.bx, wall.y, wall.bz), at(wall.bx, wall.y + wall.h, wall.bz), at(wall.ax, wall.y + wall.h, wall.az)], color: wall.kind === 'solid' ? '#9ca4ae' : '#cdb893', opacity: wall.kind === 'solid' ? 0.55 : 0.18, line: '#7b838d' }] });
+    items.push({ group: group(mx, mz), level: wall.y, depth: depth(mx, wall.y + wall.h / 2, mz), faces: [{ points: [at(wall.ax, wall.y, wall.az), at(wall.bx, wall.y, wall.bz), at(wall.bx, wall.y + wall.h, wall.bz), at(wall.ax, wall.y + wall.h, wall.az)], color: wall.kind === 'solid' ? '#c3c8ce' : '#cdb893', opacity: wall.kind === 'solid' ? 1 : 0.18, line: wall.kind === 'solid' ? '#7b838d' : null }] });
   }
   const order = scene.centres.map(([x, z]) => depth(x, 0, z));
   // From above the lowest parts are painted first; from underneath the highest.

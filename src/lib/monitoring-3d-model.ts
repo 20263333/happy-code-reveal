@@ -25,7 +25,18 @@ export type Scene3D = {
   walls: Wall[]; wallWork: Wall[];
   /** Basement retaining walls follow the same outline as the floors; future walls remain translucent. */
   basementWalls: (Wall & { kind: 'solid' | 'ghost' })[];
+  /** Separate walls laid so far and walls in all, counted only for blocks that have a masonry stage. */
+  wallsDone: number; wallsTotal: number;
 };
+/** One wall on the plan between two points; an outer one has a window opening. */
+type Seg = { a: [number, number]; b: [number, number]; open: boolean };
+const around = (ring: [number, number][]): Seg[] => ring.flatMap((a, i) => { const b = ring[(i + 1) % ring.length]; return b ? [{ a, b, open: true }] : []; });
+/** A wall with a window: sill, lintel and a pier at each end. */
+function windowed(side: { ax: number; az: number; bx: number; bz: number }, y: number, h: number): Wall[] {
+  const dx = side.bx - side.ax, dz = side.bz - side.az;
+  const pier = (from: number, to: number): Wall => ({ ax: side.ax + dx * from, az: side.az + dz * from, bx: side.ax + dx * to, bz: side.az + dz * to, y: y + 0.9, h: h - 1.35 });
+  return [{ ...side, y, h: 0.9 }, { ...side, y: y + h - 0.45, h: 0.45 }, pier(0, 0.22), pier(0.78, 1)];
+}
 
 const FLOOR = 3;
 const SLAB = 0.24;
@@ -48,7 +59,7 @@ export function floorStates(floors: number, progress: number | null): { built: n
 
 /** Procedural frame of every block: slabs, columns and core walls per real floor, split into built, in-work and future parts. */
 export function buildScene(blocks: Block3D[]): Scene3D {
-  const scene: Scene3D = { solidSlabs: [], solidFrame: [], ghostSlabs: [], ghostFrame: [], formwork: [], pads: [], labels: [], spanX: 0, spanZ: 0, height: 0, shapes: [], plates: [], earth: [], plots: [], pits: [], pitBottoms: [], centres: [], walls: [], wallWork: [], basementWalls: [] };
+  const scene: Scene3D = { solidSlabs: [], solidFrame: [], ghostSlabs: [], ghostFrame: [], formwork: [], pads: [], labels: [], spanX: 0, spanZ: 0, height: 0, shapes: [], plates: [], earth: [], plots: [], pits: [], pitBottoms: [], centres: [], walls: [], wallWork: [], basementWalls: [], wallsDone: 0, wallsTotal: 0 };
   const sized = blocks.map(block => {
     const perFloor = block.floors > 0 && block.units > 0 ? Math.ceil(block.units / block.floors) : 6;
     const bays = Math.max(3, Math.min(9, Math.ceil(perFloor / 2) + 1));
@@ -72,15 +83,15 @@ export function buildScene(blocks: Block3D[]): Scene3D {
     // Every block with floors stands in its pit; the foundation in it is solid, in work or still ahead by the records.
     const dug = block.floors > 0;
     const footing = started || share(block.pit) >= 1 ? 'solid' : share(block.pit) > 0 ? 'work' : 'ghost';
-    const holeW = width + 9, holeD = depth + 9, floorW = width + 2.6, floorD = depth + 2.6;
+    const holeW = width + 8, holeD = depth + 8, floorW = width + 3.6, floorD = depth + 3.6;
     scene.centres.push([x, z]);
     scene.plots.push([x, 0, z, cellX, 0.02, cellZ]);
     if (dug) {
       const sz = (cellZ - holeD) / 2, sx = (cellX - holeW) / 2;
-      // The ground is one thin plate with an opening over the pit; the pit slopes down from it to a smaller floor.
+      // The ground is one thin plate with an opening over the pit; a dark slab wider than the building lies at the pit floor.
       for (const side of [-1, 1]) scene.earth.push([x, -GROUND / 2, z + side * (holeD + sz) / 2, cellX, GROUND, sz], [x + side * (holeW + sx) / 2, -GROUND / 2, z, sx, GROUND, holeD]);
       scene.pits.push({ blockId: block.id, frame: share(block.progress), x, z, topW: holeW, topD: holeD, bottomW: floorW, bottomD: floorD, depth: PIT });
-      scene.pitBottoms.push([x, -PIT - 0.04, z, floorW, 0.08, floorD]);
+      scene.pitBottoms.push([x, -PIT - 0.15, z, floorW, 0.3, floorD]);
     } else {
       scene.earth.push([x, -GROUND / 2, z, cellX, GROUND, cellZ]);
       scene.pads.push([x, 0.08, z, width + 7, 0.04, depth + 8]);
@@ -88,13 +99,10 @@ export function buildScene(blocks: Block3D[]): Scene3D {
     const below = PIT - FOOT + 0.05;
     const basement = (posts: [number, number][]) => { if (dug) for (const [px, pz] of posts) (started ? scene.solidFrame : scene.ghostFrame).push([x + px, -PIT + FOOT + below / 2, z + pz, 0.45, below, 0.45]); };
     const basementFloor = -PIT + FOOT;
+    // The basement is a storey of its own: a wall with a window between every two columns.
     const basementShell = (ring: [number, number][]) => {
       if (!dug) return;
-      ring.forEach(([ax, az], i) => {
-        const next = ring[(i + 1) % ring.length];
-        if (!next) return;
-        scene.basementWalls.push({ ax: x + ax, az: z + az, bx: x + next[0], bz: z + next[1], y: basementFloor + SLAB, h: -basementFloor - SLAB + 0.05, kind: started ? 'solid' : 'ghost' });
-      });
+      for (const { a, b } of around(ring)) for (const piece of windowed({ ax: x + a[0], az: z + a[1], bx: x + b[0], bz: z + b[1] }, basementFloor + SLAB, -basementFloor - SLAB + 0.05)) scene.basementWalls.push({ ...piece, kind: started ? 'solid' : 'ghost' });
       scene.labels.push({ text: 'Подвал', x: x - width / 2 - 1.3, y: basementFloor / 2, z: z + depth / 2 + 1.3, size: 1.25 });
     };
     // Separate pads and ground beams read as a real foundation; no giant orange rectangle fills the excavation.
@@ -103,17 +111,18 @@ export function buildScene(blocks: Block3D[]): Scene3D {
       const boxes = footing === 'solid' ? scene.solidSlabs : footing === 'work' ? scene.formwork : scene.ghostSlabs;
       for (const [px, pz] of posts) boxes.push([x + px, -PIT + FOOT / 2, z + pz, 1.05, FOOT, 1.05]);
     };
-    // Outer walls go up floor by floor and, on the floor in work, piece by piece around the building.
+    // Walls go up floor by floor and, on the floor in work, wall by wall: first around the building, then inside it.
     const laid = block.walls == null ? null : floorStates(block.floors, block.walls);
     const part = block.walls == null ? 0 : block.floors * share(block.walls) - (laid?.built ?? 0);
-    const lay = (ring: [number, number][], floor: number, base: number) => {
+    const lay = (segs: Seg[], floor: number, base: number) => {
       if (!laid) return;
-      const done = floor < laid.built ? ring.length : floor === laid.active ? Math.round(part * ring.length) : -1;
-      ring.forEach(([ax, az], i) => {
-        const next = ring[(i + 1) % ring.length];
-        if (!next || i > done || (i === done && floor !== laid.active)) return;
-        const side = { ax: x + ax, az: z + az, bx: x + next[0], bz: z + next[1] };
-        (i < done ? scene.walls : scene.wallWork).push({ ...side, y: base, h: 1 }, { ...side, y: base + wall - 0.5, h: 0.5 });
+      scene.wallsTotal += segs.length;
+      const done = floor < laid.built ? segs.length : floor === laid.active ? Math.round(part * segs.length) : -1;
+      segs.forEach((seg, i) => {
+        if (i > done || (i === done && floor !== laid.active)) return;
+        const side = { ax: x + seg.a[0], az: z + seg.a[1], bx: x + seg.b[0], bz: z + seg.b[1] };
+        if (i < done) scene.wallsDone++;
+        (i < done ? scene.walls : scene.wallWork).push(...(seg.open ? windowed(side, base, wall) : [{ ...side, y: base, h: wall }]));
       });
     };
     if (outline) {
@@ -130,7 +139,8 @@ export function buildScene(blocks: Block3D[]): Scene3D {
       for (let gx = -width / 2 + BAY; gx < width / 2; gx += BAY * 1.3) for (let gz = -depth / 2 + BAY; gz < depth / 2; gz += BAY * 1.3) if (insidePolygon(outline, gx, gz)) posts.push([gx, gz]);
       scene.plates.push({ shape, x, z, y: 0.05, h: SLAB, kind: started ? 'solid' : 'ghost' });
       if (dug) scene.plates.push({ shape, x, z, y: basementFloor, h: SLAB, kind: started ? 'solid' : 'ghost' });
-      basementShell(outline);
+      basementShell(ring);
+      const segs = around(ring);
       foundation(posts);
       basement(posts);
       for (let floor = 0; floor < block.floors; floor++) {
@@ -140,7 +150,7 @@ export function buildScene(blocks: Block3D[]): Scene3D {
         scene.plates.push({ shape, x, z, y: base + wall, h: working ? 0.18 : SLAB, kind: working ? 'work' : solid ? 'solid' : 'ghost' });
         const frame = solid || working ? scene.solidFrame : scene.ghostFrame;
         for (const [px, pz] of posts) frame.push([x + px, base + wall / 2, z + pz, 0.45, wall, 0.45]);
-        lay(ring, floor, base);
+        lay(segs, floor, base);
         scene.labels.push({ text: String(floor + 1), x: x - width / 2 - 1.3, y: base + wall / 2, z: z + depth / 2 + 1.3, size: 1.25 });
       }
       const top = block.floors * FLOOR + SLAB;
@@ -150,7 +160,6 @@ export function buildScene(blocks: Block3D[]): Scene3D {
     }
     (started ? scene.solidSlabs : scene.ghostSlabs).push([x, SLAB / 2 + 0.05, z, width + 1.2, SLAB, DEPTH + 1.2]);
     if (dug) (started ? scene.solidSlabs : scene.ghostSlabs).push([x, basementFloor + SLAB / 2, z, width, SLAB, depth]);
-    basementShell([[-width / 2, -depth / 2], [width / 2, -depth / 2], [width / 2, depth / 2], [-width / 2, depth / 2]]);
     const grid: [number, number][] = [];
     for (let bay = 0; bay <= bays; bay++) for (const row of ROWS) grid.push([-width / 2 + bay * BAY, row]);
     foundation(grid);
@@ -166,6 +175,11 @@ export function buildScene(blocks: Block3D[]): Scene3D {
     ring.push([width / 2, -edge], [width / 2, -1.6], [width / 2, 1.6]);
     for (let bay = 0; bay < bays; bay++) ring.push([width / 2 - bay * BAY, edge]);
     ring.push([-width / 2, edge], [-width / 2, 1.6], [-width / 2, -1.6]);
+    basementShell(ring);
+    // Inside: the corridor walls of every bay, then the walls between neighbouring flats.
+    const segs = around(ring);
+    for (let bay = 0; bay < bays; bay++) for (const row of [-1.6, 1.6]) segs.push({ a: [-width / 2 + bay * BAY, row], b: [-width / 2 + (bay + 1) * BAY, row], open: false });
+    for (let bay = 1; bay < bays; bay++) for (const side of [-1, 1]) segs.push({ a: [-width / 2 + bay * BAY, side * 1.6], b: [-width / 2 + bay * BAY, side * edge], open: false });
     for (let floor = 0; floor < block.floors; floor++) {
       const base = floor * FLOOR + SLAB + 0.05;
       const mid = base + wall / 2;
@@ -187,7 +201,7 @@ export function buildScene(blocks: Block3D[]): Scene3D {
         core.push([x + centre - 1.6, mid, z, 0.26, wall, 3.2], [x + centre + 1.6, mid, z, 0.26, wall, 3.2], [x + centre, mid, z - 1.6, 3.2, wall, 0.26]);
       }
       for (const side of [-1, 1]) frame.push([x + side * (width / 2), mid, z, 0.26, wall, 3.6]);
-      lay(ring, floor, base);
+      lay(segs, floor, base);
       scene.labels.push({ text: String(floor + 1), x: x - width / 2 - 1.3, y: mid, z: z + DEPTH / 2 + 1.3, size: 1.25 });
     }
     const roof = block.floors * FLOOR + SLAB;

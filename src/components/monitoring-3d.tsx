@@ -3,7 +3,7 @@ import { Canvas, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import { ArrowDownToLine, Focus, Maximize2 } from 'lucide-react';
 import { BufferGeometry, CanvasTexture, ExtrudeGeometry, Float32BufferAttribute, Matrix4, Shape, Vector3, type Camera, type InstancedMesh } from 'three';
-import { buildScene, edgePositions, pitQuads, plateEdges, preferredPit, type Block3D, type Box, type Label, type Pit, type Plate, type Wall } from '@/lib/monitoring-3d-model';
+import { buildScene, edgePositions, plateEdges, preferredPit, type Block3D, type Box, type Label, type Pit, type Plate, type Wall } from '@/lib/monitoring-3d-model';
 import { useT } from '@/lib/i18n';
 
 function Boxes({ items, color, opacity = 1 }: { items: Box[]; color: string; opacity?: number }) {
@@ -65,25 +65,6 @@ function Plates({ shapes, plates, kind, color, opacity = 1 }: { shapes: [number,
       <meshStandardMaterial color={color} transparent={opacity < 1} opacity={opacity} depthWrite={opacity === 1} roughness={0.9} />
     </mesh> : null;
   })}</>;
-}
-
-/** Earthen sides and floor of a pit. Only their inner faces are drawn, so from under the ground one looks straight in at the foundation. */
-function PitWalls({ pit }: { pit: Pit }) {
-  const geometry = useMemo(() => {
-    const next = new BufferGeometry();
-    const quads = pitQuads(pit);
-    const positions = quads.flatMap(quad => [0, 2, 1, 0, 3, 2].flatMap(index => quad[index] ?? []));
-    // Sides alternate in tone and the floor is darkest, so the depth reads from any angle.
-    const tones = [[0.48, 0.34, 0.18], [0.38, 0.27, 0.14], [0.54, 0.39, 0.21], [0.43, 0.3, 0.16], [0.2, 0.15, 0.085]];
-    const colors = quads.flatMap((_, i) => Array.from({ length: 6 }, () => tones[i] ?? [0.7, 0.6, 0.45]).flat());
-    next.setAttribute('position', new Float32BufferAttribute(positions, 3));
-    next.setAttribute('color', new Float32BufferAttribute(colors, 3));
-    return next;
-  }, [pit]);
-  useEffect(() => () => geometry.dispose(), [geometry]);
-  return <mesh geometry={geometry} frustumCulled={false}>
-    <meshBasicMaterial vertexColors />
-  </mesh>;
 }
 
 function Outline({ items, extra, color, opacity }: { items: Box[]; extra?: number[]; color: string; opacity: number }) {
@@ -225,9 +206,9 @@ export default function Monitoring3D({ blocks, spinning = false }: { blocks: Blo
       <ambientLight intensity={1.5} />
       <directionalLight position={[40, 80, 30]} intensity={1.7} />
       <directionalLight position={[-40, 30, -50]} intensity={0.5} />
-      <Boxes items={scene.earth} color="#a9b9a5" />
+      <Boxes items={scene.earth} color="#6f7463" />
+      <Boxes items={scene.pitBottoms} color="#5d605a" />
       <Outline items={scene.plots} color="#7f8e7b" opacity={0.55} />
-      {scene.pits.map(pit => <PitWalls key={`${pit.x}:${pit.z}`} pit={pit} />)}
       <Boxes items={scene.pads} color="#d9dfd1" />
       <Outline items={scene.pads} color="#aab69f" opacity={0.8} />
       <Boxes items={scene.solidSlabs} color="#d3d8de" />
@@ -242,11 +223,12 @@ export default function Monitoring3D({ blocks, spinning = false }: { blocks: Blo
       <Outline items={scene.ghostSlabs} extra={ghostEdges} color="#b3a384" opacity={0.5} />
       <Walls items={scene.walls} color="#c9896a" />
       <Walls items={scene.wallWork} color="#e39a2d" />
-      <Walls items={scene.basementWalls.filter(wall => wall.kind === 'solid')} color="#9ca4ae" opacity={0.55} />
+      <Walls items={scene.basementWalls.filter(wall => wall.kind === 'solid')} color="#c3c8ce" />
       <Walls items={scene.basementWalls.filter(wall => wall.kind === 'ghost')} color="#cdb893" opacity={0.18} />
       <Labels labels={scene.labels} />
       <OrbitControls ref={controls} makeDefault enablePan enableDamping autoRotate={spinning} autoRotateSpeed={0.9} minDistance={1} maxDistance={farthest} />
     </Canvas>
+    {scene.wallsTotal ? <p data-testid="walls-count" className="pointer-events-none absolute left-3 top-3 z-10 rounded-full border border-border bg-background/90 px-3 py-1 text-xs font-medium tabular-nums text-foreground shadow-sm">{tr('Стены')}: {scene.wallsDone} / {scene.wallsTotal}</p> : null}
     {scene.pits.length ? <button type="button" data-testid="pit-zoom" onClick={() => setPitView(value => (value + 1) % 3)} className="absolute bottom-3 left-3 z-10 flex h-9 items-center gap-2 rounded-full border border-border bg-background/90 px-3 text-xs font-medium text-foreground shadow-sm transition-opacity hover:opacity-80">
       {pitView === 0 ? <Focus className="h-4 w-4" /> : pitView === 1 ? <ArrowDownToLine className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}{tr(pitView === 0 ? 'Котлован' : pitView === 1 ? 'Котлован снизу' : 'Общий вид')}
     </button> : null}

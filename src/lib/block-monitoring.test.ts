@@ -226,14 +226,14 @@ test('without a graphics card the same blocks are still drawn, far block first a
   // Looked at from under the ground the picture is still complete, and what is lowest is painted last (nearest the viewer).
   const below = flatScene(buildScene([{ id: 'a', name: 'A', floors: 2, units: 4, progress: 0, pit: 50 }]), 0.675, -0.6);
   assert.ok(below.faces.length > 20 && below.faces.every(face => face.points.every(([x, y]) => Number.isFinite(x) && Number.isFinite(y))));
-  assert.ok(!below.faces.some(face => face.color === '#806e52'), 'from below the pit floor is not drawn, so the foundation shows');
+  assert.ok(!below.faces.some(face => face.color === '#5d605a'), 'from below the pit floor is not drawn, so the foundation shows');
   const above = flatScene(buildScene([{ id: 'a', name: 'A', floors: 2, units: 4, progress: 0, pit: 50 }]), 0.675, 0.52);
-  assert.ok(above.faces.some(face => face.color === '#806e52'), 'from above the earthen pit floor is drawn');
+  assert.ok(above.faces.some(face => face.color === '#5d605a'), 'from above the dark slab at the pit floor is drawn');
   // Seen from the other side the nearer block changes, so the painting order changes with it.
   const first = (yaw: number) => flatScene(buildScene([{ id: 'a', name: 'A', floors: 2, units: 4, progress: 100 }, { id: 'b', name: 'B', floors: 2, units: 4, progress: 100 }]), yaw, 0.52).faces[3]?.points[0]?.[0];
   assert.notEqual(Math.sign(first(Math.PI / 2) ?? 0), Math.sign(first(-Math.PI / 2) ?? 0));
 });
-test('every block with floors stands in a sloping pit; its foundation follows the records', () => {
+test('every block with floors stands in a pit; its foundation follows the records', () => {
  const idle = buildScene([{ id: 'a', name: 'A', floors: 4, units: 16, progress: 0, pit: 0 }]);
  assert.equal(idle.pits.length, 1, 'a block that has not started still shows its pit');
  assert.ok(idle.ghostSlabs.some(box => box[1] < 0), 'its foundation is still ahead');
@@ -248,7 +248,7 @@ test('every block with floors stands in a sloping pit; its foundation follows th
  const pit = digging.pits[0]!;
  const slopes = pitQuads(pit);
  assert.equal(slopes.length, 5, 'four sides and the floor');
- assert.ok(pit.topW > pit.bottomW + 4 && pit.topD > pit.bottomD + 4, 'the sides slope in from a wide opening');
+ assert.ok(pit.topW > pit.bottomW + 4 && pit.topD > pit.bottomD + 4, 'the opening is wider than the slab at the pit floor');
  assert.ok(pit.depth >= 4);
  assert.ok(slopes.flat(2).every(Number.isFinite));
  assert.ok(slopes.slice(0, 4).every(quad => quad[0]?.[1] === 0 && quad[2]?.[1] === -pit.depth));
@@ -270,12 +270,16 @@ test('walls rise floor by floor from the masonry stage and are absent without on
  const none = buildScene([{ id: 'a', name: 'A', floors: 4, units: 16, progress: 100 }]);
  assert.equal(none.walls.length + none.wallWork.length, 0);
  const half = buildScene([{ id: 'a', name: 'A', floors: 4, units: 16, progress: 100, walls: 50 }]);
- // 12 pieces around a floor, a sill and a lintel each, on two finished floors; the next piece is in work.
- assert.equal(half.walls.length, 2 * 12 * 2);
- assert.equal(half.wallWork.length, 2);
+ // A floor has 12 outer walls with a window (sill, lintel, two piers) and 10 inner walls; two floors are finished and the next wall is in work.
+ assert.equal(half.walls.length, 2 * (12 * 4 + 10));
+ assert.equal(half.wallWork.length, 4);
+ assert.deepEqual([half.wallsDone, half.wallsTotal], [44, 88]);
+ assert.deepEqual([none.wallsDone, none.wallsTotal], [0, 0]);
  assert.ok(Math.max(...half.walls.map(wall => wall.y)) < 2 * 3 + 0.3);
  const part = buildScene([{ id: 'a', name: 'A', floors: 4, units: 16, progress: 100, walls: 12.5 }]);
- assert.equal(part.walls.length, 6 * 2);
+ // Half of the first floor's 22 walls: eleven outer ones laid, the twelfth in work.
+ assert.equal(part.walls.length, 11 * 4);
+ assert.equal(part.wallsDone, 11);
 });
 
 test('spending is broken down by category for all time and for each day chip', async () => {
@@ -300,15 +304,17 @@ test('the standard stages drive the pit, the frame and the walls of the picture'
 
 test('basement walls and floor sit inside the pit without adding above-ground floors', () => {
  const scene = buildScene([{ id: 'a', name: 'A', floors: 4, units: 16, progress: 50 }]);
- assert.equal(scene.basementWalls.length, 4);
- assert.ok(scene.basementWalls.every(wall => wall.y < 0 && wall.y > -4 && Math.abs(wall.y + wall.h - 0.05) < 1e-6));
+ // A windowed wall (four pieces) between every two of the 12 outer columns.
+ assert.equal(scene.basementWalls.length, 12 * 4);
+ assert.ok(scene.basementWalls.every(wall => wall.y < 0 && wall.y > -4 && wall.y + wall.h <= 0.05 + 1e-6));
+ assert.ok(scene.pitBottoms.every(box => box[1] < -4 && box[3] > 3 * 3.4));
  assert.ok(scene.solidSlabs.some(box => box[1] < -3 && box[3] > 2 && box[5] > 2));
  assert.deepEqual(scene.labels.filter(label => /^\d+$/.test(label.text)).map(label => label.text), ['1', '2', '3', '4']);
 });
 
 test('future basement stays translucent and an empty plot has no basement', () => {
  const scene = buildScene([{ id: 'a', name: 'A', floors: 4, units: 16, progress: 0, pit: 100 }]);
- assert.equal(scene.basementWalls.length, 4);
+ assert.equal(scene.basementWalls.length, 12 * 4);
  assert.ok(scene.basementWalls.every(wall => wall.kind === 'ghost'));
  assert.equal(buildScene([{ id: 'b', name: 'B', floors: 0, units: 0, progress: null }]).basementWalls.length, 0);
 });
@@ -317,12 +323,12 @@ test('basement follows the uploaded outline and remains in the flat view from un
  const { flatScene } = await import('./monitoring-flat-model');
  const outline = { points: [[0, 0], [1, 0], [1, 0.5], [0.5, 0.5], [0.5, 1], [0, 1]] as [number, number][], aspect: 1 };
  const scene = buildScene([{ id: 'a', name: 'A', floors: 3, units: 12, progress: 50, outline }]);
- assert.equal(scene.basementWalls.length, 6);
+ assert.ok(scene.basementWalls.length >= 6 * 4 && scene.basementWalls.length % 4 === 0);
  assert.equal(scene.plates.find(plate => plate.y < 0)?.shape, 0);
  const points = scene.shapes[0];
  assert.ok(points);
- assert.deepEqual(scene.basementWalls.map(wall => [wall.ax, wall.az]), points);
+ for (const [px, pz] of points) assert.ok(scene.basementWalls.some(wall => Math.abs(wall.ax - px) < 1e-6 && Math.abs(wall.az - pz) < 1e-6), 'a basement wall starts at every corner of the outline');
  const flat = flatScene(scene, 0.675, -0.6);
- assert.ok(flat.faces.some(face => face.opacity === 0.55));
+ assert.ok(flat.faces.some(face => face.color === '#c3c8ce'));
  assert.ok(flat.faces.every(face => face.points.every(([x, y]) => Number.isFinite(x) && Number.isFinite(y))));
 });

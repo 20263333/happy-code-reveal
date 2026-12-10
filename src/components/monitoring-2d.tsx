@@ -128,6 +128,7 @@ export default function Monitoring2D({ blocks, spinning = false }: { blocks: Blo
 
   return <div className="relative h-full w-full">
     <canvas ref={ref} data-testid="monitoring-2d" className="block h-full w-full cursor-grab active:cursor-grabbing" />
+    {scene.wallsTotal ? <p data-testid="walls-count" className="pointer-events-none absolute left-3 top-3 z-10 rounded-full border border-border bg-background/90 px-3 py-1 text-xs font-medium tabular-nums text-foreground shadow-sm">{tr('Стены')}: {scene.wallsDone} / {scene.wallsTotal}</p> : null}
     {scene.pits.length ? <button type="button" data-testid="pit-zoom-2d" onClick={() => setPitView(value => (value + 1) % 3)} className="absolute bottom-4 left-3 z-10 flex h-9 items-center gap-2 rounded-full border border-border bg-background/90 px-3 text-xs font-medium text-foreground shadow-sm transition-opacity hover:opacity-80">
       {pitView === 0 ? <Focus className="h-4 w-4" /> : pitView === 1 ? <ArrowDownToLine className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}{tr(pitView === 0 ? 'Котлован' : pitView === 1 ? 'Котлован снизу' : 'Общий вид')}
     </button> : null}
