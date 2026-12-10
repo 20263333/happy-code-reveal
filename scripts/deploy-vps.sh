@@ -81,6 +81,11 @@ if [[ -f "$APP_DIR/scripts/vps-sheets-cron.sh" ]]; then
   bash "$APP_DIR/scripts/vps-sheets-cron.sh" || true
 fi
 
+if [[ -f "$APP_DIR/scripts/vps-nginx-gzip.sh" ]]; then
+  echo "==> Фишурда фиристодани файлҳои барнома (суръати кушодашавӣ)"
+  bash "$APP_DIR/scripts/vps-nginx-gzip.sh" || true
+fi
+
 if [[ -f "$APP_DIR/scripts/vps-optimize-cache-nginx.sh" ]]; then
   echo "==> Танзими кэши тасвирҳо дар Nginx"
   bash "$APP_DIR/scripts/vps-optimize-cache-nginx.sh" || true

@@ -39,3 +39,4 @@
 - Monitoring card breakdowns: one extra expense read after the other waves; it degrades to a note.
 - DEFAULT_STAGES is only previewed; rows are created solely by the stages-panel button, because viewing must not write records.
 - Wall marks live in projects.wall_marks ("floor:wall" → date), saved through the caller's own client and read in their own degrading read; a block with marks ignores the masonry percent.
+- VPS nginx compresses app files and JSON through scripts/vps-nginx-gzip.sh on every deploy (server-level include, restored if nginx rejects it), because uncompressed bundles made every screen slow on weak connections; text/event-stream stays uncompressed so live AI replies are not buffered.
