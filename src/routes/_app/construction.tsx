@@ -28,13 +28,13 @@ const eyebrow = 'text-[11px] font-bold uppercase tracking-[0.14em] text-primary'
 /** Progress ring with a ticked outer rim. */
 function Ring({ value }: { value: number }) {
   const r = 42; const length = 2 * Math.PI * r;
-  return <div className="relative h-24 w-24 shrink-0 sm:h-[104px] sm:w-[104px]">
+  return <div className="relative h-[68px] w-[68px] shrink-0">
     <svg viewBox="0 0 104 104" className="h-full w-full -rotate-90" aria-hidden="true">
       <circle cx="52" cy="52" r="50" fill="none" strokeWidth="2" strokeDasharray="1 3.2" className="stroke-primary/40" />
       <circle cx="52" cy="52" r={r} fill="none" strokeWidth="6" className="stroke-primary/20" />
       <circle cx="52" cy="52" r={r} fill="none" strokeWidth="6" strokeDasharray={`${length * Math.min(100, value) / 100} ${length}`} className="stroke-primary" />
     </svg>
-    <strong className="absolute inset-0 flex items-center justify-center text-lg font-bold tabular-nums text-primary sm:text-xl">{percent(value)}</strong>
+    <strong className="absolute inset-0 flex items-center justify-center text-sm font-bold tabular-nums text-primary">{percent(value)}</strong>
   </div>;
 }
 
@@ -103,28 +103,27 @@ function ConstructionPage() {
               <span className={`h-1.5 w-1.5 rounded-full ${status === 'progress' ? 'bg-warning' : status === 'done' ? 'bg-success' : 'bg-muted-foreground'}`} />{tr(status === 'progress' ? 'В процессе' : status === 'done' ? 'Завершено' : 'Не начато')}
             </span>
           </div>
-          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-[auto_minmax(0,1fr)]">
-            <div className="flex items-center gap-3 sm:flex-col sm:items-center sm:gap-0">
-              <h3 className={`${eyebrow} max-w-24 text-center sm:mb-auto`}>{tr('Общий прогресс')}</h3>
+          <div className="mt-4 space-y-4">
+            <div className="flex items-center gap-3">
+              <h3 className={eyebrow}>{tr('Общий прогресс')}</h3>
               <Ring value={exactProgress(list)} />
-              <span className="hidden sm:mt-auto sm:block" />
             </div>
             <div className="min-w-0">
               <h3 className={eyebrow}>{tr('Выполнение работ')}</h3>
-              {list.length ? <ul className="mt-2 space-y-2.5">{list.map(s => <li key={s.id}>
-                <div className="flex items-baseline justify-between gap-3 text-sm"><span className="min-w-0 break-words">{s.name}</span><strong className="shrink-0 tabular-nums text-primary">{percent(Math.min(100, Math.max(0, Number(s.progress) || 0)))}</strong></div>
-                <div className="mt-1.5 h-[3px] overflow-hidden rounded-full bg-primary/15"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, Math.max(0, Number(s.progress) || 0))}%` }} /></div>
+              {list.length ? <ul className="mt-2.5 space-y-3">{list.map(s => <li key={s.id}>
+                <div className="flex items-baseline justify-between gap-3 text-[15px]"><span className="min-w-0 break-words">{s.name}</span><strong className="shrink-0 font-bold tabular-nums text-primary">{percent(Math.min(100, Math.max(0, Number(s.progress) || 0)))}</strong></div>
+                <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-primary/15"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, Math.max(0, Number(s.progress) || 0))}%` }} /></div>
               </li>)}</ul> : <>
-                <ul className="mt-2 space-y-2.5" data-testid="default-stages">{DEFAULT_STAGES.map(name => <li key={name}>
-                  <div className="flex items-baseline justify-between gap-3 text-sm"><span className="min-w-0 break-words">{name}</span><strong className="shrink-0 tabular-nums text-primary">0%</strong></div>
-                  <div className="mt-1.5 h-[3px] rounded-full bg-primary/15" />
+                <ul className="mt-2.5 space-y-3" data-testid="default-stages">{DEFAULT_STAGES.map(name => <li key={name}>
+                  <div className="flex items-baseline justify-between gap-3 text-[15px]"><span className="min-w-0 break-words">{name}</span><strong className="shrink-0 font-bold tabular-nums text-primary">0%</strong></div>
+                  <div className="mt-1.5 h-1 rounded-full bg-primary/15" />
                 </li>)}</ul>
                 <p className="mt-3 text-xs text-muted-foreground">{tr('Этапы ещё не созданы — добавьте их кнопкой «Изменить этапы».')}</p>
               </>}
             </div>
           </div>
-          <div className="mt-auto grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 pt-5">
-            <Link to="/projects/$id" params={{ id: p.id }} aria-label={`${tr('Открыть объект')} «${p.name}»`} className="min-w-0 break-words text-lg font-bold text-primary hover:underline">
+          <div className="mt-auto grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3 pt-6">
+            <Link to="/projects/$id" params={{ id: p.id }} aria-label={`${tr('Открыть объект')} «${p.name}»`} className="min-w-0 break-words font-display text-2xl font-extrabold tracking-tight text-primary hover:underline sm:text-[26px]">
               {withMoney ? <>{tr('Итог')} {money ? formatMoney(spent.get(p.id) ?? 0) : '—'}</> : tr('Открыть объект')}
             </Link>
             <Button size="sm" variant="ghost" onClick={() => setSelected(p)}><HardHat className="mr-2 h-4 w-4" />{tr('Изменить этапы')}</Button>
