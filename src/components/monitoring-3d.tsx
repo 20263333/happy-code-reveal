@@ -141,11 +141,22 @@ function RigLink({ rig }: { rig: RefObject<Rig | null> }) {
 }
 
 /** Fits the whole site, or looks into the excavation from above or from underneath. */
-function Fit({ scene, pit, below, controls }: { scene: Scene3D; pit: Pit | null; below: boolean; controls: RefObject<Controls | null> }) {
+function Fit({ scene, shape, pitView, moved, controls }: { scene: Scene3D; shape: string; pitView: number; moved: RefObject<boolean>; controls: RefObject<Controls | null> }) {
   const camera = useThree(state => state.camera);
   const aspect = useThree(state => state.size.width / Math.max(1, state.size.height));
   const invalidate = useThree(state => state.invalidate);
+  const latest = useRef(scene);
+  latest.current = scene;
+  const fitted = useRef('');
   useEffect(() => {
+    // Marking a wall rebuilds the scene but not its size: the zoom and angle the viewer chose stay as they are.
+    const key = `${shape}|${pitView}`;
+    if (key === fitted.current && moved.current) return;
+    fitted.current = key;
+    moved.current = false;
+    const scene = latest.current;
+    const pit: Pit | null = pitView ? preferredPit(scene) : null;
+    const below = pitView === 2;
     if (pit) {
       const reach = Math.max(pit.topW, pit.topD) * Math.max(1.45, 1.3 / aspect) + 4;
       const targetY = below ? -pit.depth : -pit.depth / 2;
@@ -159,7 +170,7 @@ function Fit({ scene, pit, below, controls }: { scene: Scene3D; pit: Pit | null;
     }
     controls.current?.update();
     invalidate();
-  }, [camera, scene, pit, below, aspect, controls, invalidate]);
+  }, [camera, shape, pitView, moved, aspect, controls, invalidate]);
   return null;
 }
 
@@ -176,7 +187,8 @@ export default function Monitoring3D({ blocks, spinning: spin = false, onMark }:
   const frame = useRef<HTMLDivElement>(null);
   const signature = JSON.stringify(blocks);
   const scene = useMemo(() => buildScene(JSON.parse(signature) as Block3D[]), [signature]);
-  const focusedPit = pitView ? preferredPit(scene) : null;
+  const moved = useRef(false);
+  const shape = `${blocks.map(block => block.id).join()}|${scene.spanX}|${scene.spanZ}|${scene.height}`;
   const pick = marking && onMark ? (id: string) => { const request = markRequest(scene, blocks, id); if (request) onMark(request); } : undefined;
   const distance = Math.max(scene.spanX, scene.spanZ, scene.height) * 0.8 + 18;
   const solidEdges = useMemo(() => plateEdges(scene, 'solid'), [scene]);
@@ -192,6 +204,7 @@ export default function Monitoring3D({ blocks, spinning: spin = false, onMark }:
       if (!orbit || !link) return;
       event.preventDefault();
       event.stopPropagation();
+      moved.current = true;
       const { camera } = link;
       const rect = element.getBoundingClientRect();
       const step = Math.max(-240, Math.min(240, event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY));
@@ -218,7 +231,7 @@ export default function Monitoring3D({ blocks, spinning: spin = false, onMark }:
   return <div ref={frame} className="relative h-full w-full">
     <Canvas key={blocks.map(block => block.id).join()} frameloop={spinning ? 'always' : 'demand'} camera={{ position: [distance * 0.8, distance * 0.72, distance], fov: 30, near: 0.05, far: 6000 }} dpr={[1, 1.75]}>
       <RigLink rig={rig} />
-      <Fit scene={scene} pit={focusedPit} below={pitView === 2} controls={controls} />
+      <Fit scene={scene} shape={shape} pitView={pitView} moved={moved} controls={controls} />
       <ambientLight intensity={1.5} />
       <directionalLight position={[40, 80, 30]} intensity={1.7} />
       <directionalLight position={[-40, 30, -50]} intensity={0.5} />
@@ -243,7 +256,7 @@ export default function Monitoring3D({ blocks, spinning: spin = false, onMark }:
       <Walls items={scene.basementWalls.filter(wall => wall.kind === 'solid')} color="#c3c8ce" />
       <Walls items={scene.basementWalls.filter(wall => wall.kind === 'ghost')} color="#cdb893" opacity={0.18} />
       <Labels labels={scene.labels} />
-      <OrbitControls ref={controls} makeDefault enablePan enableDamping autoRotate={spinning} autoRotateSpeed={0.9} minDistance={1} maxDistance={farthest} />
+      <OrbitControls ref={controls} makeDefault onStart={() => { moved.current = true; }} enablePan enableDamping autoRotate={spinning} autoRotateSpeed={0.9} minDistance={1} maxDistance={farthest} />
     </Canvas>
     {scene.wallsTotal ? <p data-testid="walls-count" className="pointer-events-none absolute left-3 top-3 z-10 rounded-full border border-border bg-background/90 px-3 py-1 text-xs font-medium tabular-nums text-foreground shadow-sm">{tr('Стены')}: {scene.wallsDone} / {scene.wallsTotal}</p> : null}
     {onMark ? <button type="button" data-testid="mark-walls" aria-pressed={marking} onClick={() => setMarking(value => !value)} className={`absolute left-3 top-12 z-10 flex h-9 items-center gap-2 rounded-full border px-3 text-xs font-medium shadow-sm transition-opacity hover:opacity-80 ${marking ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background/90 text-foreground'}`}>

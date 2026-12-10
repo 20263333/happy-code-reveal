@@ -4,7 +4,9 @@ import { buildScene, markRequest, preferredPit, type Block3D } from '@/lib/monit
 import type { MarkRequest } from '@/lib/wall-marks';
 import { flatScene, type FlatFace } from '@/lib/monitoring-flat-model';
 import { useT } from '@/lib/i18n';
-import { flatFit } from '@/lib/monitoring-view-fit';
+import { flatFit, sceneEnvelope } from '@/lib/monitoring-view-fit';
+
+type Point = [number, number, number];
 
 /** The block model painted on a plain 2D canvas, for browsers whose graphics acceleration is off. Drag turns it, the wheel zooms. */
 export default function Monitoring2D({ blocks, spinning: spin = false, onMark }: { blocks: Block3D[]; spinning?: boolean; onMark?: ((request: MarkRequest) => void) | undefined }) {
@@ -17,18 +19,25 @@ export default function Monitoring2D({ blocks, spinning: spin = false, onMark }:
   const ref = useRef<HTMLCanvasElement>(null);
   /** 0 is the whole site, 1 the pit from above, 2 the pit from underneath. */
   const [pitView, setPitView] = useState(0);
-  const view = useRef({ yaw: 0.675, pitch: 0.52, zoom: 1, px: 0, py: 0, focus: null as [number, number, number] | null });
+  /** focus is the point the picture turns around; rest is where it returns when zoomed all the way out. */
+  const view = useRef({ yaw: 0.675, pitch: 0.52, zoom: 1, px: 0, py: 0, focus: [0, 0, 0] as Point, rest: [0, 0, 0] as Point });
   const signature = JSON.stringify(blocks);
   const scene = useMemo(() => buildScene(JSON.parse(signature) as Block3D[]), [signature]);
+  const latest = useRef(scene);
+  latest.current = scene;
+  // Marking a wall rebuilds the scene but not its size, and must leave the chosen zoom and angle alone.
+  const shape = `${blocks.map(block => block.id).join()}|${scene.spanX}|${scene.spanZ}|${scene.height}`;
   pick.current = marking && onMark ? id => { const request = markRequest(scene, blocks, id); if (request) onMark(request); } : null;
   useEffect(() => {
-    const pit = pitView ? preferredPit(scene) : null;
-    view.current.focus = pit ? [pit.x, -pit.depth * 0.48, pit.z] : null;
+    const pit = pitView ? preferredPit(latest.current) : null;
+    const rest: Point = pit ? [pit.x, -pit.depth * 0.48, pit.z] : [0, sceneEnvelope(latest.current).centreY, 0];
+    view.current.rest = rest;
+    view.current.focus = rest;
     view.current.pitch = pit && pitView === 2 ? -0.6 : 0.52;
-    view.current.zoom = pit ? 1.5 : 1;
+    view.current.zoom = pit ? 2 : 1;
     view.current.px = 0;
     view.current.py = 0;
-  }, [scene, pitView]);
+  }, [shape, pitView]);
 
   useEffect(() => {
     const canvas = ref.current;
@@ -46,13 +55,10 @@ export default function Monitoring2D({ blocks, spinning: spin = false, onMark }:
       ctx.clearRect(0, 0, width, height);
       // The fit does not depend on the turn, so the picture does not pulse while it rotates.
       const fit = flatFit(scene, width, height, pitch);
-      const scale = fit.scale * zoom * (focus ? 1.35 : 1);
-      let ox = width / 2 + px, oy = height / 2 + py - fit.centreY * scale;
-      if (focus) {
-        const [fx, fy, fz] = focus;
-        ox = width / 2 + px - (fx * Math.cos(yaw) - fz * Math.sin(yaw)) * scale;
-        oy = height / 2 + py - ((fx * Math.sin(yaw) + fz * Math.cos(yaw)) * Math.sin(pitch) - fy * Math.cos(pitch)) * scale;
-      }
+      const scale = fit.scale * zoom;
+      const [fx, fy, fz] = focus;
+      const ox = width / 2 + px - (fx * Math.cos(yaw) - fz * Math.sin(yaw)) * scale;
+      const oy = height / 2 + py - ((fx * Math.sin(yaw) + fz * Math.cos(yaw)) * Math.sin(pitch) - fy * Math.cos(pitch)) * scale;
       const flat = flatScene(scene, yaw, pitch, marking);
       painted.current = { faces: flat.faces, ox, oy, scale };
       ctx.lineJoin = 'round';
@@ -88,11 +94,24 @@ export default function Monitoring2D({ blocks, spinning: spin = false, onMark }:
 
     let drag: { id: number; x: number; y: number } | null = null;
     let start = { x: 0, y: 0 };
-    const down = (event: PointerEvent) => { drag = { id: event.pointerId, x: event.clientX, y: event.clientY }; start = { x: event.clientX, y: event.clientY }; canvas.setPointerCapture(event.pointerId); };
+    // Before a turn the pivot moves to whatever sits in the middle of the frame, so a zoomed-in detail turns in place.
+    const anchor = () => {
+      const last = painted.current;
+      if (!last) return;
+      const { yaw, pitch, px, py, focus: [fx, fy, fz] } = view.current;
+      const ca = Math.cos(yaw), sa = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+      const u = fx * ca - fz * sa - px / last.scale;
+      const v = (fx * sa + fz * ca) * sp - fy * cp - py / last.scale;
+      const t = fx * sa * cp + fy * sp + fz * ca * cp;
+      view.current.focus = [u * ca + v * sa * sp + t * sa * cp, -v * cp + t * sp, -u * sa + v * ca * sp + t * ca * cp];
+      view.current.px = 0;
+      view.current.py = 0;
+    };
+    const down = (event: PointerEvent) => { anchor(); drag = { id: event.pointerId, x: event.clientX, y: event.clientY }; start = { x: event.clientX, y: event.clientY }; canvas.setPointerCapture(event.pointerId); };
     const move = (event: PointerEvent) => {
       if (!drag || drag.id !== event.pointerId) return;
       view.current.yaw -= (event.clientX - drag.x) * 0.008;
-      view.current.pitch = Math.max(-1.35, Math.min(1.35, view.current.pitch + (event.clientY - drag.y) * 0.006));
+      view.current.pitch = Math.max(-1.55, Math.min(1.55, view.current.pitch + (event.clientY - drag.y) * 0.006));
       drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
       request();
     };
@@ -126,6 +145,7 @@ export default function Monitoring2D({ blocks, spinning: spin = false, onMark }:
       view.current.px = next <= 1 ? 0 : cx - (cx - view.current.px) * (next / before);
       view.current.py = next <= 1 ? 0 : cy - (cy - view.current.py) * (next / before);
       view.current.zoom = next;
+      if (next <= 1) view.current.focus = view.current.rest;
       request();
     };
     canvas.addEventListener('pointerdown', down);
