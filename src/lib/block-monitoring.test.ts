@@ -48,6 +48,12 @@ function fixture(options: { noCompany?: boolean; failStats?: boolean; failStages
     { id: 'm3', sale_id: 's1', amount: 20, payment_date: '2026-12-04' },
     ...(options.emptyDates ? [{ id: 'm4', sale_id: 's1', amount: 999, payment_date: null }] : []),
    ]);
+   if (table === 'expenses') return Response.json([
+    { id: 'e1', category: 'concrete', amount: 100, expense_date: '2026-12-06' },
+    { id: 'e2', category: 'concrete', amount: 40, expense_date: '2026-12-01' },
+    { id: 'e3', category: 'salary', amount: 30, expense_date: '2026-12-05' },
+    { id: 'e4', category: 'salary', amount: 5, expense_date: null },
+   ]);
    if (table === 'stage_updates' && options.emptyDates) return Response.json([{ id: 'u1', project_id: 'a', stage_id: 'st', progress: 10, created_at: null }]);
    return Response.json([]);
   } },
@@ -220,27 +226,32 @@ test('without a graphics card the same blocks are still drawn, far block first a
   // Looked at from under the ground the picture is still complete, and what is lowest is painted last (nearest the viewer).
   const below = flatScene(buildScene([{ id: 'a', name: 'A', floors: 2, units: 4, progress: 0, pit: 50 }]), 0.675, -0.6);
   assert.ok(below.faces.length > 20 && below.faces.every(face => face.points.every(([x, y]) => Number.isFinite(x) && Number.isFinite(y))));
-  assert.equal(below.faces.at(-1)?.color, '#a9a69f', 'the pit floor is the nearest thing from below');
+  assert.ok(!below.faces.some(face => face.color === '#806e52'), 'from below the pit floor is not drawn, so the foundation shows');
+  const above = flatScene(buildScene([{ id: 'a', name: 'A', floors: 2, units: 4, progress: 0, pit: 50 }]), 0.675, 0.52);
+  assert.ok(above.faces.some(face => face.color === '#806e52'), 'from above the earthen pit floor is drawn');
   // Seen from the other side the nearer block changes, so the painting order changes with it.
   const first = (yaw: number) => flatScene(buildScene([{ id: 'a', name: 'A', floors: 2, units: 4, progress: 100 }, { id: 'b', name: 'B', floors: 2, units: 4, progress: 100 }]), yaw, 0.52).faces[3]?.points[0]?.[0];
   assert.notEqual(Math.sign(first(Math.PI / 2) ?? 0), Math.sign(first(-Math.PI / 2) ?? 0));
 });
-test('the pit is dug in the picture only when digging or the frame is recorded', () => {
+test('every block with floors stands in a sloping pit; its foundation follows the records', () => {
  const idle = buildScene([{ id: 'a', name: 'A', floors: 4, units: 16, progress: 0, pit: 0 }]);
- assert.equal(idle.earth.length, 1);
- assert.equal(idle.pads.length, 1);
+ assert.equal(idle.pits.length, 1, 'a block that has not started still shows its pit');
+ assert.ok(idle.ghostSlabs.some(box => box[1] < 0), 'its foundation is still ahead');
+ assert.ok(!idle.formwork.some(box => box[1] < 0) && !idle.solidSlabs.some(box => box[1] < 0));
+ const plot = buildScene([{ id: 'a', name: 'A', floors: 0, units: 0, progress: null }]);
+ assert.equal(plot.pits.length, 0, 'a block without floors is only a plot');
+ assert.equal(plot.pads.length, 1);
  const digging = buildScene([{ id: 'a', name: 'A', floors: 4, units: 16, progress: 0, pit: 40 }]);
  assert.equal(digging.earth.length, 4);
  assert.equal(digging.pads.length, 0);
  assert.equal(digging.pits.length, 1);
- assert.equal(digging.pitBottoms.length, 1);
  const pit = digging.pits[0]!;
  const slopes = pitQuads(pit);
- assert.equal(slopes.length, 4);
- assert.ok(pit.topW === pit.bottomW && pit.topD === pit.bottomD, 'the pit is a straight-sided tub under the opening');
+ assert.equal(slopes.length, 5, 'four sides and the floor');
+ assert.ok(pit.topW > pit.bottomW + 4 && pit.topD > pit.bottomD + 4, 'the sides slope in from a wide opening');
+ assert.ok(pit.depth >= 4);
  assert.ok(slopes.flat(2).every(Number.isFinite));
- assert.ok(slopes.every(quad => quad[0]?.[1] === 0 && quad[2]?.[1] === -pit.depth));
- assert.ok([...digging.earth, ...digging.pitBottoms].every(box => box[4] < 0.2), 'only a thin ground plate and pit floor: nothing solid hides the pit from below');
+ assert.ok(slopes.slice(0, 4).every(quad => quad[0]?.[1] === 0 && quad[2]?.[1] === -pit.depth));
  assert.ok(digging.formwork.some(box => box[1] < 0), 'the foundation in work sits below ground');
  const site = buildScene([{ id: 'built', name: 'Built', floors: 4, units: 16, progress: 80 }, { id: 'digging', name: 'Digging', floors: 4, units: 16, progress: 0, pit: 40 }]);
  assert.equal(preferredPit(site)?.blockId, 'digging', 'pit zoom chooses the excavation not covered by a finished frame');
@@ -265,4 +276,24 @@ test('walls rise floor by floor from the masonry stage and are absent without on
  assert.ok(Math.max(...half.walls.map(wall => wall.y)) < 2 * 3 + 0.3);
  const part = buildScene([{ id: 'a', name: 'A', floors: 4, units: 16, progress: 100, walls: 12.5 }]);
  assert.equal(part.walls.length, 6 * 2);
+});
+
+test('spending is broken down by category for all time and for each day chip', async () => {
+ const { client } = fixture();
+ const result = await loadBlockMonitoring(client, 'user', { year: 2026, today: '2026-12-06' });
+ assert.deepEqual(result.spent, {
+  all: { concrete: 140, salary: 35 },
+  today: { concrete: 100 },
+  yesterday: { salary: 30 },
+  week: { concrete: 140, salary: 30 },
+ });
+});
+test('the standard stages drive the pit, the frame and the walls of the picture', async () => {
+ const { DEFAULT_STAGES } = await import('./construction-repayment');
+ const { frameStages, stageShare, PIT_STAGES, WALL_STAGES } = await import('./block-monitoring');
+ assert.deepEqual([...DEFAULT_STAGES], ['Котлован', 'Монолит', 'Кладка', 'Электрика', 'Вода и канализация', 'Подъезд', 'Лифт', 'Фасад', 'Благоустройство']);
+ const stages = DEFAULT_STAGES.map((name, i) => ({ id: name, project_id: 'a', name, progress: i === 0 ? 100 : i === 1 ? 60 : i === 2 ? 20 : 0, weight: 1, updated_at: '' }));
+ assert.equal(stageShare(stages, PIT_STAGES), 100);
+ assert.deepEqual(frameStages(stages).map(stage => stage.name), ['Монолит']);
+ assert.equal(stageShare(stages, WALL_STAGES), 20);
 });

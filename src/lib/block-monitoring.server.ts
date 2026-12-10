@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
 import type { DashboardStats } from './dashboard.functions';
 import { cleanFootprint, type Footprint } from './footprint';
-import { isOverdue, mapLimited, monthlyCashflow, periodRanges, scheduleRemaining, weightedProgress, type BlockDetail, type BlockMonitoringData, type MonitoringDetail, type MonitoringFrame, type PeriodFigures, type PeriodKey, type StageUpdate } from './block-monitoring';
+import { addSpent, isOverdue, mapLimited, monthlyCashflow, periodRanges, scheduleRemaining, weightedProgress, type BlockDetail, type BlockMonitoringData, type MonitoringDetail, type MonitoringFrame, type PeriodFigures, type PeriodKey, type SpentBreakdown, type StageUpdate } from './block-monitoring';
 
 export async function loadBlockMonitoring(client: SupabaseClient<Database>, userId: string, input: { project_ids?: string[] | null; year: number; today: string }): Promise<BlockMonitoringData> {
   const [profile, owned] = await Promise.all([
@@ -18,7 +18,7 @@ export async function loadBlockMonitoring(client: SupabaseClient<Database>, user
   const rootsWithBlocks = new Set(scoped.flatMap(p => p.parent_id ? [p.parent_id] : []));
   const blocks = scoped.filter(p => (p.parent_id || !rootsWithBlocks.has(p.id)) && (!input.project_ids || input.project_ids.includes(p.id)));
   const noPeriods: Record<PeriodKey, PeriodFigures | null> = { today: null, yesterday: null, week: null, month: null, prevMonth: null };
-  if (!blocks.length) return { blocks: [], months: [], detail: null, frame: { floors: {}, updates: [], outlines: {} }, periods: noPeriods };
+  if (!blocks.length) return { blocks: [], months: [], detail: null, frame: { floors: {}, updates: [], outlines: {} }, periods: noPeriods, spent: null };
   const ids = blocks.map(p => p.id);
   const stages = await client.from('project_stages').select('id,project_id,name,progress,weight,updated_at').eq('company_id', companyId).in('project_id', ids).order('sort_order');
   const readStats = async (projectIds: string[], from?: string, to?: string) => {
@@ -60,7 +60,10 @@ export async function loadBlockMonitoring(client: SupabaseClient<Database>, user
   ]);
   const periods = { ...noPeriods };
   keys.forEach((key, i) => { periods[key] = figures[i] ?? null; });
-  return { blocks: rows, months: months.every(m => m !== null) ? months.filter(m => m !== null) : null, detail, frame, periods };
+  // Third wave, alone: expense rows by category for the card breakdown; same rows the totals count (expenses of the shown blocks).
+  const spent: SpentBreakdown = { all: {}, today: {}, yesterday: {}, week: {} };
+  const spentRead = await readPages('expenses', (from, to) => client.from('expenses').select('id,category,amount,expense_date').in('project_id', ids).order('id').range(from, to), row => addSpent(spent, row, ranges));
+  return { blocks: rows, months: months.every(m => m !== null) ? months.filter(m => m !== null) : null, detail, frame, periods, spent: spentRead ? spent : null };
 }
 
 /** Names the failed read in the server log without row contents, so the owner's server shows why a figure is unavailable. */

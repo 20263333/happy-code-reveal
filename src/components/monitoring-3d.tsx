@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRe
 import { Canvas, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import { ArrowDownToLine, Focus, Maximize2 } from 'lucide-react';
-import { BufferGeometry, CanvasTexture, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, Matrix4, Shape, Vector3, type Camera, type InstancedMesh } from 'three';
+import { BufferGeometry, CanvasTexture, ExtrudeGeometry, Float32BufferAttribute, Matrix4, Shape, Vector3, type Camera, type InstancedMesh } from 'three';
 import { buildScene, edgePositions, pitQuads, plateEdges, preferredPit, type Block3D, type Box, type Label, type Pit, type Plate, type Wall } from '@/lib/monitoring-3d-model';
 import { useT } from '@/lib/i18n';
 
@@ -67,18 +67,22 @@ function Plates({ shapes, plates, kind, color, opacity = 1 }: { shapes: [number,
   })}</>;
 }
 
-/** The light, see-through sides of the tub under the ground opening, readable from above and from below. */
+/** Earthen sides and floor of a pit. Only their inner faces are drawn, so from under the ground one looks straight in at the foundation. */
 function PitWalls({ pit }: { pit: Pit }) {
   const geometry = useMemo(() => {
     const next = new BufferGeometry();
-    const positions = pitQuads(pit).flatMap(quad => [0, 1, 2, 0, 2, 3].flatMap(index => quad[index] ?? []));
+    const quads = pitQuads(pit);
+    const positions = quads.flatMap(quad => [0, 2, 1, 0, 3, 2].flatMap(index => quad[index] ?? []));
+    // Sides alternate in tone and the floor is darkest, so the depth reads from any angle.
+    const tones = [[0.48, 0.34, 0.18], [0.38, 0.27, 0.14], [0.54, 0.39, 0.21], [0.43, 0.3, 0.16], [0.2, 0.15, 0.085]];
+    const colors = quads.flatMap((_, i) => Array.from({ length: 6 }, () => tones[i] ?? [0.7, 0.6, 0.45]).flat());
     next.setAttribute('position', new Float32BufferAttribute(positions, 3));
-    next.computeVertexNormals();
+    next.setAttribute('color', new Float32BufferAttribute(colors, 3));
     return next;
   }, [pit]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   return <mesh geometry={geometry} frustumCulled={false}>
-    <meshStandardMaterial color="#ebe6da" side={DoubleSide} roughness={1} transparent opacity={0.55} depthWrite={false} />
+    <meshBasicMaterial vertexColors />
   </mesh>;
 }
 
@@ -222,7 +226,6 @@ export default function Monitoring3D({ blocks, spinning = false }: { blocks: Blo
       <Boxes items={scene.earth} color="#a9b9a5" />
       <Outline items={scene.plots} color="#7f8e7b" opacity={0.55} />
       {scene.pits.map(pit => <PitWalls key={`${pit.x}:${pit.z}`} pit={pit} />)}
-      <Boxes items={scene.pitBottoms} color="#f1ede3" opacity={0.7} />
       <Boxes items={scene.pads} color="#d9dfd1" />
       <Outline items={scene.pads} color="#aab69f" opacity={0.8} />
       <Boxes items={scene.solidSlabs} color="#d3d8de" />

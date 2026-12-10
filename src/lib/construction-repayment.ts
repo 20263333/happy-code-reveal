@@ -1,5 +1,7 @@
 export type ProjectRow = { id: string; name: string; parent_id: string | null };
 export type StageRow = { id: string; project_id: string; name: string; progress: number; weight: number | null; status: string; start_date: string | null; end_date: string | null };
+/** Stages offered for a block that has none yet, in building order. */
+export const DEFAULT_STAGES = ['Котлован', 'Монолит', 'Кладка', 'Электрика', 'Вода и канализация', 'Подъезд', 'Лифт', 'Фасад', 'Благоустройство'] as const;
 export function weightedProgress(stages: StageRow[]) {
   const weight = stages.reduce((sum, row) => sum + Math.max(Number(row.weight ?? 1), 0), 0);
   return weight ? Math.round(stages.reduce((sum, row) => sum + Math.min(100, Math.max(Number(row.progress) || 0, 0)) * Math.max(Number(row.weight ?? 1), 0), 0) / weight) : 0;

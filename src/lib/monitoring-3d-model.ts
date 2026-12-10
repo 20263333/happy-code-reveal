@@ -11,7 +11,7 @@ export type Plate = { shape: number; x: number; z: number; y: number; h: number;
 /** Centre and size of one box: x, y, z, width, height, depth. */
 export type Box = [number, number, number, number, number, number];
 export type Point3D = [number, number, number];
-/** An excavation under a block: a straight-sided tub hanging below the opening cut in the ground plate. */
+/** An excavation under a block: an earthen pit with sloping sides below the opening cut in the ground plate, wider than the building so it shows around it. */
 export type Pit = { blockId: string; frame: number; x: number; z: number; topW: number; topD: number; bottomW: number; bottomD: number; depth: number };
 export type Label = { text: string; x: number; y: number; z: number; size: number };
 export type Scene3D = {
@@ -31,7 +31,7 @@ const BAY = 3.4;
 const DEPTH = 12;
 const GAP = 14;
 /** Depth of the pit below ground and thickness of the foundation slab at its bottom. */
-export const PIT = 3;
+export const PIT = 4;
 const FOOT = 0.5;
 const GROUND = 0.12;
 const share = (value: number | null | undefined) => Math.max(0, Math.min(100, value ?? 0)) / 100;
@@ -67,18 +67,18 @@ export function buildScene(blocks: Block3D[]): Scene3D {
     const cores = bays >= 6 ? [-width / 4, width / 4] : [0];
     const wall = FLOOR - SLAB;
     const started = built > 0 || active != null;
-    // The pit is drawn only once the records say digging or the frame has begun.
-    const dug = block.floors > 0 && (started || share(block.pit) > 0);
-    const footing = started || share(block.pit) >= 1 ? 'solid' : 'work';
-    const holeW = width + 3, holeD = depth + 3;
+    // Every block with floors stands in its pit; the foundation in it is solid, in work or still ahead by the records.
+    const dug = block.floors > 0;
+    const footing = started || share(block.pit) >= 1 ? 'solid' : share(block.pit) > 0 ? 'work' : 'ghost';
+    const holeW = width + 9, holeD = depth + 9, floorW = width + 2.6, floorD = depth + 2.6;
     scene.centres.push([x, z]);
     scene.plots.push([x, 0, z, cellX, 0.02, cellZ]);
     if (dug) {
       const sz = (cellZ - holeD) / 2, sx = (cellX - holeW) / 2;
-      // The ground is one thin plate with an opening over the pit; the pit is a light tub under it.
+      // The ground is one thin plate with an opening over the pit; the pit slopes down from it to a smaller floor.
       for (const side of [-1, 1]) scene.earth.push([x, -GROUND / 2, z + side * (holeD + sz) / 2, cellX, GROUND, sz], [x + side * (holeW + sx) / 2, -GROUND / 2, z, sx, GROUND, holeD]);
-      scene.pits.push({ blockId: block.id, frame: share(block.progress), x, z, topW: holeW, topD: holeD, bottomW: holeW, bottomD: holeD, depth: PIT });
-      scene.pitBottoms.push([x, -PIT - 0.04, z, holeW, 0.08, holeD]);
+      scene.pits.push({ blockId: block.id, frame: share(block.progress), x, z, topW: holeW, topD: holeD, bottomW: floorW, bottomD: floorD, depth: PIT });
+      scene.pitBottoms.push([x, -PIT - 0.04, z, floorW, 0.08, floorD]);
     } else {
       scene.earth.push([x, -GROUND / 2, z, cellX, GROUND, cellZ]);
       scene.pads.push([x, 0.08, z, width + 7, 0.04, depth + 8]);
@@ -88,7 +88,7 @@ export function buildScene(blocks: Block3D[]): Scene3D {
     // Separate pads and ground beams read as a real foundation; no giant orange rectangle fills the excavation.
     const foundation = (posts: [number, number][]) => {
       if (!dug) return;
-      const boxes = footing === 'solid' ? scene.solidSlabs : scene.formwork;
+      const boxes = footing === 'solid' ? scene.solidSlabs : footing === 'work' ? scene.formwork : scene.ghostSlabs;
       for (const [px, pz] of posts) boxes.push([x + px, -PIT + FOOT / 2, z + pz, 1.05, FOOT, 1.05]);
     };
     // Outer walls go up floor by floor and, on the floor in work, piece by piece around the building.
@@ -139,7 +139,7 @@ export function buildScene(blocks: Block3D[]): Scene3D {
     for (let bay = 0; bay <= bays; bay++) for (const row of ROWS) grid.push([-width / 2 + bay * BAY, row]);
     foundation(grid);
     if (dug) {
-      const boxes = footing === 'solid' ? scene.solidSlabs : scene.formwork;
+      const boxes = footing === 'solid' ? scene.solidSlabs : footing === 'work' ? scene.formwork : scene.ghostSlabs;
       for (const row of ROWS) boxes.push([x, -PIT + 0.22, z + row, width, 0.28, 0.32]);
       for (let bay = 0; bay <= bays; bay++) boxes.push([x - width / 2 + bay * BAY, -PIT + 0.22, z, 0.32, 0.28, DEPTH]);
     }
@@ -186,7 +186,7 @@ export function preferredPit(scene: Scene3D): Pit | null {
   return scene.pits.reduce<Pit | null>((best, pit) => !best || pit.frame < best.frame ? pit : best, null);
 }
 
-/** Four sides of an excavation, clockwise around its opening. */
+/** Four sloping sides of an excavation, clockwise around its opening, and its floor last. */
 export function pitQuads(pit: Pit): Point3D[][] {
   const ring = (w: number, d: number, y: number): Point3D[] => [
     [pit.x - w / 2, y, pit.z - d / 2], [pit.x + w / 2, y, pit.z - d / 2],
@@ -194,10 +194,10 @@ export function pitQuads(pit: Pit): Point3D[][] {
   ];
   const top = ring(pit.topW, pit.topD, 0);
   const bottom = ring(pit.bottomW, pit.bottomD, -pit.depth);
-  return top.map((point, i) => {
+  return [...top.map((point, i) => {
     const next = (i + 1) % 4;
     return [point, top[next]!, bottom[next]!, bottom[i]!];
-  });
+  }), bottom];
 }
 
 /** Line segments (12 edges per box) so slabs read as crisp floor plates. */

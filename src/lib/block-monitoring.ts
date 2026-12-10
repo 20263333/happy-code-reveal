@@ -23,10 +23,25 @@ export type MonitoringDetail = {
 export type MonitoringFrame = { floors: Record<string, number> | null; updates: StageUpdate[] | null; outlines: Record<string, Footprint> | null };
 export type PeriodFigures = { contracts: number; received: number; spent: number };
 export type PeriodKey = 'today' | 'yesterday' | 'week' | 'month' | 'prevMonth';
+export type SpentKey = 'all' | 'today' | 'yesterday' | 'week';
+/** Recorded expenses by category, for all time and for each summary chip. */
+export type SpentBreakdown = Record<SpentKey, Record<string, number>>;
 export type BlockMonitoringData = {
   blocks: MonitoringBlock[]; months: MonitoringMonth[] | null;
   detail: MonitoringDetail | null; frame: MonitoringFrame; periods: Record<PeriodKey, PeriodFigures | null>;
+  /** null when the expense rows could not be read; the card totals do not depend on it. */
+  spent: SpentBreakdown | null;
 };
+/** Adds one expense to its category: always to the all-time sum, and to a chip only when its date falls inside that chip's range. */
+export function addSpent(into: SpentBreakdown, row: { category: string | null; amount: number | null; expense_date: string | null }, ranges: Record<PeriodKey, [string, string]>): void {
+  const amount = Number(row.amount) || 0;
+  const category = row.category || 'other';
+  const date = typeof row.expense_date === 'string' ? row.expense_date.slice(0, 10) : '';
+  for (const key of ['all', 'today', 'yesterday', 'week'] as const) {
+    if (key !== 'all' && (!date || date < ranges[key][0] || date > ranges[key][1])) continue;
+    into[key][category] = (into[key][category] ?? 0) + amount;
+  }
+}
 /** Unpaid part of one schedule row; a row marked paid owes nothing even when its paid amount was never filled. */
 export function scheduleRemaining(row: { amount: number; paid_amount: number | null; status: string }): number {
   if (row.status === 'paid') return 0;

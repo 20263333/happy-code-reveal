@@ -43,13 +43,13 @@ export function flatScene(scene: Scene3D, yaw: number, pitch: number): FlatScene
     const far = !centre || depth(item[0], 0, item[2]) <= depth(centre[0], 0, centre[1]);
     box(item, '#a9b9a5', 1, null, true, { top: '#a9b9a5', level: far && !under ? -100 : -0.5 });
   }
-  for (const item of scene.pitBottoms) box(item, '#f1ede3', under ? 0.6 : 1, null, false, { top: '#f1ede3', level: -3.2 });
-  for (const pit of scene.pits) for (const quad of pitQuads(pit)) {
+  // Only the inner faces of a pit are drawn: from above its floor and far sides, from underneath nothing, so the foundation shows.
+  if (!under) for (const pit of scene.pits) pitQuads(pit).forEach((quad, i) => {
     const centre = quad.reduce((sum, point) => [sum[0] + point[0] / 4, sum[1] + point[1] / 4, sum[2] + point[2] / 4], [0, 0, 0]);
-    // Seen from above only the far sides of the tub show (the near ones are under the ground plate); from underneath, the near ones.
-    if ((depth(centre[0], 0, centre[2]) > depth(pit.x, 0, pit.z)) !== under) continue;
-    items.push({ group: group(centre[0], centre[2]), level: -pit.depth + 0.15, depth: depth(centre[0], centre[1], centre[2]), faces: [{ points: quad.map(([x, y, z]) => at(x, y, z)), color: '#e2ddd0', opacity: under ? 0.6 : 1, line: '#c9c3b4' }] });
-  }
+    const floor = i === 4;
+    if (!floor && depth(centre[0], 0, centre[2]) > depth(pit.x, 0, pit.z)) return;
+    items.push({ group: group(pit.x, pit.z), level: floor ? -pit.depth - 0.2 : -pit.depth - 0.1, depth: depth(centre[0], centre[1], centre[2]), faces: [{ points: quad.map(([x, y, z]) => at(x, y, z)), color: floor ? '#806e52' : shade('#b89f76', i % 2 ? 0.9 : 1), opacity: 1, line: floor ? null : '#8f7a58' }] });
+  });
   // A plot marking lies on top of the ground, so it cannot be seen from underneath.
   if (!under) for (const item of scene.pads) box(item, '#d9dfd1', 1, '#aab69f', false, { top: '#d9dfd1', level: -99 });
   for (const item of scene.solidSlabs) box(item, '#d3d8de', 1, '#7b838d');

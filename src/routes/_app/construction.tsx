@@ -9,7 +9,7 @@ import { Construction3D } from '@/components/construction-3d';
 import { ConstructionGallery } from '@/components/construction-gallery';
 import { ZhkBlockFilter, useZhkBlockFilter } from '@/components/zhk-block-filter';
 import { useWorkProjects, useConstructionRows, useConstructionSite } from '@/lib/construction-repayment-data';
-import { blockStatus, exactProgress, siteMoney, type ProjectRow, type StageRow } from '@/lib/construction-repayment';
+import { blockStatus, DEFAULT_STAGES, exactProgress, siteMoney, type ProjectRow, type StageRow } from '@/lib/construction-repayment';
 import { frameStages, PIT_STAGES, stageShare, WALL_STAGES, weightedProgress } from '@/lib/block-monitoring';
 import { computeAllowedPages } from '@/lib/app-pages';
 import { EXPENSE_CATEGORIES } from '@/lib/constants';
@@ -114,7 +114,13 @@ function ConstructionPage() {
               {list.length ? <ul className="mt-2 space-y-2.5">{list.map(s => <li key={s.id}>
                 <div className="flex items-baseline justify-between gap-3 text-sm"><span className="min-w-0 break-words">{s.name}</span><strong className="shrink-0 tabular-nums text-primary">{percent(Math.min(100, Math.max(0, Number(s.progress) || 0)))}</strong></div>
                 <div className="mt-1.5 h-[3px] overflow-hidden rounded-full bg-primary/15"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, Math.max(0, Number(s.progress) || 0))}%` }} /></div>
-              </li>)}</ul> : <p className="mt-2 text-sm text-muted-foreground">{tr('Нет этапов')}</p>}
+              </li>)}</ul> : <>
+                <ul className="mt-2 space-y-2.5" data-testid="default-stages">{DEFAULT_STAGES.map(name => <li key={name}>
+                  <div className="flex items-baseline justify-between gap-3 text-sm"><span className="min-w-0 break-words">{name}</span><strong className="shrink-0 tabular-nums text-primary">0%</strong></div>
+                  <div className="mt-1.5 h-[3px] rounded-full bg-primary/15" />
+                </li>)}</ul>
+                <p className="mt-3 text-xs text-muted-foreground">{tr('Этапы ещё не созданы — добавьте их кнопкой «Изменить этапы».')}</p>
+              </>}
             </div>
           </div>
           <div className="mt-auto grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 pt-5">

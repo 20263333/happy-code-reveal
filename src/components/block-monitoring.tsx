@@ -6,6 +6,8 @@ import { ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import { Line, LineChart, CartesianGrid, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
+import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card';
+import { EXPENSE_CATEGORIES, NON_FUND_CATEGORIES } from '@/lib/constants';
 import { useT } from '@/lib/i18n';
 import { usePrefs } from '@/lib/preferences';
 import { getBlockMonitoring } from '@/lib/block-monitoring.functions';
@@ -65,21 +67,36 @@ function Bars({ bars, label }: { bars: Bar[]; label: string }) {
   </div>;
 }
 
-function Kpi({ label, value, sub, delta, extra, to }: { label: string; value: string; sub?: ReactNode; delta?: number | null; extra?: ReactNode; to?: '/payments' | '/expenses' }) {
+type KpiRow = { label: string; value: string };
+/** Summary card; with rows it opens a breakdown on hover or keyboard focus, and on tap when the card is not a link. */
+function Kpi({ label, value, sub, delta, extra, to, rows, note }: { label: string; value: string; sub?: ReactNode; delta?: number | null; extra?: ReactNode; to?: '/payments' | '/expenses'; rows?: KpiRow[]; note?: string }) {
   const { tr } = useT();
-  const body = <div className="flex h-full items-start justify-between gap-2">
-    <div className="min-w-0">
-      <div className="text-xs text-muted-foreground">{label}</div>
+  const [open, setOpen] = useState(false);
+  const body = <span className="flex h-full items-start justify-between gap-2">
+    <span className="block min-w-0">
+      <span className="block text-xs text-muted-foreground">{label}</span>
       <strong className="block text-base leading-snug tabular-nums">{value}</strong>
-      {sub ? <div className="text-xs text-muted-foreground">{sub}</div> : null}
-    </div>
-    <div className="flex shrink-0 flex-col items-end gap-1">
+      {sub ? <span className="block text-xs text-muted-foreground">{sub}{rows ? <span aria-hidden="true"> ▾</span> : null}</span> : null}
+    </span>
+    <span className="flex shrink-0 flex-col items-end gap-1">
       {delta == null ? null : <em title={tr('К тем же дням прошлого месяца')} className={`text-[11px] font-semibold not-italic ${delta >= 0 ? 'text-success' : 'text-destructive'}`}>{delta >= 0 ? '▲' : '▼'} {Math.abs(delta)}%</em>}
       {extra}
-    </div>
-  </div>;
-  const cls = 'min-w-0 rounded-2xl border border-border bg-card px-4 py-3 shadow-xs';
-  return to ? <Link to={to} className={`${cls} transition-colors hover:border-primary`}>{body}</Link> : <div className={cls}>{body}</div>;
+    </span>
+  </span>;
+  const cls = 'block min-w-0 rounded-2xl border border-border bg-card px-4 py-3 text-left shadow-xs';
+  const cardEl = to ? <Link to={to} className={`${cls} transition-colors hover:border-primary`}>{body}</Link> : rows ? <button type="button" aria-expanded={open} onClick={() => setOpen(value => !value)} className={`${cls} transition-colors hover:border-primary`}>{body}</button> : <div className={cls}>{body}</div>;
+  if (!rows) return cardEl;
+  return <HoverCard open={open} onOpenChange={setOpen} openDelay={80} closeDelay={120}>
+    <HoverCardTrigger asChild>{cardEl}</HoverCardTrigger>
+    <HoverCardContent align="start" sideOffset={6} data-testid="kpi-breakdown" className="w-[22rem] max-w-[calc(100vw-2rem)] rounded-2xl p-4">
+      <p className="text-sm text-muted-foreground">{label}</p>
+      <strong className="block text-base tabular-nums">{value}</strong>
+      {rows.length ? <ul className="mt-3 space-y-1.5 border-t border-border pt-3 text-sm">{rows.map(row => <li key={row.label} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3">
+        <span className="min-w-0 break-words text-muted-foreground">{row.label}</span><strong className="whitespace-nowrap tabular-nums">{row.value}</strong>
+      </li>)}</ul> : null}
+      {note ? <p className="mt-3 text-xs text-muted-foreground">{note}</p> : null}
+    </HoverCardContent>
+  </HoverCard>;
 }
 
 function Ring({ percent }: { percent: number }) {
@@ -93,7 +110,7 @@ function Ring({ percent }: { percent: number }) {
 }
 
 export function BlockMonitoring({ companyId, projectIds, filter }: { companyId: string | null; projectIds: Set<string> | null; filter?: ReactNode }) {
-  const { tr, lang } = useT();
+  const { tr, lang, t } = useT();
   const { formatMoney } = usePrefs();
   const { isOwner } = useAuth();
   const [today, setToday] = useState<string | null>(null);
@@ -161,6 +178,22 @@ export function BlockMonitoring({ companyId, projectIds, filter }: { companyId: 
   const delta = (key: 'contracts' | 'received') => chip || !periods.month || !periods.prevMonth ? null : percentChange(periods.month[key], periods.prevMonth[key]);
   const soldPercent = contracts != null && totals.apartments ? Math.round((contracts / totals.apartments) * 100) : null;
 
+  // Breakdown shown when the pointer rests on the spending and balance cards; it follows the chosen day or week.
+  const byCategory = view.spent ? Object.entries(view.spent[chip ?? 'all']).filter(([, amount]) => amount !== 0).sort((a, b) => b[1] - a[1]) : null;
+  const categoryName = (value: string) => { const found = EXPENSE_CATEGORIES.find(item => item.value === value); return found ? t(found.labelKey) : value === 'other' ? tr('Прочее') : value; };
+  const spentRows: KpiRow[] = byCategory ? [
+    ...byCategory.slice(0, 9).map(([name, amount]) => ({ label: categoryName(name), value: formatMoney(amount) })),
+    ...(byCategory.length > 9 ? [{ label: `${tr('Прочее')} (${byCategory.length - 9})`, value: formatMoney(byCategory.slice(9).reduce((sum, [, amount]) => sum + amount, 0)) }] : []),
+  ] : [];
+  const outside = byCategory ? byCategory.filter(([name]) => (NON_FUND_CATEGORIES as readonly string[]).includes(name)) : [];
+  const outsideSum = outside.reduce((sum, [, amount]) => sum + amount, 0);
+  const balanceRows: KpiRow[] = shown.received == null || shown.spent == null ? [] : [
+    { label: tr('Получено'), value: formatMoney(shown.received) },
+    { label: tr('Потрачено на стройку'), value: `−${formatMoney(shown.spent - outsideSum)}` },
+    ...outside.map(([name, amount]) => ({ label: categoryName(name), value: `−${formatMoney(amount)}` })),
+  ];
+  const unread = view.spent ? undefined : tr('Разбивку по категориям загрузить не удалось');
+
   let balance = 0;
   const months = (view.months ?? []).map(month => { balance += month.difference; return { ...month, balance, label: monthName(month.month) }; });
   const yearReceived = months.reduce((sum, month) => sum + month.received, 0);
@@ -196,8 +229,8 @@ export function BlockMonitoring({ companyId, projectIds, filter }: { companyId: 
         extra={chip || soldPercent == null ? undefined : <Ring percent={soldPercent} />} />
       <Kpi label={tr('Получено')} value={money(shown.received)} delta={delta('received')} sub={tr('взносы и платежи')} />
       <Kpi label={tr('Погашение')} value={money(totals.debt)} to="/payments" sub={detail ? <span className="text-destructive">{tr('просрочено')} {formatMoney(detail.overdue)}</span> : undefined} />
-      <Kpi label={tr('Потрачено на стройку')} value={money(shown.spent)} to="/expenses" sub={tr('итог расходов')} />
-      <Kpi label={tr('Получено минус потрачено')} value={money(shown.received == null || shown.spent == null ? null : shown.received - shown.spent)} sub={tr('остаток денег')} />
+      <Kpi label={tr('Потрачено на стройку')} value={money(shown.spent)} to="/expenses" sub={tr('итог расходов')} rows={spentRows} {...(unread ? { note: unread } : spentRows.length ? {} : { note: tr('Расходы пока не записаны') })} />
+      <Kpi label={tr('Остаток в кассе')} value={money(shown.received == null || shown.spent == null ? null : shown.received - shown.spent)} sub={tr('получено минус потрачено')} rows={balanceRows} {...(unread ? { note: unread } : {})} />
     </div>
 
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">

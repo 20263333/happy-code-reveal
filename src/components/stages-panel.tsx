@@ -16,6 +16,7 @@ import { EmptyState } from "@/components/page-header";
 import { formatDate } from "@/lib/constants";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { DEFAULT_STAGES } from "@/lib/construction-repayment";
 
 const STATUS_LABELS: Record<string, { label: string; color: string }> = {
   planned:     { label: "Ба нақша",   color: "bg-muted text-muted-foreground" },
@@ -54,6 +55,20 @@ export function StagesPanel({ projectId, companyId, canEdit, canDelete }: {
     onError: (e: any) => toast.error(e.message),
   });
 
+  // The standard list is added only by this button and only to a block that has no stages yet.
+  const addDefaults = useMutation({
+    mutationFn: async () => {
+      if (!companyId) throw new Error("Ширкат ёфт нашуд");
+      const { data: { user } } = await supabase.auth.getUser();
+      const { error } = await (supabase as any).from("project_stages").insert(DEFAULT_STAGES.map((name, i) => ({
+        name, progress: 0, weight: 1, sort_order: i, project_id: projectId, company_id: companyId, created_by: user?.id,
+      })));
+      if (error) throw error;
+    },
+    onSuccess: () => { toast.success("Марҳилаҳо илова шуданд"); qc.invalidateQueries({ queryKey: ["project-stages", projectId] }); },
+    onError: (e: any) => toast.error(e.message),
+  });
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
@@ -79,8 +94,16 @@ export function StagesPanel({ projectId, companyId, canEdit, canDelete }: {
       </div>
 
       {stages.length === 0 ? (
-        <EmptyState icon={Calendar} title="Марҳилаҳо ҳоло илова нашудаанд"
-          description="Марҳилаҳои сохтмонро илова кунед: Фундамент, Деворҳо, Бом ва ғайра." />
+        <div className="space-y-3">
+          <EmptyState icon={Calendar} title="Марҳилаҳо ҳоло илова нашудаанд"
+            description="Марҳилаҳои сохтмонро илова кунед: Фундамент, Деворҳо, Бом ва ғайра." />
+          {canEdit && <div className="text-center">
+            <Button variant="outline" disabled={addDefaults.isPending} onClick={() => addDefaults.mutate()}>
+              <Plus className="h-4 w-4 mr-1" />Илова кардани марҳилаҳои стандартӣ ({DEFAULT_STAGES.length})
+            </Button>
+            <p className="mt-2 text-xs text-muted-foreground">{DEFAULT_STAGES.join(" · ")}</p>
+          </div>}
+        </div>
       ) : (
         <div className="space-y-3">
           {stages.map((st: any) => (
