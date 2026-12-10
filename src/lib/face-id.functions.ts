@@ -4,16 +4,9 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { providerFailure } from "./ai-service-errors.server";
 
 const FACE_MODEL = "openai/gpt-5.4-mini";
+import { checkedPhoto, MAX_PHOTO_BASE64_CHARS } from "./image-bytes";
+
 const MIN_CONFIDENCE = 0.75;
-
-function asDataUrl(s: string): string {
-  return s.startsWith("data:") ? s : `data:image/jpeg;base64,${s}`;
-}
-
-function dataUrlMime(s: string): string {
-  const m = s.match(/^data:([^;,]+);base64,/);
-  return m ? m[1] : "image/jpeg";
-}
 
 async function gatewayCompareFaces(enrolledDataUrl: string, capturedDataUrl: string): Promise<{ match: boolean; confidence: number }> {
   const apiKey = process.env["LOVABLE_API_KEY"];
@@ -73,7 +66,7 @@ export const enrollWorkerFace = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
     z.object({
       worker_id: z.string().uuid(),
-      image_base64: z.string().min(100),
+      image_base64: z.string().min(100).max(MAX_PHOTO_BASE64_CHARS),
     }).parse(d)
   )
   .handler(async ({ data, context }) => {
@@ -102,13 +95,12 @@ export const enrollWorkerFace = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const admin = supabaseAdmin as any;
 
-    const ext = dataUrlMime(data.image_base64) === "image/png" ? "png" : "jpg";
-    const path = `${worker.company_id}/${data.worker_id}/face.${ext}`;
-    const base64 = data.image_base64.replace(/^data:[^;]+;base64,/, "");
-    const bytes = Buffer.from(base64, "base64");
+    // The stored type and extension come from the bytes themselves, and the size is capped.
+    const photo = checkedPhoto(data.image_base64);
+    const path = `${worker.company_id}/${data.worker_id}/face.${photo.ext}`;
 
-    const { error: upErr } = await admin.storage.from("worker-faces").upload(path, bytes, {
-      contentType: ext === "png" ? "image/png" : "image/jpeg",
+    const { error: upErr } = await admin.storage.from("worker-faces").upload(path, photo.bytes, {
+      contentType: photo.mime,
       upsert: true,
     });
     if (upErr) throw new Error(upErr.message);
@@ -141,6 +133,8 @@ async function runFaceVerification(
   workerId: string,
   capturedBase64: string,
 ): Promise<{ ok: true; confidence: number; verification_photo_path: string | null } | { ok: false; reason: string; message: string; confidence?: number; verification_photo_path?: string | null }> {
+  // Checked before anything is sent out or stored: a real photo of a sane size only.
+  const captured = checkedPhoto(capturedBase64);
   const { data: worker } = await admin
     .from("workers")
     .select("id, company_id, fullname, face_photo_path, face_required")
@@ -169,15 +163,13 @@ async function runFaceVerification(
   const enrolledBuf = Buffer.from(await enrolledRes.arrayBuffer());
   const enrolledDataUrl = `data:image/jpeg;base64,${enrolledBuf.toString("base64")}`;
 
-  const { match, confidence } = await gatewayCompareFaces(enrolledDataUrl, asDataUrl(capturedBase64));
+  const { match, confidence } = await gatewayCompareFaces(enrolledDataUrl, `data:${captured.mime};base64,${Buffer.from(captured.bytes).toString("base64")}`);
 
   // Save captured verification photo regardless of result (for audit)
   const ts = new Date().toISOString().replace(/[:.]/g, "-");
-  const verificationPath = `${worker.company_id}/${workerId}/verifications/${ts}.jpg`;
-  const capturedBase64Raw = capturedBase64.replace(/^data:[^;]+;base64,/, "");
-  const capturedBytes = Buffer.from(capturedBase64Raw, "base64");
-  const { error: upErr } = await admin.storage.from("worker-faces").upload(verificationPath, capturedBytes, {
-    contentType: "image/jpeg",
+  const verificationPath = `${worker.company_id}/${workerId}/verifications/${ts}.${captured.ext}`;
+  const { error: upErr } = await admin.storage.from("worker-faces").upload(verificationPath, captured.bytes, {
+    contentType: captured.mime,
     upsert: false,
   });
   if (upErr) console.error("[face-id] verification upload failed", upErr.message);
@@ -199,7 +191,7 @@ export const verifyWorkerFace = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
     z.object({
       worker_id: z.string().uuid(),
-      captured_base64: z.string().min(100),
+      captured_base64: z.string().min(100).max(MAX_PHOTO_BASE64_CHARS),
     }).parse(d)
   )
   .handler(async ({ data }) => {
@@ -213,7 +205,7 @@ export const verifyWorkerFaceAuthed = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
     z.object({
       worker_id: z.string().uuid(),
-      captured_base64: z.string().min(100),
+      captured_base64: z.string().min(100).max(MAX_PHOTO_BASE64_CHARS),
     }).parse(d)
   )
   .handler(async ({ data, context }) => {

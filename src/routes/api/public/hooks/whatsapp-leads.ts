@@ -29,7 +29,7 @@ export const Route = createFileRoute("/api/public/hooks/whatsapp-leads")({
             await logWa(supabaseAdmin as any, {
               event: "auth",
               level: "error",
-              message: "Токени нодурусти webhook",
+              message: auth.reason === "not_configured" ? "Калиди webhook дар сервер гузошта нашудааст" : "Калиди webhook нест ё нодуруст аст",
             });
           } catch {
             /* ignore */

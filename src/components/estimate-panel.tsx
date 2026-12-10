@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { esc } from "@/lib/print";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Plus, ArrowLeft, FileText, Trash2, Upload, FileDown, FileSpreadsheet,
@@ -627,21 +628,21 @@ function printEstimate(estimate: any, items: any[], actual: number, formatMoney:
   const rows = ESTIMATE_KINDS.map((k) => {
     const list = items.filter((i) => i.kind === k.value);
     if (list.length === 0) return "";
-    return `<tr><td colspan="5" style="background:#f1f5f9;font-weight:600">${k.label}</td></tr>` +
+    return `<tr><td colspan="5" style="background:#f1f5f9;font-weight:600">${esc(k.label)}</td></tr>` +
       list.map((it) => `<tr>
-        <td>${it.name}</td><td>${it.section ?? ""}</td>
-        <td style="text-align:right">${Number(it.quantity)} ${it.unit ?? ""}</td>
+        <td>${esc(it.name)}</td><td>${esc(it.section ?? "")}</td>
+        <td style="text-align:right">${Number(it.quantity)} ${esc(it.unit ?? "")}</td>
         <td style="text-align:right">${formatMoney(it.unit_price)}</td>
         <td style="text-align:right">${formatMoney(it.total)}</td></tr>`).join("");
   }).join("");
-  const html = `<html><head><title>Смета — ${estimate.name}</title>
+  const html = `<html><head><title>Смета — ${esc(estimate.name)}</title>
     <style>body{font-family:Arial,sans-serif;padding:24px;color:#0f172a}
     h1{font-size:20px}table{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px}
     th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left}
     th{background:#e2e8f0}.tot{margin-top:16px;font-size:15px;font-weight:700}</style></head>
     <body>
-    <h1>Смета: ${estimate.name} (V${estimate.version})</h1>
-    <p>Статус: ${estimateStatusLabel(estimate.status)}${estimate.customer ? ` · Фармоишгар: ${estimate.customer}` : ""}${estimate.responsible ? ` · Масъул: ${estimate.responsible}` : ""}</p>
+    <h1>Смета: ${esc(estimate.name)} (V${esc(estimate.version)})</h1>
+    <p>Статус: ${esc(estimateStatusLabel(estimate.status))}${estimate.customer ? ` · Фармоишгар: ${esc(estimate.customer)}` : ""}${estimate.responsible ? ` · Масъул: ${esc(estimate.responsible)}` : ""}</p>
     <table><thead><tr><th>Ном</th><th>Раздел</th><th style="text-align:right">Миқдор</th><th style="text-align:right">Нарх</th><th style="text-align:right">Ҷамъ</th></tr></thead>
     <tbody>${rows}</tbody></table>
     <p class="tot">Арзиши умумӣ: ${formatMoney(estimate.total)}</p>

@@ -79,6 +79,9 @@ function Facade3dSection({
     queryKey: ["scheme-view", projectId, schemePath],
     queryFn: () => schemeSignFn({ data: { project_id: projectId } }),
     enabled: !!schemePath,
+    // The link is short-lived: never reuse an old one when the scheme is shown again.
+    staleTime: 0,
+    gcTime: 0,
   });
   if (canEdit) {
     return (

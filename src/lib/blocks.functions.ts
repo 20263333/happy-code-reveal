@@ -294,7 +294,9 @@ export const deleteFloor = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const admin = supabaseAdmin as any;
 
-    const { companyId } = await resolveCompany(admin, userId);
+    const { companyId, isOwner } = await resolveCompany(admin, userId);
+    // Removing a floor also removes its apartments, so only the company owner may do it.
+    if (!isOwner) throw new Error("Танҳо соҳиби ширкат метавонад ошёнаро нест кунад");
     const { data: floor } = await admin
       .from("floors").select("id, project_id").eq("id", data.floor_id).maybeSingle();
     if (!floor) throw new Error("Ошёна ёфт нашуд");

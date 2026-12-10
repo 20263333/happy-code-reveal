@@ -316,9 +316,28 @@ export const kioskSignedUrl = createServerFn({ method: "POST" })
     path: z.string().min(1),
   }).parse(d))
   .handler(async ({ data }) => {
-    await requireUnlockedSession();
+    const s = await requireUnlockedSession();
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: signed, error } = await (supabaseAdmin as any).storage
+    const admin = supabaseAdmin as any;
+    // A file is signed only when a record of the kiosk's own company points at it.
+    if (data.bucket === "project-3d-models") {
+      const { data: rows } = await admin.from("projects").select("id, scheme_image_path, model_3d_path")
+        .eq("company_id", s.company_id);
+      const known = ((rows ?? []) as { scheme_image_path: string | null; model_3d_path: string | null }[])
+        .some(row => row.scheme_image_path === data.path || row.model_3d_path === data.path);
+      if (!known) throw new Error("Not found");
+    } else {
+      const query = admin.from("apartments").select("project_id").limit(50);
+      const { data: rows } = data.bucket === "apartment-plans"
+        ? await query.eq("plan_image_path", data.path)
+        : await query.contains("tour_media_paths", [data.path]);
+      const projectIds = Array.from(new Set(((rows ?? []) as { project_id: string }[]).map(row => row.project_id)));
+      if (!projectIds.length) throw new Error("Not found");
+      const { data: owned } = await admin.from("projects").select("id")
+        .eq("company_id", s.company_id).in("id", projectIds).limit(1);
+      if (!owned?.length) throw new Error("Not found");
+    }
+    const { data: signed, error } = await admin.storage
       .from(data.bucket).createSignedUrl(data.path, 3600);
     if (error) throw new Error(error.message);
     return { url: signed?.signedUrl ?? null };

@@ -97,6 +97,22 @@ export async function requireAssistantOwner(db: SupabaseClient, userId: string):
   return companyId;
 }
 
+/** The assistant answers only for a company whose stored subscription, trial or demo is still running. */
+export async function requireActiveCompany(db: SupabaseClient, companyId: string): Promise<void> {
+  const { data, error } = await db.from("companies")
+    .select("*").eq("id", companyId).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!subscriptionRunning(data, new Date())) throw new Error("Обунаи ширкат фаъол нест. Ёрдамчии AI баъди тамдиди обуна дастрас мешавад.");
+}
+
+export function subscriptionRunning(company: { status?: string | null; subscription_tariff_id?: string | null; subscription_expires_at?: string | null; is_demo?: boolean | null; demo_expires_at?: string | null } | null, now: Date): boolean {
+  if (!company || company.status === "suspended") return false;
+  const until = (value: string | null | undefined) => (value ? new Date(value) > now : false);
+  if (company.is_demo) return until(company.demo_expires_at);
+  if (company.subscription_expires_at) return until(company.subscription_expires_at);
+  return !!company.subscription_tariff_id;
+}
+
 export async function allRows(query: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<Record<string, unknown>[]> {
   const rows: Record<string, unknown>[] = [];
   for (let offset = 0; ; offset += 500) {

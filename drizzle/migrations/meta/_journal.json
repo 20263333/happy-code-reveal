@@ -99,6 +99,13 @@
       "when": 1796932179448,
       "tag": "0013_project_wall_marks",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796939759738,
+      "tag": "0014_security_hardening_functions_cash_companies",
+      "breakpoints": true
     }
   ]
 }

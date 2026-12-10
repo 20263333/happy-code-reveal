@@ -100,9 +100,22 @@ function contentTypeFor(filePath) {
 const ASSETS = {
   async fetch(request) {
     const url = new URL(request.url);
-    let rel = decodeURIComponent(url.pathname);
+    let rel;
+    try {
+      rel = decodeURIComponent(url.pathname);
+    } catch {
+      return new Response("Bad request", { status: 400 });
+    }
+    if (rel.includes("\0")) return new Response("Bad request", { status: 400 });
     if (rel.endsWith("/")) rel += "index.html";
-    let filePath = path.join(clientDir, rel);
+    // Only files inside the public client folder are ever served: the requested path is
+    // normalised first and anything that resolves outside the folder is refused.
+    const root = path.resolve(clientDir);
+    rel = path.posix.normalize("/" + rel.replace(/\\/g, "/"));
+    let filePath = path.resolve(root, "." + rel);
+    if (filePath !== root && !filePath.startsWith(root + path.sep)) {
+      return new Response("Not found", { status: 404 });
+    }
 
     if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
       filePath = path.join(clientDir, "index.html");

@@ -1,5 +1,5 @@
 import { uuid } from "@/lib/uuid";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Camera, Trash2, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -13,6 +13,8 @@ import { compressImageFile } from "@/lib/image-compress";
 import { toast } from "sonner";
 
 const BUCKET = "construction-photos";
+/** How long a photo link works. */
+const LINK_SECONDS = 300;
 
 type Photo = {
   id: string;
@@ -55,7 +57,7 @@ export function ConstructionPhotosTab({ projects }: { projects: any[] }) {
       if (missing.length === 0) return;
       const next: Record<string, string> = {};
       for (const p of missing) {
-        const { data } = await supabase.storage.from(BUCKET).createSignedUrl(p.photo_path, 3600);
+        const { data } = await supabase.storage.from(BUCKET).createSignedUrl(p.photo_path, LINK_SECONDS);
         if (data?.signedUrl) next[p.id] = data.signedUrl;
       }
       if (!cancelled && Object.keys(next).length) setUrls((u) => ({ ...u, ...next }));
@@ -64,6 +66,19 @@ export function ConstructionPhotosTab({ projects }: { projects: any[] }) {
       cancelled = true;
     };
   }, [photos, urls]);
+
+  // Photo links live only a few minutes, so a photo opened or scrolled to later asks for a fresh one.
+  const renewed = useRef<Record<string, number>>({});
+  const renewLink = async (photo: Photo) => {
+    if (Date.now() - (renewed.current[photo.id] ?? 0) < 30_000) return;
+    renewed.current[photo.id] = Date.now();
+    const { data } = await supabase.storage.from(BUCKET).createSignedUrl(photo.photo_path, LINK_SECONDS);
+    if (data?.signedUrl) setUrls((current) => ({ ...current, [photo.id]: data.signedUrl }));
+  };
+  const openPhoto = async (photo: Photo) => {
+    const { data } = await supabase.storage.from(BUCKET).createSignedUrl(photo.photo_path, 60);
+    if (data?.signedUrl) window.open(data.signedUrl, "_blank", "noopener,noreferrer");
+  };
 
   const upload = async (file: File | undefined) => {
     if (!file || !companyId) return;
@@ -152,8 +167,8 @@ export function ConstructionPhotosTab({ projects }: { projects: any[] }) {
           {photos.map((p) => (
             <div key={p.id} className="rounded-xl border border-border bg-card overflow-hidden">
               {urls[p.id] ? (
-                <a href={urls[p.id]} target="_blank" rel="noreferrer">
-                  <img src={urls[p.id]} alt={p.note ?? "Сурати объект"} className="h-40 w-full object-cover" loading="lazy" />
+                <a href={urls[p.id]} target="_blank" rel="noreferrer" onClick={(event) => { event.preventDefault(); void openPhoto(p); }}>
+                  <img src={urls[p.id]} alt={p.note ?? "Сурати объект"} className="h-40 w-full object-cover" loading="lazy" onError={() => void renewLink(p)} />
                 </a>
               ) : (
                 <div className="h-40 w-full bg-muted animate-pulse" />

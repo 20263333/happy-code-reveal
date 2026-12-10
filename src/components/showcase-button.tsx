@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { esc } from "@/lib/print";
 import { QRCodeCanvas } from "qrcode.react";
 import { useServerFn } from "@tanstack/react-start";
 import { QrCode, Printer, Copy, Check } from "lucide-react";
@@ -83,7 +84,7 @@ export function ShowcaseButton({
     const w = window.open("", "_blank");
     if (!w) return;
     w.document.write(`
-      <html><head><title>QR — ${projectName}</title>
+      <html><head><title>QR — ${esc(projectName)}</title>
       <style>
         body{font-family:system-ui,sans-serif;text-align:center;padding:40px;}
         h1{font-size:26px;margin:0 0 4px;}
@@ -92,9 +93,9 @@ export function ShowcaseButton({
         .hint{margin-top:20px;font-size:18px;font-weight:600;}
       </style></head>
       <body>
-        <h1>${projectName}</h1>
+        <h1>${esc(projectName)}</h1>
         <p>Сканер кунед — холати фурӯши хонаҳоро бубинед</p>
-        <img src="${img}" />
+        <img src="${esc(img)}" />
         <div class="hint">📱 Сканер кунед</div>
       </body></html>`);
     w.document.close();

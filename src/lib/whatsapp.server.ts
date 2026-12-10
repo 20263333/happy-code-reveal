@@ -122,19 +122,11 @@ export function checkWebhookAuth(request: Request): { ok: boolean; reason?: stri
     .filter(Boolean)
     .map((v) => String(v).replace(/^Bearer\s+/i, "").trim());
 
-  // 1. Агар дар сервер WAPPI_WEBHOOK_AUTH_TOKEN гузошта шуда бошад ва дархост токени дуруст фиристад:
-  if (expected && candidates.some((c) => c === expected.trim())) {
-    return { ok: true };
-  }
-
-  // 2. Агар дархост токен фиристад, вале он ба токени сервер мувофиқ набошад:
-  if (expected && candidates.length > 0 && !candidates.some((c) => c === expected.trim())) {
-    return { ok: false, reason: "invalid_token" };
-  }
-
-  // 3. Агар дар Wappi «Использовать авторизацию для webhook» фаъол набошад (реҷаи стандартӣ):
-  // Дархост қабул мешавад, ва амнияти он тавассути тасдиқи profile_id дар пойгоҳи додаҳо таъмин мегардад.
-  return { ok: true };
+  // Паём танҳо бо калиди дурусти сервер қабул мешавад. Бе калид ё бо калиди нодуруст рад мешавад,
+  // зеро profile_id сир нест ва бе калид ҳар кас метавонист паёми сохта фиристад.
+  if (!expected || !expected.trim()) return { ok: false, reason: "not_configured" };
+  if (candidates.some((c) => c === expected.trim())) return { ok: true };
+  return { ok: false, reason: candidates.length ? "invalid_token" : "missing_token" };
 }
 
 /* -------------------------------------------------------- payload parsing */

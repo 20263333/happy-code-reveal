@@ -40,11 +40,11 @@ export const grantProjectAccess = createServerFn({ method: "POST" })
     if (!companyId) throw new Error("У вас нет компании");
 
     // Try to find existing user by email
-    let targetUserId: string | null = null;
-    const { data: existing } = await supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 200 });
-    const found = existing?.users?.find((u) => u.email?.toLowerCase() === data.email.toLowerCase());
-    if (found) {
-      targetUserId = found.id;
+    const { assertReusableAccount, findAccountIdByEmail } = await import("./account-guard.server");
+    let targetUserId: string | null = await findAccountIdByEmail(admin, data.email);
+    if (targetUserId) {
+      // An existing account is only reused when it already belongs to this company.
+      await assertReusableAccount(admin, targetUserId, companyId);
     } else {
       const { data: created, error: cErr } = await supabaseAdmin.auth.admin.createUser({
         email: data.email,
@@ -108,8 +108,10 @@ export const revokeProjectAccess = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const admin = supabaseAdmin as any;
 
-    const { isOwner } = await resolveOwnerAndCompany(admin, userId);
+    const { companyId, isOwner } = await resolveOwnerAndCompany(admin, userId);
     if (!isOwner) throw new Error("Только владелец");
+    const { data: project } = await admin.from("projects").select("company_id").eq("id", data.project_id).maybeSingle();
+    if (!companyId || !project || project.company_id !== companyId) throw new Error("Проект не найден");
 
     const { error } = await admin
       .from("project_staff")

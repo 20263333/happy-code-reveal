@@ -207,7 +207,7 @@ export const getReceiptSignedUrlScan = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: signed, error } = await (supabaseAdmin as any).storage
       .from("subscription-receipts")
-      .createSignedUrl(data.path, 300);
+      .createSignedUrl(data.path, 60);
     if (error) throw new Error(error.message);
     return { url: signed?.signedUrl };
   });

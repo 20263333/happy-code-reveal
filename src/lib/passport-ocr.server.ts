@@ -231,8 +231,16 @@ const FIELD_RULES_TJ =
   "7) gender: М / M (мард) ё Ч / F (зан). ";
 
 
+/** Diagnostic keys that can carry what was read from a passport; the log keeps only whether they were present. */
+const PRIVATE_LOG_KEY = /raw|text|preview|response|passport|inn|name|address|birth|personal|gender|nationality|authority|issued|expiry/i;
+
 function passportOcrLog(message: string, details?: Record<string, unknown>) {
-  console.info("[passport-ocr]", message, details ?? {});
+  const safe: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(details ?? {})) {
+    if (!PRIVATE_LOG_KEY.test(key) || typeof value === "number" || typeof value === "boolean") safe[key] = value;
+    else safe[`has_${key}`] = value != null && value !== "";
+  }
+  console.info("[passport-ocr]", message, safe);
 }
 
 function stringifyForDebug(value: unknown): string {

@@ -108,6 +108,14 @@ if ! docker exec -i --user root supabase-db psql -v ON_ERROR_STOP=1 -U supabase_
   exit 1
 fi
 
+echo "==> Маҳкам кардани дастрасӣ: амалҳои база, хазина ва майдонҳои обуна"
+# Must stay the LAST step: the earlier sync scripts re-grant every public function to signed-in users.
+if ! docker exec -i --user root supabase-db psql -v ON_ERROR_STOP=1 -U supabase_admin -d postgres --single-transaction < "$DIR/vps-security-hardening.sql" >> "$LOG" 2>&1; then
+  echo "ERROR: Ислоҳи бехатарии база татбиқ нашуд."
+  grep -i '^ERROR' "$LOG" | tail -10
+  exit 1
+fi
+
 echo "==> Хатогиҳо (агар бошанд):"
 grep -i '^ERROR' "$LOG" | sort | uniq -c | sort -rn | head -25
 echo "==> Тайёр. Лог: $LOG"

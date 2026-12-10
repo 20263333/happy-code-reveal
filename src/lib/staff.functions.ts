@@ -92,11 +92,12 @@ export const createEmployee = createServerFn({ method: "POST" })
       if (!userId) {
         throw new Error("Корбар бо ин email мавҷуд аст, аммо ёфт нашуд");
       }
-      // Ensure the account has the requested password / metadata so the owner
-      // can share credentials with the employee.
+      // The account is reused only when it is already an ordinary member of this company;
+      // this is checked before anything on it is changed.
+      const { assertReusableAccount } = await import("./account-guard.server");
+      await assertReusableAccount(admin, userId, companyId);
       await supabaseAdmin.auth.admin.updateUserById(userId, {
         password: data.password,
-        email_confirm: true,
         user_metadata: { fullname: data.fullname.trim(), phone: data.phone || null },
       });
     } else {

@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { OpenAIChatFields, OpenAIChatMessage } from "@lovable.dev/ai-gateway";
-import { CompanyTools, COMPANY_MODULES, COMPANY_TOOLS, requireAssistantOwner } from "./ai-company-tools.server";
+import { CompanyTools, COMPANY_MODULES, COMPANY_TOOLS, requireActiveCompany, requireAssistantOwner } from "./ai-company-tools.server";
 import { completeAiChat } from "./ai-chat-completion.server";
 
 const HISTORY_LIMIT = 12;
@@ -939,6 +939,7 @@ export const sendAiChatMessage = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const companyId = await requireAssistantOwner(supabase, userId);
+    await requireActiveCompany(supabase, companyId);
     const tenant = new CompanyTools(supabase, companyId, userId);
     const { data: hist, error: histError } = await supabase.from("ai_chat_messages").select("role,content")
       .eq("user_id", userId).eq("company_id", companyId).order("created_at", { ascending: false }).limit(HISTORY_LIMIT * 2 - 1);

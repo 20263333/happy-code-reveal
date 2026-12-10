@@ -91,3 +91,12 @@ test("impossible and reversed report dates are rejected", async () => {
   await assert.rejects(() => tools.income({ from_date: "2026-02-30", to_date: "2026-03-01" }));
   await assert.rejects(() => tools.income({ from_date: "2026-11-30", to_date: "2026-11-01" }));
 });
+test("the assistant runs only for a company whose subscription, trial or demo is still running", async () => {
+  const { subscriptionRunning } = await import("./ai-company-tools.server");
+  const now = new Date("2026-12-10T00:00:00Z");
+  assert.equal(subscriptionRunning({ status: "active", subscription_expires_at: "2027-01-01T00:00:00Z" }, now), true);
+  assert.equal(subscriptionRunning({ status: "active", subscription_expires_at: "2026-12-01T00:00:00Z" }, now), false);
+  assert.equal(subscriptionRunning({ status: "suspended", subscription_expires_at: "2027-01-01T00:00:00Z" }, now), false);
+  assert.equal(subscriptionRunning({ status: "active", is_demo: true, demo_expires_at: "2026-12-01T00:00:00Z" }, now), false);
+  assert.equal(subscriptionRunning(null, now), false);
+});

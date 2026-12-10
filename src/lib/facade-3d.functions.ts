@@ -32,6 +32,13 @@ export const setProject3dModel = createServerFn({ method: "POST" })
       throw new Error("Танҳо соҳиби ширкат метавонад");
     }
 
+    // A stored path must sit in this company's own folder of this project, so no one can point
+    // a project at (and later delete) another company's file.
+    const ownFolder = `${project.company_id}/${project.id}/`;
+    if (data.path && (!data.path.startsWith(ownFolder) || data.path.includes(".."))) {
+      throw new Error("Роҳи файл нодуруст аст");
+    }
+
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const admin = supabaseAdmin as any;
 
@@ -41,7 +48,7 @@ export const setProject3dModel = createServerFn({ method: "POST" })
       .select("model_3d_path")
       .eq("id", data.project_id)
       .maybeSingle();
-    if (current?.model_3d_path && current.model_3d_path !== data.path) {
+    if (current?.model_3d_path && current.model_3d_path !== data.path && current.model_3d_path.startsWith(`${project.company_id}/`)) {
       await admin.storage.from(BUCKET).remove([current.model_3d_path]);
     }
 
@@ -119,6 +126,13 @@ export const setProjectSchemeImage = createServerFn({ method: "POST" })
       throw new Error("Танҳо соҳиби ширкат метавонад");
     }
 
+    // A stored path must sit in this company's own folder of this project, so no one can point
+    // a project at (and later delete) another company's file.
+    const ownFolder = `${project.company_id}/${project.id}/`;
+    if (data.path && (!data.path.startsWith(ownFolder) || data.path.includes(".."))) {
+      throw new Error("Роҳи файл нодуруст аст");
+    }
+
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const admin = supabaseAdmin as any;
 
@@ -127,7 +141,7 @@ export const setProjectSchemeImage = createServerFn({ method: "POST" })
       .select("scheme_image_path")
       .eq("id", data.project_id)
       .maybeSingle();
-    if (current?.scheme_image_path && current.scheme_image_path !== data.path) {
+    if (current?.scheme_image_path && current.scheme_image_path !== data.path && current.scheme_image_path.startsWith(`${project.company_id}/`)) {
       await admin.storage.from(BUCKET).remove([current.scheme_image_path]);
     }
 
@@ -171,9 +185,10 @@ export const getProjectSchemeSignedUrl = createServerFn({ method: "POST" })
 
     if (!path) return { url: null as string | null, pins };
 
+    // A short-lived link: the page asks for a fresh one whenever it shows the scheme.
     const { data: signed } = await supabase.storage
       .from(BUCKET)
-      .createSignedUrl(path, 60 * 60 * 24);
+      .createSignedUrl(path, 60 * 5);
     return { url: signed?.signedUrl ?? null, pins };
   });
 

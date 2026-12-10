@@ -49,6 +49,14 @@ function parseOcrDebug(error: unknown) {
   }
 }
 
+/** A short cause for the console, without any text read from the document. */
+function ocrFailureReason(error: unknown): string {
+  const debug = parseOcrDebug(error)?.debug;
+  if (debug && typeof debug.reason === "string") return debug.reason.slice(0, 120);
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  return message.includes("OCR_DEBUG:") ? "recognition_failed" : message.slice(0, 120);
+}
+
 function waitForUi() {
   return new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 }
@@ -128,24 +136,13 @@ export function PassportCapture({ onExtracted, compact, mode = "auth" }: Props) 
             throw error;
           }
           lastError = error;
-          console.warn("[passport-capture] OCR attempt failed", {
-            attempt,
-            mode,
-            message: error instanceof Error ? error.message : String(error),
-            ocrDebug: parseOcrDebug(error),
-          });
+          // Only the reason is logged; what was read from the passport never reaches the console.
+          console.warn("[passport-capture] OCR attempt failed", { attempt, mode, reason: ocrFailureReason(error) });
           if (attempt === 2) throw lastError;
         }
       }
 
       if (!data) throw new Error(PASSPORT_RECOGNITION_ERROR);
-      console.info("[passport-capture] Raw OCR response", {
-        mode,
-        debug: data.debug,
-        raw_ocr_text: data.raw_ocr_text,
-        raw_ocr_response: data.raw_ocr_response,
-        extracted: data,
-      });
       setStage("filling");
       await waitForUi();
       onExtracted?.(data, { front, back });
@@ -155,7 +152,7 @@ export function PassportCapture({ onExtracted, compact, mode = "auth" }: Props) 
       const msg = String(e?.message ?? "");
       if (isAiServiceFailure(e)) { toast.error(tr(msg)); return; }
       const ocrDebug = parseOcrDebug(e);
-      console.error("[passport-capture] OCR failed", { mode, message: msg, ocrDebug });
+      console.error("[passport-capture] OCR failed", { mode, reason: ocrFailureReason(e) });
       const reason = typeof ocrDebug?.debug?.reason === "string" ? ocrDebug.debug.reason : "";
       const userMessage = msg.includes("no_scan_credits")
         ? "Кредитҳои сканер тамом шуданд. Барои идома дар саҳифаи 'Скан Кредитҳо' пакет харед."

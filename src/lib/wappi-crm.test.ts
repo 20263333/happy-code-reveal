@@ -65,14 +65,20 @@ test("verified Wappi receipts atomically create a lead/chat/message, deduplicate
     assert.equal((await db.query<{ count: number }>("select count(*)::int as count from wappi_webhook_events where delivery_id=$1 and processed_at is null", ["c".repeat(64)])).rows[0]?.count, 1);
   } finally { await db.close(); }
 });
-test("checkWebhookAuth allows requests without auth headers when Wappi has authorization checkbox unchecked", async () => {
+test("checkWebhookAuth rejects requests without the server key, configured or not", async () => {
   const { checkWebhookAuth } = await import("./whatsapp.server");
   const reqNoAuth = new Request("https://binosoz.tj/api/public/hooks/whatsapp-leads", {
     method: "POST",
     headers: { "content-type": "application/json" },
   });
-  const res = checkWebhookAuth(reqNoAuth);
-  assert.equal(res.ok, true);
+  delete process.env["WAPPI_WEBHOOK_AUTH_TOKEN"];
+  assert.equal(checkWebhookAuth(reqNoAuth).ok, false);
+  process.env["WAPPI_WEBHOOK_AUTH_TOKEN"] = "secret123";
+  try {
+    assert.equal(checkWebhookAuth(reqNoAuth).ok, false);
+  } finally {
+    delete process.env["WAPPI_WEBHOOK_AUTH_TOKEN"];
+  }
 });
 
 test("checkWebhookAuth approves valid token and rejects invalid token when token is passed", async () => {

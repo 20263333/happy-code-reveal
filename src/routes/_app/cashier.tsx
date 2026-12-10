@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
+import { esc } from "@/lib/print";
 import { Wallet, Play, Square, ArrowLeftRight, Plus, Printer, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader, EmptyState, StatCard } from "@/components/page-header";
@@ -158,7 +159,8 @@ function CashierPage() {
         note: opNote || null,
         created_by: user?.id,
       });
-      if (error) throw error;
+      // Staff other than the owner or accountant record cash only inside their own open shift.
+      if (error) throw (error.code === "42501" ? new Error(tr("Барои сабти амалиёт аввал сменаро кушоед")) : error);
     },
     onSuccess: () => { toast.success(tr("Сабт шуд")); setOpDlg({ open: false, direction: "in" }); setOpAmount(""); setOpCp(""); setOpNote(""); qc.invalidateQueries(); },
     onError: (e: any) => toast.error(e.message),
@@ -225,16 +227,16 @@ function CashierPage() {
 
   const printReceipt = (op: Op) => {
     const w = window.open("", "_blank"); if (!w) return;
-    w.document.write(`<html><head><title>${tr("Чек")} #${op.id.slice(0,8)}</title>
+    w.document.write(`<html><head><title>${tr("Чек")} #${esc(op.id.slice(0,8))}</title>
       <style>body{font-family:sans-serif;padding:24px;max-width:400px;margin:auto}
       h2{margin:0 0 8px}.row{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dashed #ccc}
       .big{font-size:20px;font-weight:bold}</style></head><body>
-      <h2>${activeRegister?.name ?? ""} — ${op.direction === "in" ? tr("Даромад") : tr("Расход")}</h2>
+      <h2>${esc(activeRegister?.name ?? "")} — ${op.direction === "in" ? tr("Даромад") : tr("Расход")}</h2>
       <div class="row"><span>${tr("Сана")}</span><span>${formatDate(op.operation_date)}</span></div>
-      <div class="row"><span>${tr("Намуд")}</span><span>${sourceLabel(op.source)}</span></div>
-      ${op.counterparty ? `<div class="row"><span>${tr("Ҷониб")}</span><span>${op.counterparty}</span></div>` : ""}
-      ${op.note ? `<div class="row"><span>${tr("Эзоҳ")}</span><span>${op.note}</span></div>` : ""}
-      <div class="row big"><span>${tr("Маблағ")}</span><span>${formatMoney(Number(op.amount))} ${op.currency}</span></div>
+      <div class="row"><span>${tr("Намуд")}</span><span>${esc(sourceLabel(op.source))}</span></div>
+      ${op.counterparty ? `<div class="row"><span>${tr("Ҷониб")}</span><span>${esc(op.counterparty)}</span></div>` : ""}
+      ${op.note ? `<div class="row"><span>${tr("Эзоҳ")}</span><span>${esc(op.note)}</span></div>` : ""}
+      <div class="row big"><span>${tr("Маблағ")}</span><span>${formatMoney(Number(op.amount))} ${esc(op.currency)}</span></div>
       <p style="text-align:center;margin-top:32px;color:#666">Binosoz.tj</p>
       <script>window.print()</script></body></html>`);
     w.document.close();
@@ -251,11 +253,11 @@ function CashierPage() {
       table{width:100%;border-collapse:collapse;margin:12px 0}
       th,td{border:1px solid #ddd;padding:6px;text-align:left;font-size:12px}
       .big{font-size:18px;font-weight:bold}</style></head><body>
-      <h2>Z-${tr("Ҳисоботи смена")} — ${activeRegister?.name ?? ""}</h2>
+      <h2>Z-${tr("Ҳисоботи смена")} — ${esc(activeRegister?.name ?? "")}</h2>
       <p>${tr("Кушода")}: ${new Date(openShift.opened_at).toLocaleString()}</p>
       <p>${tr("Мондаи саршуда")}: <b>${formatMoney(Number(openShift.opened_balance))}</b></p>
       <table><thead><tr><th>${tr("Сана")}</th><th>${tr("Намуд")}</th><th>${tr("Ҷониб")}</th><th style="text-align:right">${tr("Даромад")}</th><th style="text-align:right">${tr("Расход")}</th></tr></thead>
-      <tbody>${rows.map(o=>`<tr><td>${formatDate(o.operation_date)}</td><td>${sourceLabel(o.source)}</td><td>${o.counterparty ?? ""}</td>
+      <tbody>${rows.map(o=>`<tr><td>${formatDate(o.operation_date)}</td><td>${esc(sourceLabel(o.source))}</td><td>${esc(o.counterparty ?? "")}</td>
       <td style="text-align:right">${o.direction==="in"?formatMoney(Number(o.amount)):""}</td>
       <td style="text-align:right">${o.direction==="out"?formatMoney(Number(o.amount)):""}</td></tr>`).join("")}</tbody></table>
       <div class="big">${tr("Ҷамъи даромад")}: ${formatMoney(sIn)}</div>

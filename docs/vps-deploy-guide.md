@@ -79,7 +79,7 @@ GOOGLE_OAUTH_CLIENT_SECRET=
 
 ```
 SALES_PARTNER_WEBHOOK_URL=https://fz.binosoz.tj/api/public/platform-sales-webhook
-SALES_PARTNER_WEBHOOK_SECRET=platform-tj-sales-partner-2026-8f3c1a94b7e24d6fa05c9b31e7d24f60
+SALES_PARTNER_WEBHOOK_SECRET=<калиди тасодуфии худатон, ҳамон ки дар барномаи дуюм гузошта шудааст>
 ```
 
 ## Қадам 3: Коди барномаро ба сервер бор кунед

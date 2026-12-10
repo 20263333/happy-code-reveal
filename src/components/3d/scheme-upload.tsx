@@ -31,6 +31,8 @@ export function SchemeUpload({
     queryKey: ["scheme-signed", projectId, currentPath],
     queryFn: () => getSignedFn({ data: { project_id: projectId } }),
     enabled: !!currentPath,
+    staleTime: 0,
+    gcTime: 0,
   });
 
   const setMut = useMutation({

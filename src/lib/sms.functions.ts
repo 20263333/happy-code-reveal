@@ -56,6 +56,22 @@ export const sendSms = createServerFn({ method: "POST" })
     const phone = normalizePhone(data.phone);
     if (!phone) return { ok: false, error: "Рақами телефон нодуруст аст" };
 
+    // Only the company owner may text any number (for example a test message). Everyone else
+    // may text only a number recorded on one of the company's own customers.
+    const { isCompanyOwner, isPlatformAdmin } = await import("./account-guard.server");
+    if (!(await isCompanyOwner(admin, userId, companyId)) && !(await isPlatformAdmin(admin, userId))) {
+      const tail = phone.slice(-9);
+      const { data: matches } = await admin
+        .from("customers")
+        .select("phone")
+        .eq("company_id", companyId)
+        .ilike("phone", `%${tail.split("").join("%")}%`)
+        .limit(200);
+      const known = ((matches ?? []) as { phone: string | null }[])
+        .some((row) => (row.phone ?? "").replace(/\D/g, "").slice(-9) === tail);
+      if (!known) return { ok: false, error: "СМС танҳо ба рақами муштарии ширкат фиристода мешавад" };
+    }
+
     return sendArchivedSms(
       admin,
       { login: cfg.login, token: cfg.token, sender: cfg.sender, hashSecret: cfg.hash_secret },

@@ -64,14 +64,12 @@ export const createCompanyDirector = createServerFn({ method: "POST" })
     }
 
     // Find or create the auth user
-    let targetUserId: string | null = null;
-    const { data: list } = await admin.auth.admin.listUsers({ page: 1, perPage: 200 });
-    const found = (list?.users ?? []).find(
-      (u: any) => (u.email ?? "").toLowerCase() === data.email.toLowerCase(),
-    );
-    if (found) {
-      targetUserId = found.id;
-      await admin.auth.admin.updateUserById(found.id, { password: data.password, email_confirm: true });
+    const { assertReusableAccount, findAccountIdByEmail } = await import("./account-guard.server");
+    let targetUserId: string | null = await findAccountIdByEmail(admin, data.email);
+    if (targetUserId) {
+      // An existing account becomes a director only when it is already an ordinary member of this company.
+      await assertReusableAccount(admin, targetUserId, companyId);
+      await admin.auth.admin.updateUserById(targetUserId, { password: data.password });
     } else {
       const { data: created, error: cErr } = await admin.auth.admin.createUser({
         email: data.email, password: data.password, email_confirm: true,
@@ -116,11 +114,20 @@ export const deleteCompanyDirector = createServerFn({ method: "POST" })
       .select("id, user_id, company_id").eq("id", data.director_id).maybeSingle();
     if (!rec || rec.company_id !== companyId) throw new Error("Директор ёфт нашуд");
 
-    // Remove role + profile link + registry + auth user
-    await admin.from("user_roles").delete().eq("user_id", rec.user_id);
-    await admin.from("profiles").update({ company_id: null }).eq("id", rec.user_id);
-    await admin.from("company_directors").delete().eq("id", rec.id);
-    try { await admin.auth.admin.deleteUser(rec.user_id); } catch { /* ignore */ }
+    // Only the director role and this company's link are removed. The sign-in account is deleted only
+    // when nothing else is left on it, so an account that also holds another role keeps working.
+    await admin.from("user_roles").delete().eq("user_id", rec.user_id).eq("role", "director");
+    await admin.from("company_directors").delete().eq("id", rec.id).eq("company_id", companyId);
+    const [{ data: rolesLeft }, { data: otherBoards }, { data: owned }, { data: pa }] = await Promise.all([
+      admin.from("user_roles").select("role").eq("user_id", rec.user_id).limit(1),
+      admin.from("company_directors").select("id").eq("user_id", rec.user_id).limit(1),
+      admin.from("companies").select("id").eq("owner_user_id", rec.user_id).limit(1),
+      admin.from("platform_admins").select("user_id").eq("user_id", rec.user_id).limit(1),
+    ]);
+    if (!rolesLeft?.length && !otherBoards?.length && !owned?.length && !pa?.length) {
+      await admin.from("profiles").update({ company_id: null }).eq("id", rec.user_id).eq("company_id", companyId);
+      try { await admin.auth.admin.deleteUser(rec.user_id); } catch { /* ignore */ }
+    }
 
     return { ok: true };
   });

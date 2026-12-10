@@ -9,7 +9,11 @@ export const getBudgetRemaining = createServerFn({ method: "GET" })
     floor_id: z.string().uuid().nullable().optional(),
     category: z.string().min(1),
   }).parse(d))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    // The caller's own access rules decide whether this project is theirs to see.
+    const { data: project } = await (context.supabase as any)
+      .from("projects").select("id").eq("id", data.project_id).maybeSingle();
+    if (!project) throw new Error("Лоиҳа ёфт нашуд");
     const { admin, budgetState } = await import("@/lib/funding.server");
     return budgetState(admin(), data.project_id, data.floor_id ?? null, data.category);
   });
@@ -206,9 +210,14 @@ export const deleteFundingRequest = createServerFn({ method: "POST" })
     const { data: req } = await db.from("funding_requests").select("*").eq("id", data.id).maybeSingle();
     if (!req) throw new Error("Заявка ёфт нашуд");
     const { isOwner, isAdmin } = await isOwnerOrAdmin(supabase, userId);
-    const { data: dir } = await db.from("company_directors").select("user_id").eq("user_id", userId).maybeSingle();
-    if (!isOwner && !isAdmin && !dir && req.requested_by !== userId) {
-      throw new Error("Иҷозат нест");
+    if (!isAdmin) {
+      // Owners, directors and requesters act only inside the company the request belongs to.
+      const [{ data: prof }, { data: dir }] = await Promise.all([
+        db.from("profiles").select("company_id").eq("id", userId).maybeSingle(),
+        db.from("company_directors").select("user_id").eq("user_id", userId).eq("company_id", req.company_id).eq("is_active", true).maybeSingle(),
+      ]);
+      const sameCompany = !!prof?.company_id && prof.company_id === req.company_id;
+      if (!dir && !(sameCompany && (isOwner || req.requested_by === userId))) throw new Error("Иҷозат нест");
     }
     if (req.status === "approved") throw new Error("Заявкаи қабулшуда нест карда намешавад — аввал расходро нест кунед");
     const { error } = await db.from("funding_requests").delete().eq("id", data.id);

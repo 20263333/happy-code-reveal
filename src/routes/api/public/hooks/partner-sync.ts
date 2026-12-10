@@ -5,11 +5,8 @@ import { createFileRoute } from "@tanstack/react-router";
  * Аз ҷониби кори доимии VPS ҳар 3 сония даъват мешавад (header: x-cron-secret).
  */
 async function run(request: Request) {
-  const url = new URL(request.url);
-  const got =
-    request.headers.get("x-cron-secret") ??
-    url.searchParams.get("secret") ??
-    "";
+  // The key travels only in a header, never in the address, so it does not end up in access logs.
+  const got = request.headers.get("x-cron-secret") ?? "";
   if (!got) return new Response("unauthorized", { status: 401 });
 
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -47,7 +44,6 @@ export const Route = createFileRoute("/api/public/hooks/partner-sync")({
   server: {
     handlers: {
       POST: async ({ request }) => run(request),
-      GET: async ({ request }) => run(request),
     },
   },
 });

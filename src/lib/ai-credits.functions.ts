@@ -116,7 +116,7 @@ export const getReceiptSignedUrlAi = createServerFn({ method: "POST" })
     await assertAdmin(supabase, userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: signed, error } = await (supabaseAdmin as any).storage
-      .from("subscription-receipts").createSignedUrl(data.path, 300);
+      .from("subscription-receipts").createSignedUrl(data.path, 60);
     if (error) throw new Error(error.message);
     return { url: signed?.signedUrl };
   });

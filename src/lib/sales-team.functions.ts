@@ -99,13 +99,13 @@ export const createSalesTeamMember = createServerFn({ method: "POST" })
     if (data.email && data.password) {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const admin = supabaseAdmin as any;
-      const { data: list } = await admin.auth.admin.listUsers({ page: 1, perPage: 200 });
-      const found = (list?.users ?? []).find(
-        (u: any) => (u.email ?? "").toLowerCase() === data.email!.toLowerCase(),
-      );
-      if (found) {
-        memberUserId = found.id;
-        await admin.auth.admin.updateUserById(found.id, { password: data.password, email_confirm: true });
+      const { assertCompanyOwnerOrDirector, assertReusableAccount, findAccountIdByEmail } = await import("./account-guard.server");
+      // Sign-in accounts are created only by the owner or a partner of the company.
+      await assertCompanyOwnerOrDirector(admin, userId, companyId, "Танҳо соҳиб ё шарики ширкат метавонад логин созад");
+      memberUserId = await findAccountIdByEmail(admin, data.email);
+      if (memberUserId) {
+        // An existing account is linked only when it is already an ordinary member of this company; its password stays.
+        await assertReusableAccount(admin, memberUserId, companyId);
       } else {
         const { data: created, error: cErr } = await admin.auth.admin.createUser({
           email: data.email, password: data.password, email_confirm: true,

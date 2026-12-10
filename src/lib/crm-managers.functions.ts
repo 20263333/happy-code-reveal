@@ -10,6 +10,15 @@ async function getCallerCompany(supabase: any, userId: string): Promise<string> 
   return prof.company_id as string;
 }
 
+/** Managing managers and handing out leads is the company owner's job; the company comes from the caller's own records. */
+async function requireOwnerCompany(supabase: any, userId: string): Promise<string> {
+  const companyId = await getCallerCompany(supabase, userId);
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { assertCompanyOwner } = await import("./account-guard.server");
+  await assertCompanyOwner(supabaseAdmin, userId, companyId, "Танҳо соҳиби ширкат метавонад менеҷеронро идора кунад");
+  return companyId;
+}
+
 /** Рӯйхати ҳамаи менеҷерони ширкат бо шумораи лидҳои вобасташуда */
 export const listCrmManagers = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -68,25 +77,19 @@ export const createCrmManager = createServerFn({ method: "POST" })
   .inputValidator((d) => CreateManagerSchema.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const companyId = await getCallerCompany(supabase, userId);
+    const companyId = await requireOwnerCompany(supabase, userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const admin = supabaseAdmin as any;
+    const { assertReusableAccount, findAccountIdByEmail } = await import("./account-guard.server");
 
     const email = data.email.trim().toLowerCase();
-    let authUserId: string | null = null;
+    let authUserId: string | null = await findAccountIdByEmail(admin, email);
 
-    // 1. Санҷиши мавҷудияти корбар дар Supabase Auth
-    const { data: list } = await admin.auth.admin.listUsers({ page: 1, perPage: 200 });
-    const existing = (list?.users ?? []).find(
-      (u: any) => (u.email ?? "").toLowerCase() === email,
-    );
-
-    if (existing) {
-      authUserId = existing.id;
-      // Агар вуҷуд дошта бошад, паролашро нав мекунем
-      await admin.auth.admin.updateUserById(existing.id, {
+    if (authUserId) {
+      // An existing account is reused only when it is already an ordinary member of this company.
+      await assertReusableAccount(admin, authUserId, companyId);
+      await admin.auth.admin.updateUserById(authUserId, {
         password: data.password,
-        email_confirm: true,
         user_metadata: { fullname: data.fullname },
       });
     } else {
@@ -155,7 +158,7 @@ export const updateCrmManager = createServerFn({ method: "POST" })
   .inputValidator((d) => UpdateManagerSchema.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const companyId = await getCallerCompany(supabase, userId);
+    const companyId = await requireOwnerCompany(supabase, userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const admin = supabaseAdmin as any;
 
@@ -173,6 +176,8 @@ export const updateCrmManager = createServerFn({ method: "POST" })
 
     // Агар парол дода шуда бошад ва user_id дошта бошад, пароли auth-ро нав мекунем
     if (password && member.user_id) {
+      const { assertReusableAccount } = await import("./account-guard.server");
+      await assertReusableAccount(admin, member.user_id, companyId);
       await admin.auth.admin.updateUserById(member.user_id, { password });
     }
 
@@ -189,7 +194,8 @@ export const updateCrmManager = createServerFn({ method: "POST" })
       await admin
         .from("profiles")
         .update({ fullname: patch.fullname, phone: patch.phone })
-        .eq("id", member.user_id);
+        .eq("id", member.user_id)
+        .eq("company_id", companyId);
     }
 
     return { ok: true };
@@ -201,7 +207,7 @@ export const deleteCrmManager = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const companyId = await getCallerCompany(supabase, userId);
+    const companyId = await requireOwnerCompany(supabase, userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const admin = supabaseAdmin as any;
 
@@ -227,7 +233,7 @@ export const distributeLeadsRoundRobin = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId } = context;
-    const companyId = await getCallerCompany(supabase, userId);
+    const companyId = await requireOwnerCompany(supabase, userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const admin = supabaseAdmin as any;
 
@@ -291,7 +297,8 @@ export const distributeLeadsRoundRobin = createServerFn({ method: "POST" })
         await admin
           .from("customers")
           .update({ assigned_manager_id: target.id })
-          .eq("id", lead.id);
+          .eq("id", lead.id)
+          .eq("company_id", companyId);
         loadMap[target.id] = (loadMap[target.id] ?? 0) + 1;
         count++;
       }
@@ -328,6 +335,7 @@ export const fetchAndCacheLeadAvatar = createServerFn({ method: "POST" })
         .from("customers")
         .select("phone")
         .eq("id", data.customerId)
+        .eq("company_id", companyId)
         .maybeSingle();
       phone = cust?.phone;
     }
@@ -352,7 +360,8 @@ export const fetchAndCacheLeadAvatar = createServerFn({ method: "POST" })
     await admin
       .from("customers")
       .update({ avatar_url: cached })
-      .eq("id", data.customerId);
+      .eq("id", data.customerId)
+      .eq("company_id", companyId);
 
     if (d9.length === 9) {
       await admin

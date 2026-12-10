@@ -40,6 +40,15 @@ async function isOwnerOrAdmin(supabase: any, userId: string) {
   return { isAdmin: !!pa, isOwner: !!role };
 }
 
+/** A company owner may only manage records of the company on their own profile; a platform admin any. */
+async function assertCanManageCompany(supabase: any, userId: string, companyId: string | null | undefined) {
+  const { isOwner, isAdmin } = await isOwnerOrAdmin(supabase, userId);
+  if (isAdmin) return;
+  if (!isOwner) throw new Error("Танҳо соҳиби ширкат");
+  const { data: prof } = await supabase.from("profiles").select("company_id").eq("id", userId).maybeSingle();
+  if (!companyId || !prof?.company_id || prof.company_id !== companyId) throw new Error("Дастрасӣ нест");
+}
+
 async function getProjectCompanyId(admin: any, projectId: string) {
   const { data } = await admin.from("projects").select("company_id").eq("id", projectId).maybeSingle();
   return data?.company_id as string | undefined;
@@ -50,7 +59,7 @@ async function getProjectCompanyId(admin: any, projectId: string) {
 // project. Staff can only READ — every write path still requires owner.
 async function canViewProjectPartners(supabase: any, userId: string, projectId?: string) {
   const { isAdmin, isOwner } = await isOwnerOrAdmin(supabase, userId);
-  if (isAdmin || isOwner) return true;
+  if (isAdmin) return true;
   if (!projectId) return false;
 
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -60,6 +69,8 @@ async function canViewProjectPartners(supabase: any, userId: string, projectId?:
   const { data: prof } = await (supabaseAdmin as any)
     .from("profiles").select("company_id").eq("id", userId).maybeSingle();
   if (prof?.company_id !== companyId) return false;
+  // An owner sees partner data only for projects of their own company.
+  if (isOwner) return true;
 
   const { data: staffRow } = await (supabaseAdmin as any)
     .from("project_staff").select("project_id").eq("project_id", projectId).eq("user_id", userId).maybeSingle();
@@ -123,6 +134,7 @@ export const upsertPartnerShare = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const companyId = await getProjectCompanyId(supabaseAdmin, data.project_id);
     if (!companyId) throw new Error("Лоиҳа ёфт нашуд");
+    await assertCanManageCompany(supabase, userId, companyId);
 
     // Verify director belongs to same company
     const { data: dir } = await (supabaseAdmin as any).from("company_directors")
@@ -132,7 +144,7 @@ export const upsertPartnerShare = createServerFn({ method: "POST" })
     if (data.id) {
       const { error } = await (supabaseAdmin as any).from("partner_shares")
         .update({ percent: data.percent, note: data.note ?? null })
-        .eq("id", data.id);
+        .eq("id", data.id).eq("company_id", companyId).eq("project_id", data.project_id);
       if (error) throw new Error(error.message);
     } else {
       const { error } = await (supabaseAdmin as any).from("partner_shares").insert({
@@ -156,7 +168,12 @@ export const deletePartnerShare = createServerFn({ method: "POST" })
     const { isOwner, isAdmin } = await isOwnerOrAdmin(supabase, userId);
     if (!isOwner && !isAdmin) throw new Error("Танҳо соҳиби ширкат");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error } = await (supabaseAdmin as any).from("partner_shares").delete().eq("id", data.id);
+    const { data: share } = await (supabaseAdmin as any)
+      .from("partner_shares").select("company_id").eq("id", data.id).maybeSingle();
+    if (!share) return { ok: true };
+    await assertCanManageCompany(supabase, userId, share.company_id);
+    const { error } = await (supabaseAdmin as any).from("partner_shares").delete()
+      .eq("id", data.id).eq("company_id", share.company_id);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -179,6 +196,7 @@ export const payPartner = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const companyId = await getProjectCompanyId(supabaseAdmin, data.project_id);
     if (!companyId) throw new Error("Лоиҳа ёфт нашуд");
+    await assertCanManageCompany(supabase, userId, companyId);
 
     const { fundingSource, partnerName } = await resolvePartnerFundingSource(
       supabaseAdmin,
@@ -393,6 +411,8 @@ export const deletePartnerPayout = createServerFn({ method: "POST" })
       .select("company_id, expense_id")
       .eq("id", data.id)
       .maybeSingle();
+    if (!row) return { ok: true };
+    await assertCanManageCompany(supabase, userId, row.company_id);
     const { error } = await (supabaseAdmin as any).from("partner_payouts").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
     if (row?.expense_id) {
@@ -460,6 +480,7 @@ export const rollbackExpense = createServerFn({ method: "POST" })
       .maybeSingle();
     if (expenseError) throw new Error(expenseError.message);
     if (!expense) return { ok: true, already_deleted: true };
+    await assertCanManageCompany(supabase, userId, expense.project_id ? await getProjectCompanyId(admin, expense.project_id) : null);
 
     // Always resolve by the persisted relation, not by the editable category.
     // Deleting a linked payout runs partner_payout_reverse(), restoring the
@@ -688,6 +709,7 @@ export const updateProjectCostBasis = createServerFn({ method: "POST" })
     const { isOwner, isAdmin } = await isOwnerOrAdmin(supabase, userId);
     if (!isOwner && !isAdmin) throw new Error("Танҳо соҳиби ширкат");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await assertCanManageCompany(supabase, userId, await getProjectCompanyId(supabaseAdmin, data.project_id));
     const { error } = await (supabaseAdmin as any)
       .from("projects")
       .update({
