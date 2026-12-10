@@ -217,6 +217,10 @@ test('without a graphics card the same blocks are still drawn, far block first a
   assert.deepEqual(flat.labels.filter(label => label.size > 2).map(label => label.text), ['Блоки А', 'Блоки Б']);
   assert.ok(flat.faces.length > 50);
   assert.ok(flat.faces.every(face => face.points.every(([x, y]) => Number.isFinite(x) && Number.isFinite(y))));
+  // Looked at from under the ground the picture is still complete, and what is lowest is painted last (nearest the viewer).
+  const below = flatScene(buildScene([{ id: 'a', name: 'A', floors: 2, units: 4, progress: 0, pit: 50 }]), 0.675, -0.6);
+  assert.ok(below.faces.length > 20 && below.faces.every(face => face.points.every(([x, y]) => Number.isFinite(x) && Number.isFinite(y))));
+  assert.equal(below.faces.at(-1)?.color, '#a9a69f', 'the pit floor is the nearest thing from below');
   // Seen from the other side the nearer block changes, so the painting order changes with it.
   const first = (yaw: number) => flatScene(buildScene([{ id: 'a', name: 'A', floors: 2, units: 4, progress: 100 }, { id: 'b', name: 'B', floors: 2, units: 4, progress: 100 }]), yaw, 0.52).faces[3]?.points[0]?.[0];
   assert.notEqual(Math.sign(first(Math.PI / 2) ?? 0), Math.sign(first(-Math.PI / 2) ?? 0));

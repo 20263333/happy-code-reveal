@@ -10,12 +10,13 @@ const shade = (hex: string, k: number) => `#${[1, 3, 5].map(i => Math.round(pars
 /**
  * The same block model drawn without a graphics card: every box and floor plate becomes a few flat polygons,
  * ordered far to near (block by block, floor by floor), so a plain 2D canvas can paint them in order.
- * yaw turns the picture around the vertical axis, pitch is how far the viewer looks down.
+ * yaw turns the picture around the vertical axis, pitch is how far the viewer looks down; a negative pitch looks up from under the ground.
  */
 export function flatScene(scene: Scene3D, yaw: number, pitch: number): FlatScene {
   const ca = Math.cos(yaw), sa = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
   const at = (x: number, y: number, z: number): [number, number] => [x * ca - z * sa, (x * sa + z * ca) * sp - y * cp];
   const depth = (x: number, y: number, z: number) => (x * sa + z * ca) * cp + y * sp;
+  const under = sp < 0;
   const group = (x: number, z: number) => {
     let best = 0, bestGap = Infinity;
     scene.centres.forEach(([px, pz], i) => { const gap = Math.hypot(x - px, z - pz); if (gap < bestGap) { bestGap = gap; best = i; } });
@@ -31,23 +32,26 @@ export function flatScene(scene: Scene3D, yaw: number, pitch: number): FlatScene
       faces.push({ points: [at(fx, y0, z0), at(fx, y0, z1), at(fx, y1, z1), at(fx, y1, z0)], color: shade(color, 0.72), opacity, line });
       faces.push({ points: [at(x0, y0, fz), at(x1, y0, fz), at(x1, y1, fz), at(x0, y1, fz)], color: shade(color, 0.86), opacity, line });
     }
-    faces.push({ points: [at(x0, y1, z0), at(x1, y1, z0), at(x1, y1, z1), at(x0, y1, z1)], color: look?.top ?? color, opacity, line });
+    // From underneath the lower face of a box is the one that shows.
+    const cap = under ? y0 : y1;
+    faces.push({ points: [at(x0, cap, z0), at(x1, cap, z0), at(x1, cap, z1), at(x0, cap, z1)], color: under ? shade(look?.top ?? color, 0.7) : look?.top ?? color, opacity, line });
     items.push({ group: group(x, z), level: look?.level ?? y0, depth: depth(x, y, z), faces });
   };
   // Soil behind a pit is painted before what stands in the pit and soil in front of it after, so the pit reads as a hole.
   for (const item of scene.earth) {
     const centre = scene.centres[group(item[0], item[2])];
     const far = !centre || depth(item[0], 0, item[2]) <= depth(centre[0], 0, centre[1]);
-    box(item, '#a9b9a5', 1, null, true, { top: '#a9b9a5', level: far ? -100 : -0.5 });
+    box(item, '#a9b9a5', 1, null, true, { top: '#a9b9a5', level: far && !under ? -100 : -0.5 });
   }
-  for (const item of scene.pitBottoms) box(item, '#f1ede3', 1, null, false, { top: '#f1ede3', level: -3.2 });
+  for (const item of scene.pitBottoms) box(item, '#f1ede3', under ? 0.6 : 1, null, false, { top: '#f1ede3', level: -3.2 });
   for (const pit of scene.pits) for (const quad of pitQuads(pit)) {
     const centre = quad.reduce((sum, point) => [sum[0] + point[0] / 4, sum[1] + point[1] / 4, sum[2] + point[2] / 4], [0, 0, 0]);
-    // Seen from above only the far sides of the tub show; the near ones are under the ground plate.
-    if (depth(centre[0], 0, centre[2]) > depth(pit.x, 0, pit.z)) continue;
-    items.push({ group: group(centre[0], centre[2]), level: -pit.depth + 0.15, depth: depth(centre[0], centre[1], centre[2]), faces: [{ points: quad.map(([x, y, z]) => at(x, y, z)), color: '#e2ddd0', opacity: 1, line: '#c9c3b4' }] });
+    // Seen from above only the far sides of the tub show (the near ones are under the ground plate); from underneath, the near ones.
+    if ((depth(centre[0], 0, centre[2]) > depth(pit.x, 0, pit.z)) !== under) continue;
+    items.push({ group: group(centre[0], centre[2]), level: -pit.depth + 0.15, depth: depth(centre[0], centre[1], centre[2]), faces: [{ points: quad.map(([x, y, z]) => at(x, y, z)), color: '#e2ddd0', opacity: under ? 0.6 : 1, line: '#c9c3b4' }] });
   }
-  for (const item of scene.pads) box(item, '#d9dfd1', 1, '#aab69f', false, { top: '#d9dfd1', level: -99 });
+  // A plot marking lies on top of the ground, so it cannot be seen from underneath.
+  if (!under) for (const item of scene.pads) box(item, '#d9dfd1', 1, '#aab69f', false, { top: '#d9dfd1', level: -99 });
   for (const item of scene.solidSlabs) box(item, '#d3d8de', 1, '#7b838d');
   for (const item of scene.solidFrame) box(item, '#9ca4ae', 1, null);
   for (const item of scene.formwork) box(item, '#e39a2d', 1, null);
@@ -69,7 +73,8 @@ export function flatScene(scene: Scene3D, yaw: number, pitch: number): FlatScene
     items.push({ group: group(mx, mz), level: wall.y, depth: depth(mx, wall.y, mz), faces: [{ points: [at(wall.ax, wall.y, wall.az), at(wall.bx, wall.y, wall.bz), at(wall.bx, wall.y + wall.h, wall.bz), at(wall.ax, wall.y + wall.h, wall.az)], color, opacity: 1, line: null }] });
   }
   const order = scene.centres.map(([x, z]) => depth(x, 0, z));
-  items.sort((a, b) => (order[a.group] ?? 0) - (order[b.group] ?? 0) || a.level - b.level || a.depth - b.depth);
+  // From above the lowest parts are painted first; from underneath the highest.
+  items.sort((a, b) => (order[a.group] ?? 0) - (order[b.group] ?? 0) || (under ? b.level - a.level : a.level - b.level) || a.depth - b.depth);
   return {
     faces: items.flatMap(item => item.faces),
     labels: scene.labels.map(label => { const [x, y] = at(label.x, label.y, label.z); return { text: label.text, x, y, size: label.size }; }),
