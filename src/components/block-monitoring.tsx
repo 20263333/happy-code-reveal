@@ -229,7 +229,7 @@ export function BlockMonitoring({ companyId, projectIds, filter }: { companyId: 
         extra={chip || soldPercent == null ? undefined : <Ring percent={soldPercent} />} />
       <Kpi label={tr('Получено')} value={money(shown.received)} delta={delta('received')} sub={tr('взносы и платежи')} />
       <Kpi label={tr('Погашение')} value={money(totals.debt)} to="/payments" sub={detail ? <span className="text-destructive">{tr('просрочено')} {formatMoney(detail.overdue)}</span> : undefined} />
-      <Kpi label={tr('Потрачено на стройку')} value={money(shown.spent)} to="/expenses" sub={tr('итог расходов')} rows={spentRows} {...(unread ? { note: unread } : spentRows.length ? {} : { note: tr('Расходы пока не записаны') })} />
+      <Kpi label={tr('Потрачено на стройку')} value={money(shown.spent)} to="/expenses" sub={tr('итог расходов')} rows={spentRows} {...(unread ? { note: unread } : spentRows.length ? {} : { note: tr(shown.spent ? 'Разбивку по категориям загрузить не удалось' : 'Расходы пока не записаны') })} />
       <Kpi label={tr('Остаток в кассе')} value={money(shown.received == null || shown.spent == null ? null : shown.received - shown.spent)} sub={tr('получено минус потрачено')} rows={balanceRows} {...(unread ? { note: unread } : {})} />
     </div>
 
