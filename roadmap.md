@@ -1,5 +1,9 @@
 # Roadmap
 
+## Complete block framing
+- [x] Shared monitoring/construction camera fits tall blocks, roof captions and pits around the full model centre; flat fallback no longer starts over-zoomed. Fifty-four tests pass, including 1/16/32-floor projection bounds. Isolated live-browser views of a 24-floor block passed at 1064px, 1810px and 390px in 3D and flat mode, with rotation, wheel zoom and pit/reset checked; no page errors or overflow. No company records changed.
+- [ ] Deploy complete block framing on VPS — awaiting the owner's server update.
+
 ## Walls recognised from the scheme
 - [x] Exterior and interior walls are recognised as separate editable segments and saved inside projects.footprint; 3D and flat views use built concrete grey, work yellow and unbuilt dark grey. Thirty-six tests pass. The owner's uploaded plan was recognised in the signed-in UI (76 walls), one manual wall was added and saved (77 per floor, 308 over four floors), and a fresh mobile read-back passed with no page errors or horizontal overflow. Temporary records were removed.
 - [ ] Deploy scheme wall recognition on VPS — awaiting the owner's server update.

@@ -4,6 +4,7 @@ import { buildScene, markRequest, preferredPit, type Block3D } from '@/lib/monit
 import type { MarkRequest } from '@/lib/wall-marks';
 import { flatScene, type FlatFace } from '@/lib/monitoring-flat-model';
 import { useT } from '@/lib/i18n';
+import { flatFit } from '@/lib/monitoring-view-fit';
 
 /** The block model painted on a plain 2D canvas, for browsers whose graphics acceleration is off. Drag turns it, the wheel zooms. */
 export default function Monitoring2D({ blocks, spinning: spin = false, onMark }: { blocks: Block3D[]; spinning?: boolean; onMark?: ((request: MarkRequest) => void) | undefined }) {
@@ -16,7 +17,7 @@ export default function Monitoring2D({ blocks, spinning: spin = false, onMark }:
   const ref = useRef<HTMLCanvasElement>(null);
   /** 0 is the whole site, 1 the pit from above, 2 the pit from underneath. */
   const [pitView, setPitView] = useState(0);
-  const view = useRef({ yaw: 0.675, pitch: 0.52, zoom: 1.2, px: 0, py: 0, focus: null as [number, number, number] | null });
+  const view = useRef({ yaw: 0.675, pitch: 0.52, zoom: 1, px: 0, py: 0, focus: null as [number, number, number] | null });
   const signature = JSON.stringify(blocks);
   const scene = useMemo(() => buildScene(JSON.parse(signature) as Block3D[]), [signature]);
   pick.current = marking && onMark ? id => { const request = markRequest(scene, blocks, id); if (request) onMark(request); } : null;
@@ -24,7 +25,7 @@ export default function Monitoring2D({ blocks, spinning: spin = false, onMark }:
     const pit = pitView ? preferredPit(scene) : null;
     view.current.focus = pit ? [pit.x, -pit.depth * 0.48, pit.z] : null;
     view.current.pitch = pit && pitView === 2 ? -0.6 : 0.52;
-    view.current.zoom = pit ? 1.5 : 1.2;
+    view.current.zoom = pit ? 1.5 : 1;
     view.current.px = 0;
     view.current.py = 0;
   }, [scene, pitView]);
@@ -44,12 +45,9 @@ export default function Monitoring2D({ blocks, spinning: spin = false, onMark }:
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, width, height);
       // The fit does not depend on the turn, so the picture does not pulse while it rotates.
-      const radius = Math.hypot(scene.spanX, scene.spanZ) / 2 + 4;
-      const tilt = Math.abs(Math.sin(pitch));
-      const top = -radius * tilt - (scene.height + 6) * Math.cos(pitch);
-      const bottom = radius * tilt + 4.4 * Math.cos(pitch);
-      const scale = Math.min(width / (radius * 2), height / (bottom - top)) * 0.94 * zoom * (focus ? 1.35 : 1);
-      let ox = width / 2 + px, oy = height / 2 + py - ((top + bottom) / 2) * scale;
+      const fit = flatFit(scene, width, height, pitch);
+      const scale = fit.scale * zoom * (focus ? 1.35 : 1);
+      let ox = width / 2 + px, oy = height / 2 + py - fit.centreY * scale;
       if (focus) {
         const [fx, fy, fz] = focus;
         ox = width / 2 + px - (fx * Math.cos(yaw) - fz * Math.sin(yaw)) * scale;

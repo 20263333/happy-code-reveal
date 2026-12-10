@@ -6,6 +6,8 @@ import { BufferGeometry, CanvasTexture, ExtrudeGeometry, Float32BufferAttribute,
 import type { MarkRequest } from '@/lib/wall-marks';
 import { buildScene, edgePositions, markRequest, plateEdges, preferredPit, WALL_COLORS, type Block3D, type Box, type Label, type Pit, type Plate, type Wall } from '@/lib/monitoring-3d-model';
 import { useT } from '@/lib/i18n';
+import { perspectiveFit } from '@/lib/monitoring-view-fit';
+import type { Scene3D } from '@/lib/monitoring-3d-model';
 
 function Boxes({ items, color, opacity = 1 }: { items: Box[]; color: string; opacity?: number }) {
   const ref = useRef<InstancedMesh>(null);
@@ -139,7 +141,7 @@ function RigLink({ rig }: { rig: RefObject<Rig | null> }) {
 }
 
 /** Fits the whole site, or looks into the excavation from above or from underneath. */
-function Fit({ distance, height, pit, below, controls }: { distance: number; height: number; pit: Pit | null; below: boolean; controls: RefObject<Controls | null> }) {
+function Fit({ scene, pit, below, controls }: { scene: Scene3D; pit: Pit | null; below: boolean; controls: RefObject<Controls | null> }) {
   const camera = useThree(state => state.camera);
   const aspect = useThree(state => state.size.width / Math.max(1, state.size.height));
   const invalidate = useThree(state => state.invalidate);
@@ -150,13 +152,14 @@ function Fit({ distance, height, pit, below, controls }: { distance: number; hei
       camera.position.set(pit.x + reach * 0.55, targetY + reach * (below ? -0.75 : 0.8), pit.z + reach * 0.8);
       controls.current?.target.set(pit.x, targetY, pit.z);
     } else {
-      const reach = distance * Math.max(1.45, 1.35 / aspect);
-      camera.position.set(reach * 0.8, reach * 0.72, reach);
-      controls.current?.target.set(0, height / 3, 0);
+      const fit = perspectiveFit(scene, aspect, 30);
+      const direction = new Vector3(0.8, 0.72, 1).normalize();
+      camera.position.copy(direction.multiplyScalar(fit.distance)).add(new Vector3(0, fit.centreY, 0));
+      controls.current?.target.set(0, fit.centreY, 0);
     }
     controls.current?.update();
     invalidate();
-  }, [camera, distance, height, pit, below, aspect, controls, invalidate]);
+  }, [camera, scene, pit, below, aspect, controls, invalidate]);
   return null;
 }
 
@@ -215,7 +218,7 @@ export default function Monitoring3D({ blocks, spinning: spin = false, onMark }:
   return <div ref={frame} className="relative h-full w-full">
     <Canvas key={blocks.map(block => block.id).join()} frameloop={spinning ? 'always' : 'demand'} camera={{ position: [distance * 0.8, distance * 0.72, distance], fov: 30, near: 0.05, far: 6000 }} dpr={[1, 1.75]}>
       <RigLink rig={rig} />
-      <Fit distance={distance} height={scene.height} pit={focusedPit} below={pitView === 2} controls={controls} />
+      <Fit scene={scene} pit={focusedPit} below={pitView === 2} controls={controls} />
       <ambientLight intensity={1.5} />
       <directionalLight position={[40, 80, 30]} intensity={1.7} />
       <directionalLight position={[-40, 30, -50]} intensity={0.5} />
