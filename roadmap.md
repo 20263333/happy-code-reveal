@@ -1,5 +1,9 @@
 # Roadmap
 
+## Scheme editor
+- [x] Enlarged the scheme dialog to nearly the full screen; added wheel/button/pinch zoom, pan, direct corner marking and zoom-correct corner dragging. Twenty-three tests and desktop/mobile browser checks passed, including touch pinch and tap marking. Recognition was deliberately unavailable in the isolated browser check; saved-outline rules and server code were unchanged.
+- [ ] Deploy enlarged scheme editor on VPS — awaiting the owner's server update.
+
 ## Construction progress
 - [x] Remove the SuControl-inspired repayment page, menu entries and dedicated reads; preserve original payments and construction.
 - [x] Add SuControl-inspired construction overview with block filters, stages, existing tasks/photos dialog and recorded history.

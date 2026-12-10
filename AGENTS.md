@@ -1,5 +1,7 @@
 # Architecture rules
 
+- Scheme editing uses a shared zoom/pan surface with SVG screen-matrix inversion for pointer coordinates, so marked corners remain image-relative at every zoom level.
+
 - Construction is a frontend view of existing stages/history; inherit projects access and module gates and use paged tenant reads with separate joins, because presenting construction must not expand staff access.
 - The construction page shows money (block totals, site money, stock value) only to people who may already open /expenses, and reads floors, outlines, expenses and stock as separate degrading reads, because the page inherits /projects access and a failed money read must not hide stages.
 
