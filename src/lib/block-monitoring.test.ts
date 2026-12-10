@@ -377,7 +377,7 @@ test('wall states use natural concrete grey, construction yellow and unbuilt dar
  assert.deepEqual(WALL_COLORS, { built: '#aeb4b8', work: '#eab308', ahead: '#6b7280' });
  const { flatScene } = await import('./monitoring-flat-model');
  const scene = buildScene([{ id: 'a', name: 'A', floors: 4, units: 16, progress: 100, walls: 50 }]);
- const colors = new Set(flatScene(scene, 0.675, 0.52, true).faces.map(face => face.color));
+ const colors = new Set(flatScene(scene, 0.675, 0.52, 'walls').faces.map(face => face.color));
  assert.ok(colors.has(WALL_COLORS.built));
  assert.ok(colors.has(WALL_COLORS.work));
  assert.ok(colors.has(WALL_COLORS.ahead));
@@ -396,4 +396,34 @@ test('marking the yellow in-work wall moves it to the concrete-grey built set', 
  const after = buildScene([{ ...block, marks }]);
  assert.ok(after.walls.some(wall => wall.id === id));
  assert.ok(!after.wallWork.some(wall => wall.id === id));
+});
+
+test('poured frame pieces are marked floor by floor and replace the frame percent without touching the walls', async () => {
+ const { markRequest } = await import('./monitoring-3d-model');
+ const { applyWallMarks, cleanWallMarks, frameByHand, wallsByHand } = await import('./wall-marks');
+ const { flatScene } = await import('./monitoring-flat-model');
+ const block = { id: 'a', name: 'A', floors: 4, units: 16, progress: 50, walls: 50 };
+ const byPercent = buildScene([block]);
+ const perFloor = byPercent.frameParts.length / 4;
+ assert.ok(Number.isInteger(perFloor) && perFloor > 10, 'every floor has its own columns, core walls and plate');
+ assert.equal(byPercent.frameParts.filter(part => part.id.endsWith(':p')).length, 4, 'one plate per floor');
+ assert.ok(byPercent.frameDone >= perFloor * 2 && byPercent.frameDone < perFloor * 3, 'two floors are poured by the percent and the third is in work');
+ // The first mark by hand, a column of the top floor, keeps what the percent had poured.
+ const first = markRequest(byPercent, [block], 'a|3:m0');
+ assert.equal(first?.add.length, byPercent.frameDone + 1);
+ const marks = applyWallMarks(null, first?.add ?? [], [], '2026-12-11');
+ const byHand = buildScene([{ ...block, marks }]);
+ assert.equal(byHand.frameDone, byPercent.frameDone + 1);
+ assert.ok(byHand.frameParts.some(part => part.id === 'a|3:m0' && part.done));
+ assert.ok(byHand.frameParts.some(part => part.id === 'a|3:p' && !part.done), 'the plate of that floor is still ahead');
+ // Walls keep following the masonry percent.
+ assert.deepEqual([frameByHand(marks), wallsByHand(marks)], [true, false]);
+ assert.equal(byHand.wallsDone, byPercent.wallsDone);
+ // A second click removes only that piece.
+ assert.deepEqual(markRequest(byHand, [{ ...block, marks }], 'a|3:m0'), { blockId: 'a', add: [], remove: ['3:m0'] });
+ assert.deepEqual(cleanWallMarks({ '1:p': '2026-12-11', '1:m3': '2026-12-11', '1:x': '2026-12-11' }), { '1:p': '2026-12-11', '1:m3': '2026-12-11' });
+ // The flat drawing makes every piece clickable only while the frame is being marked.
+ const picks = (mode: false | 'walls' | 'frame') => new Set(flatScene(byHand, 0.675, 0.52, mode).faces.flatMap(face => face.wall ? [face.wall] : []));
+ assert.ok(picks('frame').has('a|3:p') && picks('frame').has('a|0:m0'));
+ assert.ok(!picks('walls').has('a|3:p'));
 });

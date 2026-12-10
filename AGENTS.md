@@ -38,5 +38,5 @@
 - Google Sheets holds only a rewritten copy of each company's records (one spreadsheet per company, platform-owner account, Super Admin only); the hosted app calls the connector gateway and a self-hosted server goes through the hosted secret-protected relay limited to an allowlist of spreadsheet calls, because the VPS has no connector keys and the ERP database must stay the only source of truth. Values are written RAW so cell text never runs as a formula.
 - Monitoring card breakdowns: one extra expense read after the other waves, degrading to a note.
 - DEFAULT_STAGES is only previewed; rows are created solely by the stages-panel button, because viewing must not write records.
-- Wall marks live in projects.wall_marks ("floor:wall" → date), saved through the caller's own client and read in their own degrading read; a block with marks ignores the masonry percent.
+- Hand marks live in projects.wall_marks ("floor:wall" walls, "floor:mN" frame pieces, "floor:p" plates → date), saved through the caller's client in a degrading read; each kind replaces its own percent.
 - VPS nginx gzips app files and JSON via scripts/vps-nginx-gzip.sh on deploy, never text/event-stream (live AI replies).

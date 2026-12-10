@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react';
 import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
-import { ArrowDownToLine, Focus, Hammer, Maximize2 } from 'lucide-react';
+import { ArrowDownToLine, Focus, Maximize2 } from 'lucide-react';
+import { MarkControls, type Marking } from './3d/mark-controls';
 import { BufferGeometry, CanvasTexture, ExtrudeGeometry, Float32BufferAttribute, Matrix4, Shape, Vector3, type Camera, type InstancedMesh } from 'three';
 import type { MarkRequest } from '@/lib/wall-marks';
-import { buildScene, edgePositions, markRequest, plateEdges, preferredPit, WALL_COLORS, type Block3D, type Box, type Label, type Pit, type Plate, type Wall } from '@/lib/monitoring-3d-model';
+import { buildScene, edgePositions, markRequest, plateEdges, preferredPit, WALL_COLORS, type Block3D, type Box, type FramePart, type Label, type Pit, type Plate, type Wall } from '@/lib/monitoring-3d-model';
 import { useT } from '@/lib/i18n';
 import { perspectiveFit } from '@/lib/monitoring-view-fit';
 import type { Scene3D } from '@/lib/monitoring-3d-model';
@@ -25,6 +26,33 @@ function Boxes({ items, color, opacity = 1 }: { items: Box[]; color: string; opa
     <instancedMesh key={items.length} ref={ref} args={[undefined, undefined, items.length]} frustumCulled={false}>
       <boxGeometry />
       <meshStandardMaterial color={color} transparent={opacity < 1} opacity={opacity} depthWrite={opacity === 1} roughness={0.9} />
+    </instancedMesh>
+  );
+}
+
+/** Unseen covers over every poured piece of the frame: they only catch the click that marks the piece. */
+function FramePicks({ parts, onPick }: { parts: FramePart[]; onPick: (id: string) => void }) {
+  const ref = useRef<InstancedMesh>(null);
+  useLayoutEffect(() => {
+    const mesh = ref.current;
+    if (!mesh) return;
+    const matrix = new Matrix4();
+    // A little larger than the piece, so a thin column is easy to hit.
+    parts.forEach(({ box: [x, y, z, w, h, d] }, i) => mesh.setMatrixAt(i, matrix.makeScale(w + 0.3, h, d + 0.3).setPosition(x, y, z)));
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  }, [parts]);
+  if (!parts.length) return null;
+  const click = (event: ThreeEvent<MouseEvent>) => {
+    if (event.delta > 5) return;
+    event.stopPropagation();
+    const id = parts[event.instanceId ?? -1]?.id;
+    if (id) onPick(id);
+  };
+  return (
+    <instancedMesh key={parts.length} ref={ref} args={[undefined, undefined, parts.length]} frustumCulled={false} onClick={click}>
+      <boxGeometry />
+      <meshBasicMaterial transparent opacity={0} depthWrite={false} />
     </instancedMesh>
   );
 }
@@ -177,7 +205,7 @@ function Fit({ scene, shape, pitView, moved, controls }: { scene: Scene3D; shape
 /** Frame model of every block down to its pit: grey is built, translucent is still ahead, orange is in work, brick is laid walls. */
 export default function Monitoring3D({ blocks, spinning: spin = false, onMark }: { blocks: Block3D[]; spinning?: boolean; onMark?: ((request: MarkRequest) => void) | undefined }) {
   const { tr } = useT();
-  const [marking, setMarking] = useState(false);
+  const [marking, setMarking] = useState<Marking>(false);
   // The picture stands still while walls are being picked.
   const spinning = spin && !marking;
   /** 0 is the whole site, 1 the pit from above, 2 the pit from underneath. */
@@ -189,7 +217,8 @@ export default function Monitoring3D({ blocks, spinning: spin = false, onMark }:
   const scene = useMemo(() => buildScene(JSON.parse(signature) as Block3D[]), [signature]);
   const moved = useRef(false);
   const shape = `${blocks.map(block => block.id).join()}|${scene.spanX}|${scene.spanZ}|${scene.height}`;
-  const pick = marking && onMark ? (id: string) => { const request = markRequest(scene, blocks, id); if (request) onMark(request); } : undefined;
+  const choose = marking && onMark ? (id: string) => { const request = markRequest(scene, blocks, id); if (request) onMark(request); } : undefined;
+  const pick = marking === 'walls' ? choose : undefined;
   const distance = Math.max(scene.spanX, scene.spanZ, scene.height) * 0.8 + 18;
   const solidEdges = useMemo(() => plateEdges(scene, 'solid'), [scene]);
   const ghostEdges = useMemo(() => plateEdges(scene, 'ghost'), [scene]);
@@ -252,17 +281,14 @@ export default function Monitoring3D({ blocks, spinning: spin = false, onMark }:
       <Outline items={scene.ghostSlabs} extra={ghostEdges} color="#b3a384" opacity={0.5} />
       <Walls items={scene.walls} color={WALL_COLORS.built} onPick={pick} />
       <Walls items={scene.wallWork} color={WALL_COLORS.work} onPick={pick} />
-      {marking ? <Walls items={scene.wallAhead} color={WALL_COLORS.ahead} opacity={0.28} onPick={pick} /> : null}
+      {marking === 'frame' && choose ? <FramePicks parts={scene.frameParts} onPick={choose} /> : null}
+      {marking === 'walls' ? <Walls items={scene.wallAhead} color={WALL_COLORS.ahead} opacity={0.28} onPick={pick} /> : null}
       <Walls items={scene.basementWalls.filter(wall => wall.kind === 'solid')} color="#c3c8ce" />
       <Walls items={scene.basementWalls.filter(wall => wall.kind === 'ghost')} color="#cdb893" opacity={0.18} />
       <Labels labels={scene.labels} />
       <OrbitControls ref={controls} makeDefault onStart={() => { moved.current = true; }} enablePan enableDamping autoRotate={spinning} autoRotateSpeed={0.9} minDistance={1} maxDistance={farthest} />
     </Canvas>
-    {scene.wallsTotal ? <p data-testid="walls-count" className="pointer-events-none absolute left-3 top-3 z-10 rounded-full border border-border bg-background/90 px-3 py-1 text-xs font-medium tabular-nums text-foreground shadow-sm">{tr('Стены')}: {scene.wallsDone} / {scene.wallsTotal}</p> : null}
-    {onMark ? <button type="button" data-testid="mark-walls" aria-pressed={marking} onClick={() => setMarking(value => !value)} className={`absolute left-3 top-12 z-10 flex h-9 items-center gap-2 rounded-full border px-3 text-xs font-medium shadow-sm transition-opacity hover:opacity-80 ${marking ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background/90 text-foreground'}`}>
-      <Hammer className="h-4 w-4" />{tr(marking ? 'Готово' : 'Отметить стены')}
-    </button> : null}
-    {marking ? <p className="pointer-events-none absolute left-1/2 top-3 z-10 w-max max-w-[55%] -translate-x-1/2 rounded-xl border border-border bg-background/90 px-3 py-1 text-center text-xs text-foreground shadow-sm">{tr('Нажмите на стену, чтобы отметить её построенной; ещё раз — снять отметку.')}</p> : null}
+    <MarkControls scene={scene} marking={marking} onChange={setMarking} canMark={!!onMark} />
     {scene.pits.length ? <button type="button" data-testid="pit-zoom" onClick={() => setPitView(value => (value + 1) % 3)} className="absolute bottom-3 left-3 z-10 flex h-9 items-center gap-2 rounded-full border border-border bg-background/90 px-3 text-xs font-medium text-foreground shadow-sm transition-opacity hover:opacity-80">
       {pitView === 0 ? <Focus className="h-4 w-4" /> : pitView === 1 ? <ArrowDownToLine className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}{tr(pitView === 0 ? 'Котлован' : pitView === 1 ? 'Котлован снизу' : 'Общий вид')}
     </button> : null}

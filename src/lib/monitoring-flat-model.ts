@@ -10,10 +10,10 @@ const shade = (hex: string, k: number) => `#${[1, 3, 5].map(i => Math.round(pars
 /**
  * The same block model drawn without a graphics card: every box and floor plate becomes a few flat polygons,
  * ordered far to near (block by block, floor by floor), so a plain 2D canvas can paint them in order.
- * ahead also draws the walls not laid yet, faintly, for marking them.
+ * ahead 'walls' also draws the walls not laid yet, faintly, for marking them; 'frame' makes every poured piece clickable instead.
  * yaw turns the picture around the vertical axis, pitch is how far the viewer looks down; a negative pitch looks up from under the ground.
  */
-export function flatScene(scene: Scene3D, yaw: number, pitch: number, ahead = false): FlatScene {
+export function flatScene(scene: Scene3D, yaw: number, pitch: number, ahead: false | 'walls' | 'frame' = false): FlatScene {
   const ca = Math.cos(yaw), sa = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
   const at = (x: number, y: number, z: number): [number, number] => [x * ca - z * sa, (x * sa + z * ca) * sp - y * cp];
   const depth = (x: number, y: number, z: number) => (x * sa + z * ca) * cp + y * sp;
@@ -24,7 +24,7 @@ export function flatScene(scene: Scene3D, yaw: number, pitch: number, ahead = fa
     return best;
   };
   const items: { group: number; level: number; depth: number; faces: FlatFace[] }[] = [];
-  const box = ([x, y, z, w, h, d]: Box, color: string, opacity: number, line: string | null, sides = true, look?: { top: string; level: number }) => {
+  const box = ([x, y, z, w, h, d]: Box, color: string, opacity: number, line: string | null, sides = true, look?: { top: string; level: number }, id?: string) => {
     const x0 = x - w / 2, x1 = x + w / 2, y0 = y - h / 2, y1 = y + h / 2, z0 = z - d / 2, z1 = z + d / 2;
     const faces: FlatFace[] = [];
     if (sides) {
@@ -36,6 +36,7 @@ export function flatScene(scene: Scene3D, yaw: number, pitch: number, ahead = fa
     // From underneath the lower face of a box is the one that shows.
     const cap = under ? y0 : y1;
     faces.push({ points: [at(x0, cap, z0), at(x1, cap, z0), at(x1, cap, z1), at(x0, cap, z1)], color: under ? shade(look?.top ?? color, 0.7) : look?.top ?? color, opacity, line });
+    if (id) for (const face of faces) face.wall = id;
     items.push({ group: group(x, z), level: look?.level ?? y0, depth: depth(x, y, z), faces });
   };
   // Soil behind a pit is painted before what stands in the pit and soil in front of it after, so the pit reads as a hole.
@@ -67,10 +68,12 @@ export function flatScene(scene: Scene3D, yaw: number, pitch: number, ahead = fa
       faces: [{ points: ring(plate.y), color: shade(color, 0.78), opacity, line: null }, { points: ring(plate.y + plate.h), color, opacity, line }],
     });
   }
-  for (const [walls, color, opacity] of [[scene.walls, WALL_COLORS.built, 1], [scene.wallWork, WALL_COLORS.work, 1], [ahead ? scene.wallAhead : [], WALL_COLORS.ahead, 0.28]] as const) for (const wall of walls) {
+  for (const [walls, color, opacity] of [[scene.walls, WALL_COLORS.built, 1], [scene.wallWork, WALL_COLORS.work, 1], [ahead === 'walls' ? scene.wallAhead : [], WALL_COLORS.ahead, 0.28]] as const) for (const wall of walls) {
     const mx = (wall.ax + wall.bx) / 2, mz = (wall.az + wall.bz) / 2;
-    items.push({ group: group(mx, mz), level: wall.y, depth: depth(mx, wall.y, mz), faces: [{ points: [at(wall.ax, wall.y, wall.az), at(wall.bx, wall.y, wall.bz), at(wall.bx, wall.y + wall.h, wall.bz), at(wall.ax, wall.y + wall.h, wall.az)], color, opacity, line: null, ...(wall.id ? { wall: wall.id } : {}) }] });
+    items.push({ group: group(mx, mz), level: wall.y, depth: depth(mx, wall.y, mz), faces: [{ points: [at(wall.ax, wall.y, wall.az), at(wall.bx, wall.y, wall.bz), at(wall.bx, wall.y + wall.h, wall.bz), at(wall.ax, wall.y + wall.h, wall.az)], color, opacity, line: null, ...(wall.id && ahead !== 'frame' ? { wall: wall.id } : {}) }] });
   }
+  // Unseen covers over every poured piece, painted after the piece itself, catch the click that marks it.
+  if (ahead === 'frame') for (const part of scene.frameParts) box(part.box, '#000000', 0, null, true, undefined, part.id);
   for (const wall of scene.basementWalls) {
     const mx = (wall.ax + wall.bx) / 2, mz = (wall.az + wall.bz) / 2;
     items.push({ group: group(mx, mz), level: wall.y, depth: depth(mx, wall.y + wall.h / 2, mz), faces: [{ points: [at(wall.ax, wall.y, wall.az), at(wall.bx, wall.y, wall.bz), at(wall.bx, wall.y + wall.h, wall.bz), at(wall.ax, wall.y + wall.h, wall.az)], color: wall.kind === 'solid' ? '#c3c8ce' : '#cdb893', opacity: wall.kind === 'solid' ? 1 : 0.18, line: wall.kind === 'solid' ? '#7b838d' : null }] });

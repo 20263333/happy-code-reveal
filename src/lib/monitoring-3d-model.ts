@@ -1,12 +1,12 @@
 import { footprintMetres, insidePolygon, type Footprint } from './footprint';
-import type { MarkRequest, WallMarks } from './wall-marks';
+import { frameByHand, isFrameKey, wallsByHand, type MarkRequest, type WallMarks } from './wall-marks';
 
 export const WALL_COLORS = { built: '#aeb4b8', work: '#eab308', ahead: '#6b7280' } as const;
 
 export type Block3D = { id: string; name: string; floors: number; units: number; progress: number | null; outline?: Footprint | null;
   /** Recorded progress of the pit/foundation stage and of the masonry stage; absent when the block has no such stage. */
   pit?: number | null; walls?: number | null;
-  /** Walls marked as built by hand; when present they replace the masonry percent for this block. */
+  /** Walls and frame pieces marked as built by hand; wall marks replace the masonry percent and frame marks the frame percent of this block. */
   marks?: WallMarks | null;
 };
 /** One straight piece of outer wall between two columns: both ends on the ground plan, bottom height and height. */
@@ -16,6 +16,8 @@ export type Plate = { shape: number; x: number; z: number; y: number; h: number;
 /** Centre and size of one box: x, y, z, width, height, depth. */
 export type Box = [number, number, number, number, number, number];
 export type Point3D = [number, number, number];
+/** One separately poured piece of a floor (a column, a core wall or the floor plate), for marking it by hand. */
+export type FramePart = { box: Box; id: string; done: boolean };
 /** An excavation under a block: an earthen pit with sloping sides below the opening cut in the ground plate, wider than the building so it shows around it. */
 export type Pit = { blockId: string; frame: number; x: number; z: number; topW: number; topD: number; bottomW: number; bottomD: number; depth: number };
 export type Label = { text: string; x: number; y: number; z: number; size: number };
@@ -34,6 +36,8 @@ export type Scene3D = {
   basementWalls: (Wall & { kind: 'solid' | 'ghost' })[];
   /** Separate walls laid so far and walls in all, counted only for blocks that have a masonry stage. */
   wallsDone: number; wallsTotal: number;
+  /** Every poured piece of every floor, and how many of them are poured. */
+  frameParts: FramePart[]; frameDone: number;
 };
 /** One wall on the plan between two points; an outer one has a window opening. */
 type Seg = { a: [number, number]; b: [number, number]; open: boolean };
@@ -66,7 +70,7 @@ export function floorStates(floors: number, progress: number | null): { built: n
 
 /** Procedural frame of every block: slabs, columns and core walls per real floor, split into built, in-work and future parts. */
 export function buildScene(blocks: Block3D[]): Scene3D {
-  const scene: Scene3D = { solidSlabs: [], solidFrame: [], ghostSlabs: [], ghostFrame: [], formwork: [], pads: [], labels: [], spanX: 0, spanZ: 0, height: 0, shapes: [], plates: [], earth: [], plots: [], pits: [], pitBottoms: [], centres: [], walls: [], wallWork: [], wallAhead: [], basementWalls: [], wallsDone: 0, wallsTotal: 0 };
+  const scene: Scene3D = { solidSlabs: [], solidFrame: [], ghostSlabs: [], ghostFrame: [], formwork: [], pads: [], labels: [], spanX: 0, spanZ: 0, height: 0, shapes: [], plates: [], earth: [], plots: [], pits: [], pitBottoms: [], centres: [], walls: [], wallWork: [], wallAhead: [], basementWalls: [], wallsDone: 0, wallsTotal: 0, frameParts: [], frameDone: 0 };
   const sized = blocks.map(block => {
     const perFloor = block.floors > 0 && block.units > 0 ? Math.ceil(block.units / block.floors) : 6;
     const bays = Math.max(3, Math.min(9, Math.ceil(perFloor / 2) + 1));
@@ -83,10 +87,20 @@ export function buildScene(blocks: Block3D[]): Scene3D {
   sized.forEach(({ block, bays, width, depth, outline, planWalls }, index) => {
     const x = ((index % cols) - (cols - 1) / 2) * cellX;
     const z = (Math.floor(index / cols) - (rows - 1) / 2) * cellZ;
-    const { built, active } = floorStates(block.floors, block.progress);
+    // Frame pieces marked by hand decide what is poured; otherwise the frame percent fills floor after floor.
+    const hand = frameByHand(block.marks);
+    const { built, active } = hand ? { built: 0, active: null } : floorStates(block.floors, block.progress);
+    const poured = (floor: number, name: string, auto: 'solid' | 'work' | 'ghost') => hand ? (block.marks?.[`${floor}:${name}`] ? 'solid' : 'ghost') : auto;
+    const note = (floor: number, name: string, box: Box, state: string) => { scene.frameParts.push({ box, id: `${block.id}|${floor}:${name}`, done: state === 'solid' }); if (state === 'solid') scene.frameDone++; };
+    /** One column or core wall of a floor. */
+    const piece = (floor: number, index: number, box: Box, auto: 'solid' | 'work' | 'ghost') => {
+      const state = poured(floor, `m${index}`, auto);
+      (state === 'solid' ? scene.solidFrame : state === 'work' ? scene.formwork : scene.ghostFrame).push(box);
+      note(floor, `m${index}`, box, state);
+    };
     const cores = bays >= 6 ? [-width / 4, width / 4] : [0];
     const wall = FLOOR - SLAB;
-    const started = built > 0 || active != null;
+    const started = built > 0 || active != null || (hand && Object.keys(block.marks ?? {}).some(isFrameKey));
     // Every block with floors stands in its pit; the foundation in it is solid, in work or still ahead by the records.
     const dug = block.floors > 0;
     const footing = started || share(block.pit) >= 1 ? 'solid' : share(block.pit) > 0 ? 'work' : 'ghost';
@@ -122,7 +136,7 @@ export function buildScene(blocks: Block3D[]): Scene3D {
     const laid = block.walls == null ? null : floorStates(block.floors, block.walls);
     const part = block.walls == null ? 0 : block.floors * share(block.walls) - (laid?.built ?? 0);
     const lay = (segs: Seg[], floor: number, base: number) => {
-      const marks = block.marks;
+      const marks = wallsByHand(block.marks) ? block.marks : null;
       if (marks || laid) scene.wallsTotal += segs.length;
       const done = !laid ? -1 : floor < laid.built ? segs.length : floor === laid.active ? Math.round(part * segs.length) : -1;
       segs.forEach((seg, i) => {
@@ -160,9 +174,10 @@ export function buildScene(blocks: Block3D[]): Scene3D {
         const base = floor * FLOOR + SLAB + 0.05;
         const solid = floor < built;
         const working = floor === active;
-        scene.plates.push({ shape, x, z, y: base + wall, h: working ? 0.18 : SLAB, kind: working ? 'work' : solid ? 'solid' : 'ghost' });
-        const frame = solid || working ? scene.solidFrame : scene.ghostFrame;
-        for (const [px, pz] of posts) frame.push([x + px, base + wall / 2, z + pz, 0.45, wall, 0.45]);
+        const plate = poured(floor, 'p', working ? 'work' : solid ? 'solid' : 'ghost');
+        scene.plates.push({ shape, x, z, y: base + wall, h: plate === 'work' ? 0.18 : SLAB, kind: plate });
+        note(floor, 'p', [x, base + wall + SLAB / 2, z, width, SLAB, depth], plate);
+        posts.forEach(([px, pz], i) => piece(floor, i, [x + px, base + wall / 2, z + pz, 0.45, wall, 0.45], solid || working ? 'solid' : 'ghost'));
         lay(segs, floor, base);
         scene.labels.push({ text: String(floor + 1), x: x - width / 2 - 1.3, y: base + wall / 2, z: z + depth / 2 + 1.3, size: 1.25 });
       }
@@ -199,21 +214,21 @@ export function buildScene(blocks: Block3D[]): Scene3D {
       const top = base + wall + SLAB / 2;
       const solid = floor < built;
       const working = floor === active;
-      const slabs = solid ? scene.solidSlabs : scene.ghostSlabs;
-      const frame = solid || working ? scene.solidFrame : scene.ghostFrame;
-      if (working) {
+      const plate = poured(floor, 'p', working ? 'work' : solid ? 'solid' : 'ghost');
+      const slabs = plate === 'solid' ? scene.solidSlabs : scene.ghostSlabs;
+      const stands = solid || working ? 'solid' : 'ghost';
+      note(floor, 'p', [x, top, z, width + 0.6, SLAB, DEPTH + 0.6], plate);
+      if (plate === 'work') {
         for (const row of ROWS) scene.formwork.push([x, top, z + row, width, 0.18, 0.18]);
         for (let bay = 0; bay <= bays; bay += 2) scene.formwork.push([x - width / 2 + bay * BAY, top, z, 0.18, 0.18, DEPTH]);
       } else {
         slabs.push([x, top, z, width + 0.6, SLAB, DEPTH + 0.6]);
         for (let bay = 0; bay < bays; bay += 2) for (const side of [-1, 1]) slabs.push([x - width / 2 + (bay + 0.5) * BAY, top, z + side * (DEPTH / 2 + 0.85), BAY * 0.72, SLAB, 1.1]);
       }
-      for (let bay = 0; bay <= bays; bay++) for (const row of ROWS) frame.push([x - width / 2 + bay * BAY, mid, z + row, 0.45, wall, 0.45]);
-      const core = working ? scene.formwork : frame;
-      for (const centre of cores) {
-        core.push([x + centre - 1.6, mid, z, 0.26, wall, 3.2], [x + centre + 1.6, mid, z, 0.26, wall, 3.2], [x + centre, mid, z - 1.6, 3.2, wall, 0.26]);
-      }
-      for (const side of [-1, 1]) frame.push([x + side * (width / 2), mid, z, 0.26, wall, 3.6]);
+      let index = 0;
+      for (let bay = 0; bay <= bays; bay++) for (const row of ROWS) piece(floor, index++, [x - width / 2 + bay * BAY, mid, z + row, 0.45, wall, 0.45], stands);
+      for (const centre of cores) for (const box of [[x + centre - 1.6, mid, z, 0.26, wall, 3.2], [x + centre + 1.6, mid, z, 0.26, wall, 3.2], [x + centre, mid, z - 1.6, 3.2, wall, 0.26]] as Box[]) piece(floor, index++, box, working ? 'work' : stands);
+      for (const side of [-1, 1]) piece(floor, index++, [x + side * (width / 2), mid, z, 0.26, wall, 3.6], stands);
       lay(segs, floor, base);
       scene.labels.push({ text: String(floor + 1), x: x - width / 2 - 1.3, y: mid, z: z + DEPTH / 2 + 1.3, size: 1.25 });
     }
@@ -224,14 +239,16 @@ export function buildScene(blocks: Block3D[]): Scene3D {
   return scene;
 }
 
-/** What to save when a wall is clicked: the first hand-made mark of a block also keeps the walls the masonry percent had already laid. */
+/** What to save when a wall or a frame piece is clicked: the first hand-made mark of a kind also keeps what the percent had already built. */
 export function markRequest(scene: Scene3D, blocks: Block3D[], id: string): MarkRequest | null {
   const cut = id.indexOf('|');
   const blockId = id.slice(0, cut), key = id.slice(cut + 1);
   const block = blocks.find(item => item.id === blockId);
   if (cut < 0 || !block) return null;
-  const done = new Set(scene.walls.flatMap(wall => wall.id?.startsWith(`${blockId}|`) ? [wall.id.slice(cut + 1)] : []));
-  const kept = block.marks ? [] : Array.from(done).filter(item => item !== key);
+  const frame = isFrameKey(key);
+  const ids = frame ? scene.frameParts.flatMap(part => part.done ? [part.id] : []) : scene.walls.map(wall => wall.id ?? '');
+  const done = new Set(ids.flatMap(item => item.startsWith(`${blockId}|`) ? [item.slice(cut + 1)] : []));
+  const kept = (frame ? frameByHand(block.marks) : wallsByHand(block.marks)) ? [] : Array.from(done).filter(item => item !== key);
   return done.has(key) ? { blockId, add: kept, remove: [key] } : { blockId, add: [...kept, key], remove: [] };
 }
 

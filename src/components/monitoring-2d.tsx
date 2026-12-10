@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDownToLine, Focus, Hammer, Maximize2 } from 'lucide-react';
+import { ArrowDownToLine, Focus, Maximize2 } from 'lucide-react';
+import { MarkControls, type Marking } from './3d/mark-controls';
 import { buildScene, markRequest, preferredPit, type Block3D } from '@/lib/monitoring-3d-model';
 import type { MarkRequest } from '@/lib/wall-marks';
 import { flatScene, type FlatFace } from '@/lib/monitoring-flat-model';
@@ -11,7 +12,7 @@ type Point = [number, number, number];
 /** The block model painted on a plain 2D canvas, for browsers whose graphics acceleration is off. Drag turns it, the wheel zooms. */
 export default function Monitoring2D({ blocks, spinning: spin = false, onMark }: { blocks: Block3D[]; spinning?: boolean; onMark?: ((request: MarkRequest) => void) | undefined }) {
   const { tr } = useT();
-  const [marking, setMarking] = useState(false);
+  const [marking, setMarking] = useState<Marking>(false);
   const spinning = spin && !marking;
   /** What was painted last, so a click can be matched to a wall. */
   const painted = useRef<{ faces: FlatFace[]; ox: number; oy: number; scale: number } | null>(null);
@@ -173,11 +174,7 @@ export default function Monitoring2D({ blocks, spinning: spin = false, onMark }:
 
   return <div className="relative h-full w-full">
     <canvas ref={ref} data-testid="monitoring-2d" className="block h-full w-full cursor-grab active:cursor-grabbing" />
-    {scene.wallsTotal ? <p data-testid="walls-count" className="pointer-events-none absolute left-3 top-3 z-10 rounded-full border border-border bg-background/90 px-3 py-1 text-xs font-medium tabular-nums text-foreground shadow-sm">{tr('Стены')}: {scene.wallsDone} / {scene.wallsTotal}</p> : null}
-    {onMark ? <button type="button" data-testid="mark-walls" aria-pressed={marking} onClick={() => setMarking(value => !value)} className={`absolute left-3 top-12 z-10 flex h-9 items-center gap-2 rounded-full border px-3 text-xs font-medium shadow-sm transition-opacity hover:opacity-80 ${marking ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background/90 text-foreground'}`}>
-      <Hammer className="h-4 w-4" />{tr(marking ? 'Готово' : 'Отметить стены')}
-    </button> : null}
-    {marking ? <p className="pointer-events-none absolute left-1/2 top-3 z-10 w-max max-w-[55%] -translate-x-1/2 rounded-xl border border-border bg-background/90 px-3 py-1 text-center text-xs text-foreground shadow-sm">{tr('Нажмите на стену, чтобы отметить её построенной; ещё раз — снять отметку.')}</p> : null}
+    <MarkControls scene={scene} marking={marking} onChange={setMarking} canMark={!!onMark} />
     {scene.pits.length ? <button type="button" data-testid="pit-zoom-2d" onClick={() => setPitView(value => (value + 1) % 3)} className="absolute bottom-4 left-3 z-10 flex h-9 items-center gap-2 rounded-full border border-border bg-background/90 px-3 text-xs font-medium text-foreground shadow-sm transition-opacity hover:opacity-80">
       {pitView === 0 ? <Focus className="h-4 w-4" /> : pitView === 1 ? <ArrowDownToLine className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}{tr(pitView === 0 ? 'Котлован' : pitView === 1 ? 'Котлован снизу' : 'Общий вид')}
     </button> : null}
