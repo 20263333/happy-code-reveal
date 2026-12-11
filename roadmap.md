@@ -1,5 +1,11 @@
 # Roadmap
 
+## Button audit — construction, block card and monitoring
+- [x] Audited construction overview, block navigation, stage/task create/edit/progress/delete and photo upload/delete; block tabs/stages/floors/groups, element quantities/status/read-back/photo, register, delivery CRUD, level lock/unlock, rates and floor payout (600 accrued / 200 paid / 400 balance); monitoring periods/filter/refresh/KPI links/charts/timeline/3D; scheme upload/editor/save/reopen/remove. Temporary owner/company/projects/tariff removed. No page errors. PDF extraction and actual 3D mark picking / mark-all were source-reviewed, not exercised in this audit.
+- [x] No button failure requiring app changes was reproduced: initial failed assertions were loading waits or incomplete-volume expectations; rerun confirmed filters, locks and full-volume pay. Finance was exercised in construction journals, not new sales/receipts in monitoring.
+- [x] Prepared Tajik explanations for all control groups, read-only links, owner actions and verification limitations; VPS itself remains unverified.
+- [ ] Five temporary storage images remain: the authenticated storage deletion returned success but read-back still found the objects, and the temporary owner/company has now been removed; requires privileged storage deletion. No real company records were changed.
+
 ## Block card (SuControl «Ход строительства» → block)
 - [x] Fixed the block overview card hit area: clicking its body now opens /construction/$id, while floor disclosure and stage editing remain independent. Signed-in temporary-owner checks passed at 1064px and 390px, including keyboard opening and loaded block content; 17 existing tests pass. Test company, block and tariff removed.
 - [x] SuControl block page walked read-only with the test account: header totals, Работа / Материал / Оплата tabs, stage chips, level buttons with per-level percent, per-element status with rebar/concrete volumes, materials-and-rates tables, photo report per element, readiness reconciliation (plan vs delivery notes), brigade accruals per floor with rate per m³, payouts, object passport, element register from drawings, material acceptance journal, gallery by floor.
