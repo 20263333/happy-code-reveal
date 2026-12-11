@@ -217,6 +217,7 @@ function CashierPage() {
     sale_payment: tr("Пардохти муштарӣ"),
     supplier_payable: tr("Пардохт ба таъминкунанда"),
     worker_payment: tr("Пардохт ба коргар"),
+    construction_payout: tr("Музди бригада (ошёна)"),
     manual_in: tr("Даромади дастӣ"),
     manual_out: tr("Расходи дастӣ"),
     transfer_in: tr("Гузаронидан (даромад)"),

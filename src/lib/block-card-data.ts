@@ -4,7 +4,7 @@ import { pages, soft } from './construction-repayment-data';
 import type { StageRow } from './construction-repayment';
 import { cleanBlockPosition, cleanFootprint } from './footprint';
 import { cleanWallMarks } from './wall-marks';
-import type { CardExpense } from './block-card';
+import type { CardExpense, StagePlan, StageSpend } from './block-card';
 
 export type CardFloor = { id: string; floor_number: number };
 export type CardUpdate = { id: string; stage_id: string; progress: number; note: string | null; created_at: string };
@@ -38,7 +38,12 @@ export function useBlockCard(blockId: string, companyId: string | null, withMone
         return rows.map(row => ({ ...row, worker: names.get(row.worker_id) ?? null }));
       }),
     ]);
-    return { block: found.data, stages, floors, units, updates: updates?.sort((a, b) => b.created_at.localeCompare(a.created_at)) ?? null, outline: scheme?.outline ?? null, position: scheme?.position ?? null, marks, expenses, materials, wages };
+    // Plan and per-stage spending use columns an older server may lack, so they are read apart from the stages and expenses themselves.
+    const [plans, stageSpend] = !withMoney ? [null, null] : await Promise.all([
+      soft('stage plans', () => pages<StagePlan>((from, to) => supabase.from('project_stages').select('id, budget').eq('project_id', blockId).order('id').range(from, to))),
+      soft('stage spending', () => pages<StageSpend & { id: string }>((from, to) => supabase.from('expenses').select('id, stage_id, amount').eq('project_id', blockId).order('id').range(from, to))),
+    ]);
+    return { plans, stageSpend, block: found.data, stages, floors, units, updates: updates?.sort((a, b) => b.created_at.localeCompare(a.created_at)) ?? null, outline: scheme?.outline ?? null, position: scheme?.position ?? null, marks, expenses, materials, wages };
   }});
 }
 

@@ -1,5 +1,17 @@
 # Roadmap
 
+## Accounting links, stage plan and building distance
+- [x] A floor delivery note can be posted through the warehouse (ticked by default for new notes): one receipt plus one issue to the block with the note's price, corrected and removed together with the note. Signed-in owner check: 5 m³ at 700 → one receipt, one issue, block stock 5; corrected to 6 → still one of each with 6; removed → none left. Existing notes stay unposted.
+- [x] A floor payout to a brigade can be posted through expenses and cash (ticked by default): one block expense (category «masters», floor and monolith stage filled in) and one cash-out in the block's register; removing the payout removes both. Signed-in check: 200 → one expense and one cash operation of 200, removed → none.
+- [x] Plan / done / spent / left per stage in the block card («Материал» tab), with spending without a stage as its own line; plan amount in the stage form, optional stage in the expense form. Checked signed-in with a 1000 plan and a 200 payout → 800 left. The stage picker in the expense form and the plan field in the stage form were not clicked through.
+- [x] Rebar weight helper in the element form (diameter × length × count). Checked: Ø12 × 6 m × 100 → 0.533 t.
+- [x] «Расположение» shows the clear distance to the nearest building by overall size, follows X/Z while typing, and warns when buildings run into each other. Checked: 14 m automatic, 0 at X=14, 2 m overlap warning at X=16.
+- [x] Fixed on the way: removing the only receipt of a warehouse item failed with a database error (reproduced with a temporary receipt, fixed, re-run passed).
+- [x] 79 tests pass across the touched files; temporary company, blocks, register, tariff and test user rows removed.
+- [ ] Turning a block by an angle on the site — not built: every part of the picture is drawn axis-aligned in both the 3D and the flat view, so rotation needs both redrawn.
+- [ ] Rebar weight straight from the owner's structural drawing — waits on the drawing (PDF).
+- [ ] Deploy on VPS (scripts/vps-construction-block-sync.sql carries all of the above) — awaiting the owner's server update; not verified there.
+
 ## Separate touching 3D blocks
 - [x] Reproduced exactly 0 m between neighbouring ground plates; automatic ground/plot separation is now 0.5 m in both grid directions, and saved X/Z placement can bring the ground plates fully together (0 m). Added owner-only saved X/Z placement per block, including blocks without an uploaded scheme, shared by monitoring, construction and the block card. After the 0.5 m refinement, 56 tests passed; a signed-in browser check confirmed the automatic 50 cm view, saved adjoining placement X=0.5/Z=0 after reload, screenshots of both states and no page/console errors. Earlier desktop/phone placement checks also passed. Temporary company, blocks, floors, profile, role and tariff were removed and read back as zero.
 - [ ] Deploy separated blocks and placement controls on VPS — awaiting the owner's server update.
@@ -17,7 +29,7 @@
 - [x] Fixed on the way: a mark saved on the construction page or the block card looked lost after an immediate reload, because loaded data is kept for a minute.
 - [x] Revisited SuControl block card read-only: work/floor elements, readiness, materials, payments and full object menu. Added saved per-element concrete/rebar, axes/names/notes, three-state status, rebar/concrete photos, floor delivery journal with corrections/deletion, plan/execution/delivery reconciliation, floor rates/brigade accruals/payouts, level names and database-enforced locks. Existing access preserved. Forty-eight tests pass including repeatable VPS SQL, locked writers and staff isolation. Signed-in owner flow passed: volume → work → reload → done → photo → rate → delivery → payout (600 accrued / 200 paid / 400 remaining) → lock → reload; phone overflow zero, no page errors. Temporary records and photo removed.
 - [ ] Drawing-specific PDF rebar weight calculations, exact beam/stair geometry and per-element focused 3D — require the owner's structural drawing; only text-bearing PDF mark extraction and editable register are delivered, not automatic weight calculation or drawing-specific geometry.
-- [ ] Construction deliveries and floor payouts are separate construction journals; they do not automatically post warehouse movements/cash operations or replace existing ERP expenses and worker payments. Full accounting linkage remains undelivered and needs explicit accounting mapping before posting money twice.
+- [x] Construction deliveries and floor payouts now post to the warehouse and to expenses/cash on request (see «Accounting links» above).
 - [ ] Deploy the block card on VPS — awaiting the owner's server update.
 
 ## Complete block framing

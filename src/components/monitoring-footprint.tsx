@@ -10,8 +10,11 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { isAiServiceFailure } from '@/lib/ai-service-errors';
 import type { BlockPosition, Footprint, PlanWall } from '@/lib/footprint';
+import { nearestBuilding, siteLayout, type Block3D } from '@/lib/monitoring-3d-model';
+
 import { recognizeFootprint, saveFootprint } from '@/lib/footprint.functions';
 import { useT } from '@/lib/i18n';
+const num = (value: number) => value.toLocaleString('ru-RU', { maximumFractionDigits: 2 });
 
 type Point = [number, number];
 const BOX: Point[] = [[0.2, 0.2], [0.8, 0.2], [0.8, 0.8], [0.2, 0.8]];
@@ -37,7 +40,7 @@ async function readPicture(file: File): Promise<{ url: string; aspect: number }>
 }
 
 /** Owner uploads a plan, corrects its recognised outline and individual walls, then saves them for the 3D picture. */
-export function MonitoringFootprint({ blocks, outlines, placements }: { blocks: { id: string; name: string }[]; outlines: Record<string, Footprint> | null; placements: Record<string, BlockPosition> | null }) {
+export function MonitoringFootprint({ blocks, outlines, placements, site }: { blocks: { id: string; name: string }[]; outlines: Record<string, Footprint> | null; placements: Record<string, BlockPosition> | null; /** Floors and flats of every shown block, for the distance to the nearest building; absent when floors could not be read. */ site?: Block3D[] | null }) {
   const { tr } = useT();
   const client = useQueryClient();
   const recognise = useServerFn(recognizeFootprint);
@@ -54,6 +57,8 @@ export function MonitoringFootprint({ blocks, outlines, placements }: { blocks: 
   const current = blockId || blocks[0]?.id || '';
   const saved = outlines?.[current] ?? null;
   const placed = placements?.[current] ?? null;
+  // The distance follows the X/Z being typed, before saving.
+  const near = site && site.length > 1 ? nearestBuilding(siteLayout(site.map(block => block.id === current ? { ...block, position } : block)), current) : null;
 
   const pick = (id: string) => {
     const outline = outlines?.[id] ?? null;
@@ -137,6 +142,7 @@ export function MonitoringFootprint({ blocks, outlines, placements }: { blocks: 
         </label>
         <Button type="button" variant="outline" size="sm" className="gap-1.5" disabled={position.x === 0 && position.z === 0} onClick={() => setPosition({ x: 0, z: 0 })}><RotateCcw className="h-3.5 w-3.5" />{tr('Автоматическое место')}</Button>
       </div>
+      {near ? <p data-testid="nearest-building" role={near.gap < 0 ? 'alert' : 'status'} className={`shrink-0 text-sm ${near.gap < 0 ? 'font-semibold text-destructive' : 'text-muted-foreground'}`}>{near.gap < 0 ? `${tr('Здания заходят друг в друга')}: ${near.name}, ${num(-near.gap)} м` : `${tr('До ближайшего здания')} (${near.name}): ${num(near.gap)} м${near.gap === 0 ? ` — ${tr('вплотную')}` : ''}`}<span className="block text-xs font-normal text-muted-foreground">{tr('Расстояние считается между самими зданиями по их габаритам, а не между площадками.')}</span></p> : null}
       {note ? <p role="alert" className="max-h-20 shrink-0 overflow-y-auto text-sm text-destructive">{note}</p> : null}
       {picture || points ? <FootprintEditor key={`${current}-${picture ?? 'saved'}`} picture={picture} aspect={aspect} points={points ?? []} walls={walls} onChange={setPoints} onWallsChange={setWalls} />
         : <p className="flex min-h-0 flex-1 items-center justify-center rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">{tr('Для разделения блоков измените X или Z и сохраните. Загружайте план (JPG или PNG), только если нужно изменить форму здания.')}</p>}

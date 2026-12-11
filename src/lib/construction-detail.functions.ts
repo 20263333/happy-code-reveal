@@ -64,6 +64,8 @@ export const saveConstructionDelivery = createServerFn({ method: "POST" })
         document: z.string().trim().max(100),
         supplier: z.string().trim().max(200),
         note: z.string().trim().max(2000),
+        unit_price: amount,
+        post_to_warehouse: z.boolean(),
       })
       .parse(input),
   )
@@ -118,6 +120,7 @@ export const addConstructionPayout = createServerFn({ method: "POST" })
         amount: z.number().finite().positive().max(100_000_000),
         payment_date: day,
         note: z.string().trim().max(2000),
+        post_to_cash: z.boolean(),
       })
       .parse(input),
   )

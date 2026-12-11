@@ -114,3 +114,38 @@ export function blockMoney(expenses: CardExpense[], payments: CardPayment[]) {
     floors,
   };
 }
+
+export type StagePlan = { id: string; budget: number | null };
+export type StageSpend = { stage_id: string | null; amount: number };
+/** Plan, recorded spending and what is left for every stage of a block; spending without a stage stays a line of its own and is never spread over stages. */
+export function stageMoney(
+  stages: { id: string; name: string; progress: number }[],
+  plans: StagePlan[],
+  expenses: StageSpend[],
+) {
+  const spent = new Map<string, number>();
+  let unassigned = 0;
+  const known = new Set(stages.map((stage) => stage.id));
+  for (const row of expenses) {
+    const amount = Number(row.amount) || 0;
+    if (row.stage_id && known.has(row.stage_id))
+      spent.set(row.stage_id, (spent.get(row.stage_id) ?? 0) + amount);
+    else unassigned += amount;
+  }
+  const plan = new Map(plans.map((row) => [row.id, row.budget == null ? null : Number(row.budget)]));
+  return {
+    rows: stages.map((stage) => {
+      const planned = plan.get(stage.id) ?? null,
+        used = spent.get(stage.id) ?? 0;
+      return {
+        id: stage.id,
+        name: stage.name,
+        progress: stage.progress,
+        plan: planned,
+        spent: used,
+        left: planned == null ? null : planned - used,
+      };
+    }),
+    unassigned,
+  };
+}

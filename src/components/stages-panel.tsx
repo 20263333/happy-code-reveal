@@ -202,6 +202,7 @@ function StageForm({ stage, projectId, companyId, onDone }: {
   const [progress, setProgress] = useState<number>(stage?.progress ?? 0);
   const [weight, setWeight] = useState<number>(stage?.weight ?? 1);
   const [assignee, setAssignee] = useState<string>(stage?.assignee_id ?? "none");
+  const [budget, setBudget] = useState<string>(stage?.budget != null ? String(stage.budget) : "");
   const { data: staff = [] } = useCompanyStaff(companyId);
 
   const save = useMutation({
@@ -214,6 +215,9 @@ function StageForm({ stage, projectId, companyId, onDone }: {
         weight: Math.max(0, weight || 0),
         assignee_id: assignee === "none" ? null : assignee,
       };
+      // Sent only when used, so a server that has not received the plan column yet still saves stages.
+      if (budget.trim()) payload.budget = Math.max(0, Number(budget) || 0);
+      else if (stage?.budget != null) payload.budget = null;
       if (stage) {
         const { error } = await (supabase as any).from("project_stages").update(payload).eq("id", stage.id);
         if (error) throw error;
@@ -253,6 +257,8 @@ function StageForm({ stage, projectId, companyId, onDone }: {
           </Select>
         </div>
       </div>
+      <div className="space-y-1.5"><Label>Маблағи нақшавии марҳила (пул)</Label>
+        <Input type="number" min={0} step="any" value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="масалан: 500000" /></div>
       <div className="space-y-1.5"><Label>Фоизи иҷроиш ({progress}%)</Label>
         <Input type="range" min={0} max={100} value={progress} onChange={(e) => setProgress(Number(e.target.value))} /></div>
       <DialogFooter><Button type="submit" disabled={save.isPending}>Захира</Button></DialogFooter>

@@ -1,0 +1,2 @@
+DROP TRIGGER IF EXISTS trg_wh_receipt_reverse ON public.warehouse_receipts;
+CREATE TRIGGER trg_wh_receipt_reverse AFTER DELETE ON public.warehouse_receipts FOR EACH ROW EXECUTE FUNCTION public.wh_receipt_reverse();

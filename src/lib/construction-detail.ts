@@ -45,6 +45,9 @@ export type DeliveryRecord = {
   document: string;
   supplier: string;
   note: string;
+  unit_price: number;
+  post_to_warehouse: boolean;
+  warehouse_receipt_id: string | null;
 };
 export type RateRecord = {
   project_id: string;
@@ -61,6 +64,9 @@ export type PayoutRecord = {
   amount: number;
   payment_date: string;
   note: string;
+  post_to_cash: boolean;
+  expense_id: string | null;
+  cash_operation_id: string | null;
 };
 export type Volume = { value: number | null; missing: number };
 export function sumVolume(
@@ -149,4 +155,17 @@ export function drawingLabels(text: string): string[] {
         ?.map((value) => value.replace(/\s/g, "").replace("–", "-")) ?? [],
     ),
   ).slice(0, 500);
+}
+
+export type RebarLine = { diameter: number; length: number; count: number };
+/** Weight of straight bars in tonnes: a steel bar weighs 0.006165 × d² kg per metre (d in mm). */
+export function rebarTonnes(lines: RebarLine[]): number {
+  const kg = lines.reduce(
+    (sum, line) =>
+      line.diameter > 0 && line.length > 0 && line.count > 0
+        ? sum + 0.006165 * line.diameter * line.diameter * line.length * line.count
+        : sum,
+    0,
+  );
+  return Math.round(kg) / 1000;
 }

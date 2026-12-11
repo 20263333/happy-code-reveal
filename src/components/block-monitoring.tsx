@@ -158,7 +158,7 @@ export function BlockMonitoring({ companyId, projectIds, filter }: { companyId: 
   if (!data?.blocks.length) return <section className="min-w-0 space-y-4">{header}<p className="text-sm text-muted-foreground">{tr('Нет доступных блоков')}</p></section>;
 
   const view: BlockMonitoringData = data;
-  const scheme = isOwner ? <MonitoringFootprint blocks={view.blocks.map(block => ({ id: block.id, name: block.name }))} outlines={view.frame.outlines} placements={view.frame.placements} /> : null;
+  const scheme = isOwner ? <MonitoringFootprint blocks={view.blocks.map(block => ({ id: block.id, name: block.name }))} outlines={view.frame.outlines} placements={view.frame.placements} site={view.frame.floors ? view.blocks.map(block => ({ id: block.id, name: block.name, floors: view.frame.floors?.[block.id] ?? 0, units: block.stats?.apartmentsTotal ?? 0, progress: null, outline: view.frame.outlines?.[block.id] ?? null, position: view.frame.placements?.[block.id] ?? null })) : null} /> : null;
   const { blocks, detail, periods } = view;
   const statsReady = blocks.every(block => block.stats);
   const total = (pick: (stats: NonNullable<(typeof blocks)[number]['stats']>) => number) => statsReady ? blocks.reduce((sum, block) => sum + (block.stats ? pick(block.stats) : 0), 0) : null;

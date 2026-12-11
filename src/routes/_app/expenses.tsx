@@ -666,7 +666,14 @@ export function NewExpenseDialog({ projects, onClose }: { projects: any[]; onClo
   const [floorId, setFloorId] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<"cash" | "cashless">("cash");
   const [selectedBank, setSelectedBank] = useState<string>("Душанбе Сити");
-  useEffect(() => { setFloorId(""); }, [singleTarget]);
+  const [stageId, setStageId] = useState("");
+  useEffect(() => { setFloorId(""); setStageId(""); }, [singleTarget]);
+  const { data: stageOptions = [] } = useQuery({
+    queryKey: ["stages-simple", singleTarget],
+    queryFn: async () =>
+      (await supabase.from("project_stages").select("id, name").eq("project_id", singleTarget!).order("sort_order")).data ?? [],
+    enabled: !!singleTarget,
+  });
 
   const { data: floors = [] } = useQuery({
     queryKey: ["floors-simple", singleTarget],
@@ -753,6 +760,7 @@ export function NewExpenseDialog({ projects, onClose }: { projects: any[]; onClo
         funding_source: hasPartners ? fundingSource : "construction",
         payment_method: paymentMethod,
         payment_bank: chosenBank,
+        ...(singleTarget && stageId ? { stage_id: stageId } : {}),
       }));
 
       let insRes = await (supabase as any).from("expenses").insert(rows);
@@ -770,6 +778,7 @@ export function NewExpenseDialog({ projects, onClose }: { projects: any[]; onClo
           created_by: user?.id,
           currency,
           funding_source: hasPartners ? fundingSource : "construction",
+          ...(singleTarget && stageId ? { stage_id: stageId } : {}),
         }));
         insRes = await supabase.from("expenses").insert(fallbackRows as any);
       }
@@ -864,7 +873,20 @@ export function NewExpenseDialog({ projects, onClose }: { projects: any[]; onClo
           </div>
         )}
 
-
+        {singleTarget && (stageOptions as any[]).length > 0 && (
+          <div className="space-y-1.5">
+            <Label>{tr("Этап работ")}</Label>
+            <Select value={stageId || "__none__"} onValueChange={(v) => setStageId(v === "__none__" ? "" : v)}>
+              <SelectTrigger aria-label={tr("Этап работ")}><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__none__">{tr("Без этапа")}</SelectItem>
+                {(stageOptions as any[]).map((s) => (
+                  <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
 
 
         <div className="grid grid-cols-2 gap-3">

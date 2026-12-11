@@ -22,6 +22,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useBlockCard } from "@/lib/block-card-data";
 import {
   blockMoney,
+  stageMoney,
   ELEMENT_KINDS,
   floorElements,
   floorShare,
@@ -198,6 +199,8 @@ function BlockCardPage() {
     return rows;
   }, [elements, detail.data?.elements, model?.marks, id]);
   const money = data?.expenses ? blockMoney(data.expenses, data.wages ?? []) : null;
+  const byStage =
+    data?.plans && data.stageSpend ? stageMoney(data.stages, data.plans, data.stageSpend) : null;
 
   if (query.isLoading) return <p role="status">{tr("Загрузка…")}</p>;
   if (query.isError)
@@ -490,6 +493,62 @@ function BlockCardPage() {
                 </div>
               </>
             )}
+            <div className="min-w-0 lg:col-span-2" data-testid="stage-money">
+              <h2 className="text-sm font-semibold">{tr("План и расход по этапам")}</h2>
+              {!byStage ? (
+                <p role="alert" className="mt-2 text-sm text-destructive">
+                  {tr("Не удалось загрузить расходы")}
+                </p>
+              ) : !byStage.rows.length ? (
+                <p className="mt-2 text-sm text-muted-foreground">{tr("Записей пока нет")}</p>
+              ) : (
+                <div className="mt-2 overflow-x-auto">
+                  <table className="w-full min-w-[560px] text-left text-sm">
+                    <thead className="text-xs text-muted-foreground">
+                      <tr>
+                        {["Этап", "Выполнено", "План, деньги", "Потрачено по этапу", "Остаток плана"].map(
+                          (h) => (
+                            <th key={h} className="border-b border-border px-2 py-2 font-medium">
+                              {tr(h)}
+                            </th>
+                          ),
+                        )}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {byStage.rows.map((row) => (
+                        <tr key={row.id} className="border-b border-border">
+                          <th className="px-2 py-2 font-medium">{tr(row.name)}</th>
+                          <td className="px-2 py-2 tabular-nums">{row.progress}%</td>
+                          <td className="px-2 py-2 tabular-nums">
+                            {row.plan == null ? "—" : formatMoney(row.plan)}
+                          </td>
+                          <td className="px-2 py-2 tabular-nums">{formatMoney(row.spent)}</td>
+                          <td
+                            className={`px-2 py-2 tabular-nums ${row.left != null && row.left < 0 ? "font-semibold text-destructive" : ""}`}
+                          >
+                            {row.left == null
+                              ? "—"
+                              : row.left < 0
+                                ? `${tr("Перерасход")}: ${formatMoney(-row.left)}`
+                                : formatMoney(row.left)}
+                          </td>
+                        </tr>
+                      ))}
+                      <tr>
+                        <th className="px-2 py-2 font-medium text-muted-foreground">
+                          {tr("Расходы без этапа")}
+                        </th>
+                        <td />
+                        <td />
+                        <td className="px-2 py-2 tabular-nums">{formatMoney(byStage.unassigned)}</td>
+                        <td />
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
             <div className="min-w-0 lg:col-span-2">
               <h2 className="text-sm font-semibold">{tr("Материалы на блоке")}</h2>
               {!data.materials ? (

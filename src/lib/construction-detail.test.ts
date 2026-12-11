@@ -9,6 +9,7 @@ import {
   floorAccrual,
   drawingLabels,
   trackedStatus,
+  rebarTonnes,
   type ElementRecord,
 } from "./construction-detail";
 const project_id = "11111111-1111-4111-8111-111111111111";
@@ -54,6 +55,9 @@ it("deliveries are counted only on their own floor and material", () => {
     document: "1",
     supplier: "",
     note: "",
+    unit_price: 0,
+    post_to_warehouse: false,
+    warehouse_receipt_id: null,
   };
   assert.equal(
     delivered(
@@ -72,7 +76,19 @@ it("brigade accrual uses completed volume times floor rate, with independent pay
   const result = floorAccrual(
     [row, { ...row, level: 1, concrete: 20 }],
     { project_id, level: 0, concrete_rate: 0, rebar_rate: 0, labour_rate: 150, brigade: "А" },
-    [{ id: "1", project_id, level: 0, amount: 200, payment_date: "2026-12-11", note: "" }],
+    [
+      {
+        id: "1",
+        project_id,
+        level: 0,
+        amount: 200,
+        payment_date: "2026-12-11",
+        note: "",
+        post_to_cash: false,
+        expense_id: null,
+        cash_operation_id: null,
+      },
+    ],
     0,
   );
   assert.deepEqual(result, { accrued: 600, paid: 200, balance: 400 });
@@ -83,4 +99,10 @@ it("removing a 3D mark does not leave a stale completed status", () => {
 });
 it("PDF mark extraction keeps unique named marks for review", () => {
   assert.deepEqual(drawingLabels("КМ-1 КМ-1 ДЖ–2 Р-3"), ["КМ-1", "ДЖ-2", "Р-3"]);
+});
+
+it("rebar weight follows 0.006165 × d² kg per metre", () => {
+  // Ø12: 0.888 kg/m × 6 m × 100 bars = 532.7 kg
+  assert.equal(rebarTonnes([{ diameter: 12, length: 6, count: 100 }]), 0.533);
+  assert.equal(rebarTonnes([{ diameter: 0, length: 6, count: 100 }]), 0);
 });

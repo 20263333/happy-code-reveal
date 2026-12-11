@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select,
   SelectContent,
@@ -48,10 +49,12 @@ import {
   drawingLabels,
   elementInput,
   floorAccrual,
+  rebarTonnes,
   sumVolume,
   volumeReadiness,
   type ElementRecord,
   type RateRecord,
+  type RebarLine,
   type DeliveryRecord,
 } from "@/lib/construction-detail";
 import type { ConstructionDetailData } from "@/lib/construction-detail-data";
@@ -446,6 +449,7 @@ export function BlockDetailTools({
                               "Материал",
                               "Количество",
                               "Поставщик",
+                              "Склад",
                               "Действия",
                             ].map((h) => (
                               <th key={h} className={td}>
@@ -472,6 +476,9 @@ export function BlockDetailTools({
                                 )}
                               </td>
                               <td className={td}>{row.supplier || "—"}</td>
+                              <td className={td} data-testid="delivery-posted">
+                                {row.warehouse_receipt_id ? tr("Проведено") : "—"}
+                              </td>
                               <td className={`${td} whitespace-nowrap`}>
                                 {canEdit && (row.level == null || !locked(row.level)) && (
                                   <>
@@ -648,6 +655,11 @@ export function BlockDetailTools({
                           <span>{formatDate(row.payment_date)}</span>
                           <span>{name(row.level)}</span>
                           <strong>{formatMoney(row.amount)}</strong>
+                          <span className="text-muted-foreground" data-testid="payout-posted">
+                            {row.expense_id
+                              ? tr(row.cash_operation_id ? "В расходах и кассе" : "В расходах")
+                              : tr("Только журнал")}
+                          </span>
                           <span className="min-w-0 flex-1 break-words">{row.note}</span>
                           {canEdit && !locked(row.level) && (
                             <Button
@@ -719,6 +731,7 @@ export function BlockDetailTools({
               key={delivery?.id ?? "new"}
               row={delivery}
               level={level}
+              rates={data?.rates ?? null}
               options={floorOptions}
               busy={busy}
               onSave={(row) =>
@@ -854,6 +867,7 @@ function ElementForm({
         />
         <Field label={tr("Бетон, м³")} value={concrete} type="number" onChange={setConcrete} />
         <Field label={tr("Арматура, т")} value={rebar} type="number" onChange={setRebar} />
+        <RebarCalc onUse={(tonnes) => setRebar(String(tonnes))} />
         <div role="group" aria-label={tr("Статус")} className="flex flex-wrap gap-1 sm:col-span-2">
           {(["ahead", "work", "done"] as const).map((status) => (
             <Button
@@ -879,6 +893,61 @@ function ElementForm({
       </fieldset>
       <Submit disabled={disabled} />
     </form>
+  );
+}
+function RebarCalc({ onUse }: { onUse: (tonnes: number) => void }) {
+  const { tr } = useT();
+  const [lines, setLines] = useState<RebarLine[]>([]);
+  const [d, setD] = useState("12"),
+    [len, setLen] = useState(""),
+    [count, setCount] = useState("");
+  const total = rebarTonnes(lines);
+  return (
+    <details className="rounded-md border border-border p-3 text-sm sm:col-span-2">
+      <summary className="cursor-pointer font-medium">{tr("Расчёт арматуры по стержням")}</summary>
+      <div className="mt-3 grid grid-cols-3 gap-2">
+        <Field label={tr("Диаметр, мм")} value={d} type="number" onChange={setD} />
+        <Field label={tr("Длина, м")} value={len} type="number" onChange={setLen} />
+        <Field label={tr("Штук")} value={count} type="number" onChange={setCount} />
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => {
+            const line = { diameter: Number(d), length: Number(len), count: Number(count) };
+            if (!(line.diameter > 0 && line.length > 0 && line.count > 0)) return;
+            setLines([...lines, line]);
+            setLen("");
+            setCount("");
+          }}
+        >
+          <Plus className="mr-2 h-4 w-4" />
+          {tr("Добавить стержни")}
+        </Button>
+        {lines.length > 0 && (
+          <>
+            <Button type="button" size="sm" variant="ghost" onClick={() => setLines([])}>
+              {tr("Очистить")}
+            </Button>
+            <Button type="button" size="sm" onClick={() => onUse(total)}>
+              {tr("Подставить")}: {volume(total, "т")}
+            </Button>
+          </>
+        )}
+      </div>
+      {lines.length > 0 && (
+        <ul className="mt-2 space-y-1 text-muted-foreground" data-testid="rebar-lines">
+          {lines.map((line, i) => (
+            <li key={i}>
+              Ø{line.diameter} × {volume(line.length, "м")} × {line.count} ={" "}
+              {volume(rebarTonnes([line]), "т")}
+            </li>
+          ))}
+        </ul>
+      )}
+    </details>
   );
 }
 function LevelForm({
@@ -921,12 +990,14 @@ function LevelForm({
 function DeliveryForm({
   row,
   level,
+  rates,
   options,
   busy,
   onSave,
 }: {
   row: DeliveryRecord | null;
   level: number;
+  rates: RateRecord[] | null;
   options: { value: string; label: string }[];
   busy: boolean;
   onSave: (row: {
@@ -937,6 +1008,8 @@ function DeliveryForm({
     document: string;
     supplier: string;
     note: string;
+    unit_price: number;
+    post_to_warehouse: boolean;
   }) => void;
 }) {
   const { tr } = useT();
@@ -949,6 +1022,12 @@ function DeliveryForm({
     [document, setDocument] = useState(row?.document ?? ""),
     [supplier, setSupplier] = useState(row?.supplier ?? ""),
     [note, setNote] = useState(row?.note ?? "");
+  const [price, setPrice] = useState(row ? String(row.unit_price) : ""),
+    [post, setPost] = useState(row ? row.post_to_warehouse : true);
+  const listed = rates?.find((r) => String(r.level) === floor);
+  const suggested = listed
+    ? Number(material === "rebar" ? listed.rebar_rate : listed.concrete_rate)
+    : 0;
   return (
     <form
       className="grid gap-3"
@@ -964,6 +1043,8 @@ function DeliveryForm({
           document,
           supplier,
           note,
+          unit_price: price.trim() ? Number(price) : suggested,
+          post_to_warehouse: post,
         });
       }}
     >
@@ -987,6 +1068,21 @@ function DeliveryForm({
       <Field label={tr("Накладная")} value={document} onChange={setDocument} />
       <Field label={tr("Поставщик")} value={supplier} onChange={setSupplier} />
       <Field label={tr("Примечание")} value={note} onChange={setNote} />
+      <Field
+        label={`${tr("Цена за единицу")}${suggested && !price.trim() ? ` (${tr("по расценке")}: ${suggested})` : ""}`}
+        value={price}
+        onChange={setPrice}
+        type="number"
+      />
+      <Label className="flex items-start gap-2 text-sm font-normal">
+        <Checkbox checked={post} onCheckedChange={(v) => setPost(v === true)} />
+        <span>
+          {tr("Провести через склад")}
+          <span className="block text-muted-foreground">
+            {tr("Приход на склад и выдача на этот блок запишутся сами, второй раз вносить не нужно")}
+          </span>
+        </span>
+      </Label>
       <Submit disabled={busy} />
     </form>
   );
@@ -1049,24 +1145,39 @@ function PayoutForm({
   onSave,
 }: {
   busy: boolean;
-  onSave: (row: { amount: number; payment_date: string; note: string }) => void;
+  onSave: (row: {
+    amount: number;
+    payment_date: string;
+    note: string;
+    post_to_cash: boolean;
+  }) => void;
 }) {
   const { tr } = useT();
   const [amount, setAmount] = useState(""),
     [date, setDate] = useState(today()),
-    [note, setNote] = useState("");
+    [note, setNote] = useState(""),
+    [post, setPost] = useState(true);
   return (
     <form
       className="grid gap-3"
       onSubmit={(e) => {
         e.preventDefault();
         if (Number(amount) <= 0) return toast.error(tr("Проверьте данные"));
-        onSave({ amount: Number(amount), payment_date: date, note });
+        onSave({ amount: Number(amount), payment_date: date, note, post_to_cash: post });
       }}
     >
       <Field label={tr("Сумма")} value={amount} onChange={setAmount} type="number" required />
       <Field label={tr("Дата")} value={date} onChange={setDate} type="date" required />
       <Field label={tr("Примечание")} value={note} onChange={setNote} />
+      <Label className="flex items-start gap-2 text-sm font-normal">
+        <Checkbox checked={post} onCheckedChange={(v) => setPost(v === true)} />
+        <span>
+          {tr("Провести через расходы и кассу")}
+          <span className="block text-muted-foreground">
+            {tr("Один расход блока и одна операция кассы; в расходы второй раз вносить не нужно")}
+          </span>
+        </span>
+      </Label>
       <Submit disabled={busy} />
     </form>
   );

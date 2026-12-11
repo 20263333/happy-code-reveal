@@ -127,6 +127,27 @@
       "when": 1796960283793,
       "tag": "0017_construction_lock_preserve_project_lifecycle",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796997773783,
+      "tag": "0018_construction_accounting_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796998386550,
+      "tag": "0019_construction_delivery_unpost_order",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796998483386,
+      "tag": "0020_warehouse_receipt_reverse_after_delete",
+      "breakpoints": true
     }
   ]
 }

@@ -72,9 +72,8 @@ export function floorStates(floors: number, progress: number | null): { built: n
   return { built, active: share > 0 && built < floors ? built : null };
 }
 
-/** Procedural frame of every block: slabs, columns and core walls per real floor, split into built, in-work and future parts. */
-export function buildScene(blocks: Block3D[]): Scene3D {
-  const scene: Scene3D = { solidSlabs: [], solidFrame: [], ghostSlabs: [], ghostFrame: [], formwork: [], pads: [], labels: [], spanX: 0, spanZ: 0, height: 0, shapes: [], plates: [], earth: [], plots: [], pits: [], pitBottoms: [], centres: [], walls: [], wallWork: [], wallAhead: [], basementWalls: [], wallsDone: 0, wallsTotal: 0, frameParts: [], frameDone: 0 };
+/** Size of every block and its place on the site before the site is centred; shared by the picture and the distance check so both read the same positions. */
+function place(blocks: Block3D[]) {
   const sized = blocks.map(block => {
     const perFloor = block.floors > 0 && block.units > 0 ? Math.ceil(block.units / block.floors) : 6;
     const bays = Math.max(3, Math.min(9, Math.ceil(perFloor / 2) + 1));
@@ -86,13 +85,41 @@ export function buildScene(blocks: Block3D[]): Scene3D {
   const rows = Math.ceil(sized.length / cols);
   const cellX = Math.max(BAY * 3, ...sized.map(item => item.width)) + GAP;
   const cellZ = Math.max(DEPTH, ...sized.map(item => item.depth)) + GAP + 3;
-  const plotW = cellX - BLOCK_PLOT_GAP, plotD = cellZ - BLOCK_PLOT_GAP;
   // Saved offsets move one whole block, its pit, walls and labels together; recentring keeps the whole site in view.
   const placed = sized.map((item, index) => ({
     ...item,
     x: ((index % cols) - (cols - 1) / 2) * cellX + (item.block.position?.x ?? 0),
     z: (Math.floor(index / cols) - (rows - 1) / 2) * cellZ + (item.block.position?.z ?? 0),
   }));
+  return { placed, cellX, cellZ };
+}
+/** One building on the site: centre and overall size on plan, in metres. */
+export type BlockPlace = { id: string; name: string; x: number; z: number; width: number; depth: number };
+export function siteLayout(blocks: Block3D[]): BlockPlace[] {
+  return place(blocks).placed.map(item => ({ id: item.block.id, name: item.block.name, x: item.x, z: item.z, width: item.width, depth: item.depth }));
+}
+/** Clear distance between two buildings by their overall size on plan (not their ground plates): 0 when they touch, negative by how deep they run into each other. */
+export function buildingGap(a: BlockPlace, b: BlockPlace): number {
+  const dx = Math.abs(a.x - b.x) - (a.width + b.width) / 2, dz = Math.abs(a.z - b.z) - (a.depth + b.depth) / 2;
+  const gap = dx <= 0 && dz <= 0 ? Math.max(dx, dz) : Math.hypot(Math.max(dx, 0), Math.max(dz, 0));
+  return Math.round(gap * 100) / 100;
+}
+/** The closest other building to the given one, or null when it stands alone. */
+export function nearestBuilding(places: BlockPlace[], id: string): { name: string; gap: number } | null {
+  const own = places.find(item => item.id === id);
+  if (!own) return null;
+  return places.reduce<{ name: string; gap: number } | null>((best, other) => {
+    if (other.id === id) return best;
+    const gap = buildingGap(own, other);
+    return !best || gap < best.gap ? { name: other.name, gap } : best;
+  }, null);
+}
+
+/** Procedural frame of every block: slabs, columns and core walls per real floor, split into built, in-work and future parts. */
+export function buildScene(blocks: Block3D[]): Scene3D {
+  const scene: Scene3D = { solidSlabs: [], solidFrame: [], ghostSlabs: [], ghostFrame: [], formwork: [], pads: [], labels: [], spanX: 0, spanZ: 0, height: 0, shapes: [], plates: [], earth: [], plots: [], pits: [], pitBottoms: [], centres: [], walls: [], wallWork: [], wallAhead: [], basementWalls: [], wallsDone: 0, wallsTotal: 0, frameParts: [], frameDone: 0 };
+  const { placed, cellX, cellZ } = place(blocks);
+  const plotW = cellX - BLOCK_PLOT_GAP, plotD = cellZ - BLOCK_PLOT_GAP;
   const minX = placed.length ? Math.min(...placed.map(item => item.x - cellX / 2)) : -cellX / 2;
   const maxX = placed.length ? Math.max(...placed.map(item => item.x + cellX / 2)) : cellX / 2;
   const minZ = placed.length ? Math.min(...placed.map(item => item.z - cellZ / 2)) : 0;

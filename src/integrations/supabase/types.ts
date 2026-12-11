@@ -1351,9 +1351,13 @@ export type Database = {
           level: number | null
           material: string
           note: string
+          post_to_warehouse: boolean
           project_id: string
           quantity: number
           supplier: string
+          unit_price: number
+          warehouse_issue_id: string | null
+          warehouse_receipt_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -1364,9 +1368,13 @@ export type Database = {
           level?: number | null
           material: string
           note?: string
+          post_to_warehouse?: boolean
           project_id: string
           quantity: number
           supplier?: string
+          unit_price?: number
+          warehouse_issue_id?: string | null
+          warehouse_receipt_id?: string | null
         }
         Update: {
           created_at?: string
@@ -1376,9 +1384,13 @@ export type Database = {
           level?: number | null
           material?: string
           note?: string
+          post_to_warehouse?: boolean
           project_id?: string
           quantity?: number
           supplier?: string
+          unit_price?: number
+          warehouse_issue_id?: string | null
+          warehouse_receipt_id?: string | null
         }
         Relationships: [
           {
@@ -1474,30 +1486,39 @@ export type Database = {
       construction_payouts: {
         Row: {
           amount: number
+          cash_operation_id: string | null
           created_at: string
+          expense_id: string | null
           id: string
           level: number
           note: string
           payment_date: string
+          post_to_cash: boolean
           project_id: string
         }
         ComputedFields: never
         Insert: {
           amount: number
+          cash_operation_id?: string | null
           created_at?: string
+          expense_id?: string | null
           id?: string
           level: number
           note?: string
           payment_date?: string
+          post_to_cash?: boolean
           project_id: string
         }
         Update: {
           amount?: number
+          cash_operation_id?: string | null
           created_at?: string
+          expense_id?: string | null
           id?: string
           level?: number
           note?: string
           payment_date?: string
+          post_to_cash?: boolean
           project_id?: string
         }
         Relationships: [
@@ -2420,6 +2441,7 @@ export type Database = {
           id: string
           invoice_file: string | null
           project_id: string | null
+          stage_id: string | null
           worker_id: string | null
         }
         ComputedFields: never
@@ -2437,6 +2459,7 @@ export type Database = {
           id?: string
           invoice_file?: string | null
           project_id?: string | null
+          stage_id?: string | null
           worker_id?: string | null
         }
         Update: {
@@ -2453,6 +2476,7 @@ export type Database = {
           id?: string
           invoice_file?: string | null
           project_id?: string | null
+          stage_id?: string | null
           worker_id?: string | null
         }
         Relationships: [
@@ -2468,6 +2492,13 @@ export type Database = {
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expenses_stage_id_fkey"
+            columns: ["stage_id"]
+            isOneToOne: false
+            referencedRelation: "project_stages"
             referencedColumns: ["id"]
           },
           {
@@ -3657,6 +3688,7 @@ export type Database = {
         Row: {
           alert_days: number | null
           assignee_id: string | null
+          budget: number | null
           company_id: string
           created_at: string
           created_by: string | null
@@ -3678,6 +3710,7 @@ export type Database = {
         Insert: {
           alert_days?: number | null
           assignee_id?: string | null
+          budget?: number | null
           company_id: string
           created_at?: string
           created_by?: string | null
@@ -3698,6 +3731,7 @@ export type Database = {
         Update: {
           alert_days?: number | null
           assignee_id?: string | null
+          budget?: number | null
           company_id?: string
           created_at?: string
           created_by?: string | null

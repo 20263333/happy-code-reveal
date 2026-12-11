@@ -1,6 +1,6 @@
 import { it } from 'node:test';
 import assert from 'node:assert/strict';
-import { blockMoney, floorElements, floorShare } from './block-card';
+import { blockMoney, floorElements, floorShare, stageMoney } from './block-card';
 
 const block = { id: 'b', name: 'A', floors: 3, units: 0, progress: 0 };
 
@@ -37,4 +37,14 @@ it('splits block money into materials and labour, by floor, and counts what brig
   assert.equal(money.floors.get(null), 300);
   assert.deepEqual(money.categories[0], { category: 'concrete', amount: 1200 });
   assert.equal(money.debt, 150);
+});
+
+it('stage money: plan minus spending of that stage; spending without a stage is never spread over stages', () => {
+  const result = stageMoney(
+    [{ id: 's1', name: 'Монолит', progress: 40 }, { id: 's2', name: 'Кладка', progress: 0 }],
+    [{ id: 's1', budget: 1000 }, { id: 's2', budget: null }],
+    [{ stage_id: 's1', amount: 300 }, { stage_id: 's1', amount: 900 }, { stage_id: null, amount: 50 }, { stage_id: 'gone', amount: 5 }],
+  );
+  assert.deepEqual(result.rows.map(row => [row.plan, row.spent, row.left]), [[1000, 1200, -200], [null, 0, null]]);
+  assert.equal(result.unassigned, 55);
 });

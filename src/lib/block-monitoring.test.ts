@@ -5,7 +5,7 @@ import type { Database } from '@/integrations/supabase/types';
 import { loadBlockMonitoring } from './block-monitoring.server';
 import { frameStages, monthRange, stagesAt, weightedProgress, monthlyCashflow, mapLimited, scheduleRemaining, isOverdue, periodRanges, percentChange } from './block-monitoring';
 import type { DashboardStats } from './dashboard.functions';
-import { BLOCK_PLOT_GAP, buildScene, floorStates, pitQuads, plateEdges, preferredPit, WALL_COLORS } from './monitoring-3d-model';
+import { BLOCK_PLOT_GAP, buildingGap, nearestBuilding, siteLayout, buildScene, floorStates, pitQuads, plateEdges, preferredPit, WALL_COLORS } from './monitoring-3d-model';
 import { cleanBlockPosition, cleanFootprint, cleanFootprintDocument, footprintMetres } from './footprint';
 const stats: DashboardStats = { projects: 0, customers: 1, apartmentsTotal: 10, sold: 2, available: 8, revenue: 1000, paymentsSum: 400, expensesSum: 150, totalDebt: 600, warehouse: 0, workers: 0, payingCustomers: 1, payFull: 0, payInst: 1 };
 const company = '00000000-0000-0000-0000-000000000001';
@@ -491,4 +491,19 @@ test('the frame of a block is reported floor by floor for the block card', async
  assert.equal(floors[3]!.done, 0);
  const marked = frameByFloor({ id: 'a', name: 'A', floors: 4, units: 16, progress: 50, marks: { '3:p': '2026-12-11' } });
  assert.deepEqual(marked.map(floor => floor.done), [0, 0, 0, 1], 'by hand only the marked plate of the top floor counts');
+});
+
+test('distance between buildings: clear gap, touching is 0, overlap is negative, and saved X moves it', () => {
+  const box = (id: string, x: number, z: number) => ({ id, name: id, x, z, width: 10, depth: 6 });
+  assert.equal(buildingGap(box('a', 0, 0), box('b', 14, 0)), 4);
+  assert.equal(buildingGap(box('a', 0, 0), box('b', 10, 0)), 0);
+  assert.equal(buildingGap(box('a', 0, 0), box('b', 8, 0)), -2);
+  assert.equal(buildingGap(box('a', 0, 0), box('b', 13, 10)), 5);
+  const block = (id: string, x = 0) => ({ id, name: id, floors: 4, units: 16, progress: null, position: { x, z: 0 } });
+  const auto = nearestBuilding(siteLayout([block('a'), block('b')]), 'a');
+  const moved = nearestBuilding(siteLayout([block('a', 3), block('b')]), 'a');
+  assert.ok(auto && moved);
+  assert.equal(auto.name, 'b');
+  assert.equal(Math.round((auto.gap - moved.gap) * 100) / 100, 3);
+  assert.equal(nearestBuilding(siteLayout([block('a')]), 'a'), null);
 });
