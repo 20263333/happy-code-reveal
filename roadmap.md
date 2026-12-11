@@ -1,6 +1,7 @@
 # Roadmap
 
 ## Block card (SuControl «Ход строительства» → block)
+- [x] Fixed the block overview card hit area: clicking its body now opens /construction/$id, while floor disclosure and stage editing remain independent. Signed-in temporary-owner checks passed at 1064px and 390px, including keyboard opening and loaded block content; 17 existing tests pass. Test company, block and tariff removed.
 - [x] SuControl block page walked read-only with the test account: header totals, Работа / Материал / Оплата tabs, stage chips, level buttons with per-level percent, per-element status with rebar/concrete volumes, materials-and-rates tables, photo report per element, readiness reconciliation (plan vs delivery notes), brigade accruals per floor with rate per m³, payouts, object passport, element register from drawings, material acceptance journal, gallery by floor.
 - [x] First delivery: /construction/$id opened from the block card — totals, three tabs, stage chips, floor buttons coloured by readiness, every column / stiffening wall / plate / wall of a floor as a clickable element (owner marks, «mark all»), stage history and photos, expenses by category and by floor, block materials, worker payments, block 3D. Three new tests; signed-in desktop/phone check with temporary records (removed) passed, including mark → reload → unmark.
 - [x] Fixed on the way: a mark saved on the construction page or the block card looked lost after an immediate reload, because loaded data is kept for a minute.

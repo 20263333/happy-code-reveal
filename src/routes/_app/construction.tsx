@@ -96,7 +96,7 @@ function ConstructionPage() {
     const floors = model ? frameByFloor(model) : [];
     if (!floors.length) return null;
     const ready = floors.filter(floor => floor.total > 0 && floor.done === floor.total).length;
-    return <details className="mt-1 rounded-md bg-muted/40 px-2 py-1" data-testid="frame-floors">
+    return <details className="relative z-20 mt-1 rounded-md bg-muted/40 px-2 py-1" data-testid="frame-floors">
       <summary className="cursor-pointer select-none text-[11px] leading-4 text-muted-foreground">{tr('По этажам')}: <strong className="tabular-nums text-foreground">{ready} / {floors.length}</strong></summary>
       <ul className="mt-1 space-y-0.5">{floors.map((floor, i) => {
         const share = floor.total ? floor.done / floor.total * 100 : 0;
@@ -137,9 +137,9 @@ function ConstructionPage() {
       <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,300px),1fr))] items-start gap-3">{visible.map(p => {
         const list: StageRow[] = stagesOf(p.id);
         const status = blockStatus(list);
-        return <article key={p.id} className="flex w-full min-w-0 max-w-[340px] flex-col rounded-lg border border-border bg-card p-3">
+        return <article key={p.id} className="relative isolate flex w-full min-w-0 max-w-[340px] flex-col rounded-lg border border-border bg-card p-3">
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
-            <h2 className="break-words text-sm font-bold"><Link to="/construction/$id" params={{ id: p.id }} className="hover:underline">{p.name}</Link></h2>
+            <h2 className="break-words text-sm font-bold"><Link to="/construction/$id" params={{ id: p.id }} className="hover:underline after:absolute after:inset-0 after:z-10 after:cursor-pointer after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-offset-2">{p.name}</Link></h2>
             <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-medium ${status === 'progress' ? 'border-warning/50 bg-warning/15 text-warning-foreground' : status === 'done' ? 'border-success/50 bg-success/15 text-success' : 'border-border bg-muted text-muted-foreground'}`}>
               <span className={`h-1.5 w-1.5 rounded-full ${status === 'progress' ? 'bg-warning' : status === 'done' ? 'bg-success' : 'bg-muted-foreground'}`} />{tr(status === 'progress' ? 'В процессе' : status === 'done' ? 'Завершено' : 'Не начато')}
             </span>
@@ -166,10 +166,10 @@ function ConstructionPage() {
             </div>
           </div>
           <div className="mt-auto grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 pt-2">
-            <Link to="/construction/$id" params={{ id: p.id }} aria-label={`${tr('Открыть объект')} «${p.name}»`} className="min-w-0 break-words font-display text-base font-extrabold tracking-tight text-primary hover:underline">
+            <Link to="/construction/$id" params={{ id: p.id }} aria-label={`${tr('Открыть объект')} «${p.name}»`} className="relative z-20 min-w-0 break-words font-display text-base font-extrabold tracking-tight text-primary hover:underline">
               {withMoney ? <>{tr('Итог')} {money ? formatMoney(spent.get(p.id) ?? 0) : '—'}</> : tr('Открыть объект')}
             </Link>
-            <Button size="sm" variant="ghost" className="h-7 px-1.5 text-[11px]" onClick={() => setSelected(p)}><HardHat className="mr-1.5 h-3.5 w-3.5" />{tr('Изменить этапы')}</Button>
+            <Button size="sm" variant="ghost" className="relative z-20 h-7 px-1.5 text-[11px]" onClick={() => setSelected(p)}><HardHat className="mr-1.5 h-3.5 w-3.5" />{tr('Изменить этапы')}</Button>
           </div>
         </article>;
       })}</div>
