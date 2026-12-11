@@ -2,9 +2,14 @@
 export type PlanPoint = [number, number];
 export type PlanWall = { a: PlanPoint; b: PlanPoint; exterior: boolean };
 export type MetreWall = { a: PlanPoint; b: PlanPoint; exterior: boolean };
+/** Independent offset of one block on the 3D site, in metres from its automatic grid place. */
+export type BlockPosition = { x: number; z: number };
 /** Building outline and, when recognised, each individual wall on the plan. */
-export type Footprint = { points: PlanPoint[]; aspect: number; walls?: PlanWall[] };
+export type Footprint = { points: PlanPoint[]; aspect: number; walls?: PlanWall[]; position?: BlockPosition };
+/** A block without an uploaded outline can still have its own saved place on the site. */
+export type FootprintDocument = Footprint | { position: BlockPosition };
 
+export const MAX_BLOCK_OFFSET = 500;
 const MAX_POINTS = 60;
 export const MAX_FOOTPRINT_WALLS = 260;
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
@@ -51,6 +56,17 @@ function cleanWalls(raw: unknown, aspect: number): PlanWall[] {
   return walls;
 }
 
+/** Reads a saved block offset from either a full scheme or a placement-only document. */
+export function cleanBlockPosition(raw: unknown): BlockPosition | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const value = (raw as { position?: unknown }).position;
+  if (!value || typeof value !== 'object') return null;
+  const source = value as { x?: unknown; z?: unknown };
+  const x = Number(source.x), z = Number(source.z);
+  if (!Number.isFinite(x) || !Number.isFinite(z)) return null;
+  return { x: clamp(x, -MAX_BLOCK_OFFSET, MAX_BLOCK_OFFSET), z: clamp(z, -MAX_BLOCK_OFFSET, MAX_BLOCK_OFFSET) };
+}
+
 /** Keeps a usable outline and any individual wall segments inside the same image coordinate system. */
 export function cleanFootprint(raw: unknown): Footprint | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -71,7 +87,15 @@ export function cleanFootprint(raw: unknown): Footprint | null {
   if (points.length < 3 || points.length > MAX_POINTS) return null;
   // Smaller than half a percent of the picture is a stray mark, not a building.
   if (area(points, aspect) < 0.005 * aspect) return null;
-  return { points, aspect, ...(Array.isArray(source.walls) ? { walls: cleanWalls(source.walls, aspect) } : {}) };
+  const position = cleanBlockPosition(raw);
+  return { points, aspect, ...(Array.isArray(source.walls) ? { walls: cleanWalls(source.walls, aspect) } : {}), ...(position ? { position } : {}) };
+}
+
+/** Validates what is stored in projects.footprint: a full scheme or only the block's independent site position. */
+export function cleanFootprintDocument(raw: unknown): FootprintDocument | null {
+  if (raw && typeof raw === 'object' && Array.isArray((raw as { points?: unknown }).points) && ((raw as { points: unknown[] }).points.length)) return cleanFootprint(raw);
+  const position = cleanBlockPosition(raw);
+  return position ? { position } : null;
 }
 
 /** The plan in metres around its own centre, scaled so its longer side equals longSide; x runs right, z towards the viewer. */

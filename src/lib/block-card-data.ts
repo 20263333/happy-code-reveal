@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { pages, soft } from './construction-repayment-data';
 import type { StageRow } from './construction-repayment';
-import { cleanFootprint } from './footprint';
+import { cleanBlockPosition, cleanFootprint } from './footprint';
 import { cleanWallMarks } from './wall-marks';
 import type { CardExpense } from './block-card';
 
@@ -19,11 +19,11 @@ export function useBlockCard(blockId: string, companyId: string | null, withMone
     if (found.error) throw found.error;
     if (!found.data) return null;
     const stages = await pages<StageRow>((from, to) => supabase.from('project_stages').select('id, project_id, name, progress, weight, status, start_date, end_date, sort_order').eq('project_id', blockId).order('sort_order').order('id').range(from, to));
-    const [floors, units, updates, outline, marks] = await Promise.all([
+    const [floors, units, updates, scheme, marks] = await Promise.all([
       soft('floors', () => pages<CardFloor>((from, to) => supabase.from('floors').select('id, floor_number').eq('project_id', blockId).order('floor_number').order('id').range(from, to))),
       soft('apartments', async () => { const { count, error } = await supabase.from('apartments').select('id', { count: 'exact', head: true }).eq('project_id', blockId); if (error) throw error; return count ?? 0; }),
       soft('stage history', () => pages<CardUpdate>((from, to) => supabase.from('stage_updates').select('id, stage_id, progress, note, created_at').eq('project_id', blockId).order('id').range(from, to))),
-      soft('outline', async () => { const { data, error } = await supabase.from('projects').select('id, footprint').eq('id', blockId).maybeSingle(); if (error) throw error; return cleanFootprint(data?.footprint); }),
+      soft('outline', async () => { const { data, error } = await supabase.from('projects').select('id, footprint').eq('id', blockId).maybeSingle(); if (error) throw error; return { outline: cleanFootprint(data?.footprint), position: cleanBlockPosition(data?.footprint) }; }),
       soft('wall marks', async () => { const { data, error } = await supabase.from('projects').select('id, wall_marks').eq('id', blockId).maybeSingle(); if (error) throw error; return cleanWallMarks(data?.wall_marks) ?? {}; }),
     ]);
     const [expenses, materials, wages] = !withMoney ? [null, null, null] : await Promise.all([
@@ -38,7 +38,7 @@ export function useBlockCard(blockId: string, companyId: string | null, withMone
         return rows.map(row => ({ ...row, worker: names.get(row.worker_id) ?? null }));
       }),
     ]);
-    return { block: found.data, stages, floors, units, updates: updates?.sort((a, b) => b.created_at.localeCompare(a.created_at)) ?? null, outline, marks, expenses, materials, wages };
+    return { block: found.data, stages, floors, units, updates: updates?.sort((a, b) => b.created_at.localeCompare(a.created_at)) ?? null, outline: scheme?.outline ?? null, position: scheme?.position ?? null, marks, expenses, materials, wages };
   }});
 }
 

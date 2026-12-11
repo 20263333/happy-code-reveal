@@ -159,6 +159,7 @@ function BlockCardPage() {
       floors: data.floors.length,
       units: 0,
       outline: data.outline ?? null,
+      position: data.position ?? null,
       progress: weightedProgress(frameStages(list)),
       pit: stageShare(list, PIT_STAGES),
       walls: stageShare(list, WALL_STAGES),

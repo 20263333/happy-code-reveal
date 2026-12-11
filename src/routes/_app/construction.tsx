@@ -88,7 +88,7 @@ function ConstructionPage() {
   } : undefined;
   const models = floors ? visible.map(p => {
     const list = stagesOf(p.id).map(s => ({ id: s.id, project_id: s.project_id, name: s.name, progress: s.progress, weight: Number(s.weight ?? 1), updated_at: '' }));
-    return { id: p.id, name: p.name, floors: floors[p.id] ?? 0, units: 0, outline: site.data?.outlines?.[p.id] ?? null, progress: weightedProgress(frameStages(list)), pit: stageShare(list, PIT_STAGES), walls: stageShare(list, WALL_STAGES), marks: marked[p.id] ?? savedMarks?.[p.id] ?? null };
+    return { id: p.id, name: p.name, floors: floors[p.id] ?? 0, units: 0, outline: site.data?.outlines?.[p.id] ?? null, position: site.data?.placements?.[p.id] ?? null, progress: weightedProgress(frameStages(list)), pit: stageShare(list, PIT_STAGES), walls: stageShare(list, WALL_STAGES), marks: marked[p.id] ?? savedMarks?.[p.id] ?? null };
   }) : null;
   // The poured frame floor by floor, from the same model the picture is drawn from.
   const frameFloors = (id: string) => {

@@ -1,5 +1,9 @@
 # Roadmap
 
+## Separate touching 3D blocks
+- [x] Reproduced exactly 0 m between neighbouring ground plates; separated ground and plot areas by 4 m in both grid directions. Added owner-only saved X/Z placement per block, including blocks without an uploaded scheme, shared by monitoring, construction and the block card. Fifty-eight tests pass; signed-in save → reload read-back (A=-12/5, B=0/0), desktop/phone screenshots and database read-back passed with no page/console errors or phone overflow. Temporary company, blocks, floors, profile, role and tariff were removed and read back as zero.
+- [ ] Deploy separated blocks and placement controls on VPS — awaiting the owner's server update.
+
 ## Button audit — construction, block card and monitoring
 - [x] Audited construction overview, block navigation, stage/task create/edit/progress/delete and photo upload/delete; block tabs/stages/floors/groups, element quantities/status/read-back/photo, register, delivery CRUD, level lock/unlock, rates and floor payout (600 accrued / 200 paid / 400 balance); monitoring periods/filter/refresh/KPI links/charts/timeline/3D; scheme upload/editor/save/reopen/remove. Temporary owner/company/projects/tariff removed. No page errors. PDF extraction and actual 3D mark picking / mark-all were source-reviewed, not exercised in this audit.
 - [x] No button failure requiring app changes was reproduced: initial failed assertions were loading waits or incomplete-volume expectations; rerun confirmed filters, locks and full-volume pay. Finance was exercised in construction journals, not new sales/receipts in monitoring.

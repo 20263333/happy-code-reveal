@@ -2,7 +2,7 @@ import { generateChatCompletion, GatewayError } from '@lovable.dev/ai-gateway';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database, Json } from '@/integrations/supabase/types';
 import { AiServiceError, gatewayFailure, providerFailure } from './ai-service-errors.server';
-import { cleanFootprint, type Footprint } from './footprint';
+import { cleanFootprint, type Footprint, type FootprintDocument } from './footprint';
 import { resolveOcrProvider } from './passport-ocr.server';
 
 const PROMPT = [
@@ -83,7 +83,7 @@ export async function recogniseFootprint(image: string, aspect: number): Promise
   return null;
 }
 
-export async function storeFootprint(client: SupabaseClient<Database>, companyId: string, projectId: string, footprint: Footprint | null): Promise<void> {
+export async function storeFootprint(client: SupabaseClient<Database>, companyId: string, projectId: string, footprint: FootprintDocument | null): Promise<void> {
   const saved = await client.from('projects').update({ footprint: footprint as unknown as Json }).eq('id', projectId).eq('company_id', companyId).select('id');
   if (saved.error || !saved.data?.length) throw new Error('Схема сабт нашуд');
 }

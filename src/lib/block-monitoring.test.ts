@@ -5,8 +5,8 @@ import type { Database } from '@/integrations/supabase/types';
 import { loadBlockMonitoring } from './block-monitoring.server';
 import { frameStages, monthRange, stagesAt, weightedProgress, monthlyCashflow, mapLimited, scheduleRemaining, isOverdue, periodRanges, percentChange } from './block-monitoring';
 import type { DashboardStats } from './dashboard.functions';
-import { buildScene, floorStates, pitQuads, plateEdges, preferredPit, WALL_COLORS } from './monitoring-3d-model';
-import { cleanFootprint, footprintMetres } from './footprint';
+import { BLOCK_PLOT_GAP, buildScene, floorStates, pitQuads, plateEdges, preferredPit, WALL_COLORS } from './monitoring-3d-model';
+import { cleanBlockPosition, cleanFootprint, cleanFootprintDocument, footprintMetres } from './footprint';
 const stats: DashboardStats = { projects: 0, customers: 1, apartmentsTotal: 10, sold: 2, available: 8, revenue: 1000, paymentsSum: 400, expensesSum: 150, totalDebt: 600, warehouse: 0, workers: 0, payingCustomers: 1, payFull: 0, payInst: 1 };
 const company = '00000000-0000-0000-0000-000000000001';
 function fixture(options: { noCompany?: boolean; failStats?: boolean; failStages?: boolean; failSales?: boolean; emptyDates?: boolean; outlines?: boolean } = {}) {
@@ -21,8 +21,8 @@ function fixture(options: { noCompany?: boolean; failStats?: boolean; failStages
    if (table === 'profiles') return Response.json(options.noCompany ? null : { company_id: company });
    if (table === 'companies') return Response.json(null);
    if (table === 'projects' && url.searchParams.get('select') === 'id,footprint') return Response.json(options.outlines ? [
-    { id: 'a', footprint: { points: [[0.1, 0.1], [0.9, 0.1], [0.5, 0.9]], aspect: 1 } },
-    { id: 'b', footprint: { points: 'broken' } },
+    { id: 'a', footprint: { points: [[0.1, 0.1], [0.9, 0.1], [0.5, 0.9]], aspect: 1, position: { x: 2, z: 3 } } },
+    { id: 'b', footprint: { position: { x: 6, z: -4 } } },
     { id: 'foreign', footprint: { points: [[0.1, 0.1], [0.9, 0.1], [0.5, 0.9]], aspect: 1 } },
    ] : [{ id: 'a', footprint: null }]);
    if (table === 'projects') return Response.json([
@@ -131,7 +131,7 @@ test('a failed money read leaves the 3D floors and history available', async () 
  const { client } = fixture({ failSales: true });
  const result = await loadBlockMonitoring(client, 'user', { year: 2026, today: '2026-12-06' });
  assert.equal(result.detail, null);
- assert.deepEqual(result.frame, { floors: { a: 2 }, updates: [], outlines: {}, marks: {} });
+ assert.deepEqual(result.frame, { floors: { a: 2 }, updates: [], outlines: {}, placements: {}, marks: {} });
 });
 test('a block without floors is still drawn as a named empty plot', () => {
  const scene = buildScene([{ id:'a', name:'A', floors:0, units:0, progress:null }]);
@@ -184,7 +184,7 @@ test('rows without a date are skipped instead of breaking the whole page', async
  const { client } = fixture({ emptyDates: true });
  const result = await loadBlockMonitoring(client, 'user', { year: 2026, today: '2026-12-06' });
  assert.equal(result.blocks.length, 2);
- assert.deepEqual(result.frame, { floors: { a: 2 }, updates: [], outlines: {}, marks: {} });
+ assert.deepEqual(result.frame, { floors: { a: 2 }, updates: [], outlines: {}, placements: {}, marks: {} });
  assert.deepEqual(result.detail?.receipts, [{ date: '2026-12-03', first: 300, repayment: 0 }, { date: '2026-12-04', first: 0, repayment: 70 }]);
 });
 test('a recognised outline is kept only when it is a real shape inside the picture', () => {
@@ -192,6 +192,49 @@ test('a recognised outline is kept only when it is a real shape inside the pictu
  assert.equal(cleanFootprint({ points: [[0.5, 0.5], [0.51, 0.5], [0.5, 0.51]], aspect: 1 }), null);
  assert.deepEqual(cleanFootprint({ points: [[-1, 0.2], [0.8, 0.2], [0.8, 0.2], [0.8, 3], [0.1, 0.8], 'x'], aspect: 2 }), { points: [[0, 0.2], [0.8, 0.2], [0.8, 1], [0.1, 0.8]], aspect: 2 });
 });
+test('each block keeps an independent valid position, even without an uploaded outline', () => {
+ const only = { position: { x: 12.5, z: -8 } };
+ assert.deepEqual(cleanBlockPosition(only), only.position);
+ assert.deepEqual(cleanFootprintDocument(only), only);
+ assert.equal(cleanFootprint(only), null);
+ const full = cleanFootprint({ points: [[0, 0], [1, 0], [1, 1], [0, 1]], aspect: 1, position: only.position });
+ assert.deepEqual(full?.position, only.position);
+ assert.deepEqual(cleanFootprintDocument({ points: [], position: { x: 999, z: -999 } }), { position: { x: 500, z: -500 } });
+ assert.equal(cleanFootprintDocument({ points: [[0, 0], [1, 0]], position: only.position }), null, 'a damaged outline is not silently replaced by placement only');
+});
+
+test('neighbouring ground plates have a visible gap in both grid directions', () => {
+ const block = (id: string, units = 48) => ({ id, name: id, floors: 12, units, progress: 50 });
+ const scene = buildScene([block('a'), block('b', 72)]);
+ const [a, b] = scene.plots;
+ assert.ok(a && b);
+ assert.equal(Math.abs(b[0] - a[0]) - (a[3] + b[3]) / 2, BLOCK_PLOT_GAP);
+ const left = scene.earth.filter(box => box[0] < 0), right = scene.earth.filter(box => box[0] > 0);
+ const earthGap = Math.min(...right.map(box => box[0] - box[3] / 2)) - Math.max(...left.map(box => box[0] + box[3] / 2));
+ assert.equal(earthGap, BLOCK_PLOT_GAP, 'the visible ground, not only its border, is separated');
+ const rows = buildScene([block('a'), block('b'), block('c')]);
+ const first = rows.plots[0], below = rows.plots[2];
+ assert.ok(first && below);
+ assert.equal(Math.abs(below[2] - first[2]) - (first[5] + below[5]) / 2, BLOCK_PLOT_GAP);
+});
+
+test('saved X/Z placement moves one whole block relative to its neighbours and stays in camera bounds', () => {
+ const a = { id: 'a', name: 'A', floors: 12, units: 48, progress: 50 };
+ const b = { id: 'b', name: 'B', floors: 12, units: 48, progress: 50 };
+ const before = buildScene([a, b]);
+ const after = buildScene([{ ...a, position: { x: -12, z: 5 } }, b]);
+ const dx = (scene: typeof before) => (scene.centres[1]?.[0] ?? 0) - (scene.centres[0]?.[0] ?? 0);
+ const dz = (scene: typeof before) => (scene.centres[1]?.[1] ?? 0) - (scene.centres[0]?.[1] ?? 0);
+ assert.ok(Math.abs(dx(after) - dx(before) - 12) < 1e-9);
+ assert.ok(Math.abs(dz(after) - dz(before) + 5) < 1e-9);
+ assert.ok(after.spanX > before.spanX && after.spanZ > before.spanZ);
+ const name = after.labels.find(label => label.text === 'A');
+ assert.equal(name?.x, after.centres[0]?.[0]);
+ assert.equal(name?.z, after.centres[0]?.[1]);
+ assert.equal(after.pits[0]?.x, after.centres[0]?.[0]);
+ assert.equal(after.pits[0]?.z, after.centres[0]?.[1]);
+});
+
 test('3D of a block with a scheme follows the scheme: one plate per floor in the outline shape, built floors solid', () => {
  const outline = { points: [[0.1, 0.1], [0.9, 0.1], [0.9, 0.5], [0.5, 0.5], [0.5, 0.9], [0.1, 0.9]] as [number, number][], aspect: 2 };
  const metres = footprintMetres(outline, 20);
@@ -213,7 +256,8 @@ test('3D of a block with a scheme follows the scheme: one plate per floor in the
 test('outlines saved for blocks reach the 3D frame; a damaged one is ignored', async () => {
  const { client } = fixture({ outlines: true });
  const result = await loadBlockMonitoring(client, 'user', { year: 2026, today: '2026-12-06' });
- assert.deepEqual(result.frame.outlines, { a: { points: [[0.1, 0.1], [0.9, 0.1], [0.5, 0.9]], aspect: 1 } });
+ assert.deepEqual(result.frame.outlines, { a: { points: [[0.1, 0.1], [0.9, 0.1], [0.5, 0.9]], aspect: 1, position: { x: 2, z: 3 } } });
+ assert.deepEqual(result.frame.placements, { a: { x: 2, z: 3 }, b: { x: 6, z: -4 } });
 });
 
 test('without a graphics card the same blocks are still drawn, far block first and every name shown', async () => {

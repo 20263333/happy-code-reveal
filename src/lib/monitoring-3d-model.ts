@@ -1,9 +1,11 @@
-import { footprintMetres, insidePolygon, type Footprint } from './footprint';
+import { footprintMetres, insidePolygon, type BlockPosition, type Footprint } from './footprint';
 import { frameByHand, isFrameKey, wallsByHand, type MarkRequest, type WallMarks } from './wall-marks';
 
 export const WALL_COLORS = { built: '#aeb4b8', work: '#eab308', ahead: '#6b7280' } as const;
 
 export type Block3D = { id: string; name: string; floors: number; units: number; progress: number | null; outline?: Footprint | null;
+  /** Independent offset on the site in metres; absent keeps the automatic grid place. */
+  position?: BlockPosition | null;
   /** Recorded progress of the pit/foundation stage and of the masonry stage; absent when the block has no such stage. */
   pit?: number | null; walls?: number | null;
   /** Walls and frame pieces marked as built by hand; wall marks replace the masonry percent and frame marks the frame percent of this block. */
@@ -54,6 +56,8 @@ const SLAB = 0.24;
 const BAY = 3.4;
 const DEPTH = 12;
 const GAP = 14;
+/** Visible empty space between neighbouring block ground plates; the old full-cell plates touched exactly. */
+export const BLOCK_PLOT_GAP = 4;
 /** Depth of the pit below ground and thickness of the foundation slab at its bottom. */
 export const PIT = 4;
 const FOOT = 0.5;
@@ -82,11 +86,23 @@ export function buildScene(blocks: Block3D[]): Scene3D {
   const rows = Math.ceil(sized.length / cols);
   const cellX = Math.max(BAY * 3, ...sized.map(item => item.width)) + GAP;
   const cellZ = Math.max(DEPTH, ...sized.map(item => item.depth)) + GAP + 3;
-  scene.spanX = cols * cellX;
-  scene.spanZ = rows * cellZ;
-  sized.forEach(({ block, bays, width, depth, outline, planWalls }, index) => {
-    const x = ((index % cols) - (cols - 1) / 2) * cellX;
-    const z = (Math.floor(index / cols) - (rows - 1) / 2) * cellZ;
+  const plotW = cellX - BLOCK_PLOT_GAP, plotD = cellZ - BLOCK_PLOT_GAP;
+  // Saved offsets move one whole block, its pit, walls and labels together; recentring keeps the whole site in view.
+  const placed = sized.map((item, index) => ({
+    ...item,
+    x: ((index % cols) - (cols - 1) / 2) * cellX + (item.block.position?.x ?? 0),
+    z: (Math.floor(index / cols) - (rows - 1) / 2) * cellZ + (item.block.position?.z ?? 0),
+  }));
+  const minX = placed.length ? Math.min(...placed.map(item => item.x - cellX / 2)) : -cellX / 2;
+  const maxX = placed.length ? Math.max(...placed.map(item => item.x + cellX / 2)) : cellX / 2;
+  const minZ = placed.length ? Math.min(...placed.map(item => item.z - cellZ / 2)) : 0;
+  const maxZ = placed.length ? Math.max(...placed.map(item => item.z + cellZ / 2)) : 0;
+  const centreX = (minX + maxX) / 2, centreZ = (minZ + maxZ) / 2;
+  scene.spanX = maxX - minX;
+  scene.spanZ = maxZ - minZ;
+  placed.forEach(({ block, bays, width, depth, outline, planWalls, x: placedX, z: placedZ }) => {
+    const x = placedX - centreX;
+    const z = placedZ - centreZ;
     // Frame pieces marked by hand decide what is poured; otherwise the frame percent fills floor after floor.
     const hand = frameByHand(block.marks);
     const { built, active } = hand ? { built: 0, active: null } : floorStates(block.floors, block.progress);
@@ -106,15 +122,15 @@ export function buildScene(blocks: Block3D[]): Scene3D {
     const footing = started || share(block.pit) >= 1 ? 'solid' : share(block.pit) > 0 ? 'work' : 'ghost';
     const holeW = width + 8, holeD = depth + 8, floorW = width + 3.6, floorD = depth + 3.6;
     scene.centres.push([x, z]);
-    scene.plots.push([x, 0, z, cellX, 0.02, cellZ]);
+    scene.plots.push([x, 0, z, plotW, 0.02, plotD]);
     if (dug) {
-      const sz = (cellZ - holeD) / 2, sx = (cellX - holeW) / 2;
-      // The ground is one thin plate with an opening over the pit; a dark slab wider than the building lies at the pit floor.
-      for (const side of [-1, 1]) scene.earth.push([x, -GROUND / 2, z + side * (holeD + sz) / 2, cellX, GROUND, sz], [x + side * (holeW + sx) / 2, -GROUND / 2, z, sx, GROUND, holeD]);
+      const sz = (plotD - holeD) / 2, sx = (plotW - holeW) / 2;
+      // Separate ground plates leave a visible gap; each has an opening over its own pit.
+      for (const side of [-1, 1]) scene.earth.push([x, -GROUND / 2, z + side * (holeD + sz) / 2, plotW, GROUND, sz], [x + side * (holeW + sx) / 2, -GROUND / 2, z, sx, GROUND, holeD]);
       scene.pits.push({ blockId: block.id, frame: share(block.progress), x, z, topW: holeW, topD: holeD, bottomW: floorW, bottomD: floorD, depth: PIT });
       scene.pitBottoms.push([x, -PIT - 0.15, z, floorW, 0.3, floorD]);
     } else {
-      scene.earth.push([x, -GROUND / 2, z, cellX, GROUND, cellZ]);
+      scene.earth.push([x, -GROUND / 2, z, plotW, GROUND, plotD]);
       scene.pads.push([x, 0.08, z, width + 7, 0.04, depth + 8]);
     }
     const below = PIT - FOOT + 0.05;

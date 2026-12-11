@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { Loader2, ScanLine, Trash2, Upload } from 'lucide-react';
+import { Loader2, Move, RotateCcw, ScanLine, Trash2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { FootprintEditor } from '@/components/footprint-editor';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { isAiServiceFailure } from '@/lib/ai-service-errors';
-import type { Footprint, PlanWall } from '@/lib/footprint';
+import type { BlockPosition, Footprint, PlanWall } from '@/lib/footprint';
 import { recognizeFootprint, saveFootprint } from '@/lib/footprint.functions';
 import { useT } from '@/lib/i18n';
 
@@ -36,7 +37,7 @@ async function readPicture(file: File): Promise<{ url: string; aspect: number }>
 }
 
 /** Owner uploads a plan, corrects its recognised outline and individual walls, then saves them for the 3D picture. */
-export function MonitoringFootprint({ blocks, outlines }: { blocks: { id: string; name: string }[]; outlines: Record<string, Footprint> | null }) {
+export function MonitoringFootprint({ blocks, outlines, placements }: { blocks: { id: string; name: string }[]; outlines: Record<string, Footprint> | null; placements: Record<string, BlockPosition> | null }) {
   const { tr } = useT();
   const client = useQueryClient();
   const recognise = useServerFn(recognizeFootprint);
@@ -47,10 +48,12 @@ export function MonitoringFootprint({ blocks, outlines }: { blocks: { id: string
   const [aspect, setAspect] = useState(1);
   const [points, setPoints] = useState<Point[] | null>(null);
   const [walls, setWalls] = useState<PlanWall[]>([]);
+  const [position, setPosition] = useState<BlockPosition>({ x: 0, z: 0 });
   const [note, setNote] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
   const current = blockId || blocks[0]?.id || '';
   const saved = outlines?.[current] ?? null;
+  const placed = placements?.[current] ?? null;
 
   const pick = (id: string) => {
     const outline = outlines?.[id] ?? null;
@@ -58,6 +61,7 @@ export function MonitoringFootprint({ blocks, outlines }: { blocks: { id: string
     setPoints(outline ? outline.points : null);
     setWalls(outline?.walls ?? []);
     setAspect(outline?.aspect ?? 1);
+    setPosition(placements?.[id] ?? outline?.position ?? { x: 0, z: 0 });
   };
   const toggle = (next: boolean) => { setOpen(next); if (next) pick(current); };
 
@@ -88,18 +92,22 @@ export function MonitoringFootprint({ blocks, outlines }: { blocks: { id: string
       await Promise.all([
         client.invalidateQueries({ queryKey: ['block-monitoring'] }),
         client.invalidateQueries({ queryKey: ['construction-site'] }),
+        client.invalidateQueries({ queryKey: ['block-card'] }),
       ]);
-      toast.success(tr(footprint ? '3D блока построено по схеме' : 'Схема убрана, блок показан в стандартном виде'));
+      toast.success(tr(!footprint || (saved && !footprint.points.length) ? 'Схема убрана, блок показан в стандартном виде' : footprint.points.length ? '3D блока построено по схеме' : 'Позиция блока сохранена'));
       setOpen(false);
     },
     onError: error => toast.error(error instanceof Error ? error.message : tr('Не удалось сохранить схему')),
   });
 
   return <Dialog open={open} onOpenChange={toggle}>
-    <DialogTrigger asChild><Button size="sm" variant="outline" className="h-7 gap-1.5 px-2.5"><ScanLine className="h-3.5 w-3.5" />{tr('Схема')}</Button></DialogTrigger>
+    <div className="flex shrink-0 gap-1">
+      <DialogTrigger asChild><Button size="sm" variant="outline" className="h-7 gap-1.5 px-2.5"><Move className="h-3.5 w-3.5" />{tr('Расположение')}</Button></DialogTrigger>
+      <DialogTrigger asChild><Button size="sm" variant="outline" className="h-7 gap-1.5 px-2.5"><ScanLine className="h-3.5 w-3.5" />{tr('Схема')}</Button></DialogTrigger>
+    </div>
     <DialogContent className="flex h-[96dvh] max-h-[96dvh] w-[96vw] max-w-none flex-col gap-3 overflow-hidden p-3 sm:p-5">
       <DialogHeader>
-        <DialogTitle>{tr('3D по схеме блока')}</DialogTitle>
+        <DialogTitle>{tr('Расположение и схема блока')}</DialogTitle>
         <DialogDescription className="sr-only">{tr('Загрузите план блока. Программа распознает контур и каждую стену; вы можете исправить их перед сохранением 3D.')}</DialogDescription>
       </DialogHeader>
       <div className="flex flex-wrap items-center gap-2">
@@ -114,14 +122,27 @@ export function MonitoringFootprint({ blocks, outlines }: { blocks: { id: string
             <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={reading} onChange={event => { void choose(event.target.files?.[0]); event.target.value = ''; }} />
           </label>
         </Button>
-        <span className="text-xs text-muted-foreground">{saved?.walls?.length ? `${tr('Схема сохранена')} · ${tr('Стены')}: ${saved.walls.length}` : tr(saved ? 'Схема сохранена' : 'Схемы нет — стандартный вид')}</span>
+        <span className="text-xs text-muted-foreground">{saved?.walls?.length ? `${tr('Схема сохранена')} · ${tr('Стены')}: ${saved.walls.length}` : tr(saved ? 'Схема сохранена' : placed && (placed.x !== 0 || placed.z !== 0) ? 'Позиция блока сохранена' : 'Схемы нет — стандартный вид')}</span>
+      </div>
+      <div className="grid shrink-0 gap-2 rounded-lg border border-border bg-muted/30 p-3 sm:grid-cols-[minmax(0,1fr)_120px_120px_auto] sm:items-end">
+        <div className="min-w-0">
+          <strong className="text-sm">{tr('Расположение блока в 3D')}</strong>
+          <p className="text-xs text-muted-foreground">{tr('Если блоки соприкасаются, измените X или Z. Положение сохраняется отдельно для каждого блока.')}</p>
+        </div>
+        <label className="grid gap-1 text-xs text-muted-foreground">{tr('X (влево — вправо)')}, м
+          <Input type="number" min={-500} max={500} step={0.5} value={position.x} aria-label={tr('Сдвиг блока X, метры')} onChange={event => setPosition(old => ({ ...old, x: Number(event.target.value) }))} />
+        </label>
+        <label className="grid gap-1 text-xs text-muted-foreground">{tr('Z (назад — вперёд)')}, м
+          <Input type="number" min={-500} max={500} step={0.5} value={position.z} aria-label={tr('Сдвиг блока Z, метры')} onChange={event => setPosition(old => ({ ...old, z: Number(event.target.value) }))} />
+        </label>
+        <Button type="button" variant="outline" size="sm" className="gap-1.5" disabled={position.x === 0 && position.z === 0} onClick={() => setPosition({ x: 0, z: 0 })}><RotateCcw className="h-3.5 w-3.5" />{tr('Автоматическое место')}</Button>
       </div>
       {note ? <p role="alert" className="max-h-20 shrink-0 overflow-y-auto text-sm text-destructive">{note}</p> : null}
       {picture || points ? <FootprintEditor key={`${current}-${picture ?? 'saved'}`} picture={picture} aspect={aspect} points={points ?? []} walls={walls} onChange={setPoints} onWallsChange={setWalls} />
-        : <p className="flex min-h-0 flex-1 items-center justify-center rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">{tr('Выберите блок и загрузите изображение плана (JPG или PNG).')}</p>}
+        : <p className="flex min-h-0 flex-1 items-center justify-center rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">{tr('Для разделения блоков измените X или Z и сохраните. Загружайте план (JPG или PNG), только если нужно изменить форму здания.')}</p>}
       <div className="flex flex-wrap justify-between gap-2">
-        {saved ? <Button variant="ghost" size="sm" className="gap-1.5 text-destructive" disabled={store.isPending} onClick={() => store.mutate(null)}><Trash2 className="h-4 w-4" />{tr('Убрать схему')}</Button> : <span />}
-        <Button className="max-w-full whitespace-normal" disabled={!points || points.length < 3 || store.isPending || reading} onClick={() => points && store.mutate({ points, walls, aspect })}>{store.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{tr('Сохранить и построить 3D')}</Button>
+        {saved ? <Button variant="ghost" size="sm" className="gap-1.5 text-destructive" disabled={store.isPending} onClick={() => store.mutate(position.x !== 0 || position.z !== 0 ? { points: [], walls: [], aspect, position } : null)}><Trash2 className="h-4 w-4" />{tr('Убрать схему')}</Button> : <span />}
+        <Button className="max-w-full whitespace-normal" disabled={(points !== null && points.length < 3) || store.isPending || reading} onClick={() => store.mutate({ points: points ?? [], walls, aspect, position })}>{store.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{tr('Сохранить и построить 3D')}</Button>
       </div>
     </DialogContent>
   </Dialog>;

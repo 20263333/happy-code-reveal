@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
 import type { DashboardStats } from './dashboard.functions';
-import { cleanFootprint, type Footprint } from './footprint';
+import { cleanBlockPosition, cleanFootprint, type BlockPosition, type Footprint } from './footprint';
 import { cleanWallMarks, type WallMarks } from './wall-marks';
 import { addSpent, isOverdue, mapLimited, monthlyCashflow, periodRanges, scheduleRemaining, weightedProgress, type BlockDetail, type BlockMonitoringData, type MonitoringDetail, type MonitoringFrame, type PeriodFigures, type PeriodKey, type SpentBreakdown, type StageUpdate } from './block-monitoring';
 
@@ -19,7 +19,7 @@ export async function loadBlockMonitoring(client: SupabaseClient<Database>, user
   const rootsWithBlocks = new Set(scoped.flatMap(p => p.parent_id ? [p.parent_id] : []));
   const blocks = scoped.filter(p => (p.parent_id || !rootsWithBlocks.has(p.id)) && (!input.project_ids || input.project_ids.includes(p.id)));
   const noPeriods: Record<PeriodKey, PeriodFigures | null> = { today: null, yesterday: null, week: null, month: null, prevMonth: null };
-  if (!blocks.length) return { blocks: [], months: [], detail: null, frame: { floors: {}, updates: [], outlines: {}, marks: {} }, periods: noPeriods, spent: null };
+  if (!blocks.length) return { blocks: [], months: [], detail: null, frame: { floors: {}, updates: [], outlines: {}, placements: {}, marks: {} }, periods: noPeriods, spent: null };
   const ids = blocks.map(p => p.id);
   const stages = await client.from('project_stages').select('id,project_id,name,progress,weight,updated_at').eq('company_id', companyId).in('project_id', ids).order('sort_order');
   const readStats = async (projectIds: string[], from?: string, to?: string) => {
@@ -56,7 +56,7 @@ export async function loadBlockMonitoring(client: SupabaseClient<Database>, user
     // A row the server did not expect must cost only the figures it feeds, never the whole page.
     loadDetail(client, companyId, ids, input.today).catch((error: unknown) => {
       logFailure('detail', error);
-      return { detail: null, frame: { floors: null, updates: null, outlines: null, marks: null } satisfies MonitoringFrame };
+      return { detail: null, frame: { floors: null, updates: null, outlines: null, placements: null, marks: null } satisfies MonitoringFrame };
     }),
   ]);
   const periods = { ...noPeriods };
@@ -132,9 +132,12 @@ async function loadDetail(client: SupabaseClient<Database>, companyId: string, i
   });
   // Outlines recognised from uploaded plans; read on its own so a server without the column still shows the page.
   const outlines: Record<string, Footprint> = {};
+  const placements: Record<string, BlockPosition> = {};
   const outlinesRead = await readPages('projects.footprint', (from, to) => client.from('projects').select('id,footprint').eq('company_id', companyId).in('id', ids).order('id').range(from, to), row => {
     const outline = row.id in blocks ? cleanFootprint(row.footprint) : null;
+    const position = row.id in blocks ? cleanBlockPosition(row.footprint) : null;
     if (outline) outlines[row.id] = outline;
+    if (position) placements[row.id] = position;
   });
   // Hand-made wall marks, read on their own for the same reason.
   const marks: Record<string, WallMarks> = {};
@@ -145,6 +148,7 @@ async function loadDetail(client: SupabaseClient<Database>, companyId: string, i
   const frame: MonitoringFrame = {
     marks: marksRead ? marks : null,
     outlines: outlinesRead ? outlines : null,
+    placements: outlinesRead ? placements : null,
     floors: first[1] ? floors : null,
     updates: historyRead ? Array.from(history.values()).map(({ at: _at, ...update }) => update).sort((a, b) => a.date.localeCompare(b.date)) : null,
   };

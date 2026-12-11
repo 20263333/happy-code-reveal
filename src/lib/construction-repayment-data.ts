@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import type { ProjectRow, StageRow, ExpenseRow } from './construction-repayment';
-import { cleanFootprint, type Footprint } from './footprint';
+import { cleanBlockPosition, cleanFootprint, type BlockPosition, type Footprint } from './footprint';
 import { cleanWallMarks, type WallMarks } from './wall-marks';
 
 // Read complete datasets without relying on VPS relationship metadata.
@@ -49,10 +49,16 @@ export function useConstructionSite(companyId: string | null, projects: ProjectR
       for (const ids of chunks) for (const row of await pages<{ project_id: string }>((from, to) => supabase.from('floors').select('id, project_id').in('project_id', ids).order('id').range(from, to))) count[row.project_id] = (count[row.project_id] ?? 0) + 1;
       return count;
     });
-    const outlines = await soft('outlines', async () => {
-      const found: Record<string, Footprint> = {};
-      for (const ids of chunks) for (const row of await pages<{ id: string; footprint: unknown }>((from, to) => supabase.from('projects').select('id, footprint').in('id', ids).order('id').range(from, to))) { const outline = cleanFootprint(row.footprint); if (outline) found[row.id] = outline; }
-      return found;
+    const schemes = await soft('outlines', async () => {
+      const outlines: Record<string, Footprint> = {};
+      const placements: Record<string, BlockPosition> = {};
+      for (const ids of chunks) for (const row of await pages<{ id: string; footprint: unknown }>((from, to) => supabase.from('projects').select('id, footprint').in('id', ids).order('id').range(from, to))) {
+        const outline = cleanFootprint(row.footprint);
+        const position = cleanBlockPosition(row.footprint);
+        if (outline) outlines[row.id] = outline;
+        if (position) placements[row.id] = position;
+      }
+      return { outlines, placements };
     });
     // Read apart from the outlines, so a server without this column still shows the picture.
     const marks = await soft('wall marks', async () => {
@@ -66,6 +72,6 @@ export function useConstructionSite(companyId: string | null, projects: ProjectR
       return rows;
     });
     const stock = !withMoney || !companyId ? null : await soft('stock', () => pages<StockRow>((from, to) => supabase.from('warehouse_items').select('id, name, unit, quantity, unit_price').eq('company_id', companyId).order('id').range(from, to)));
-    return { floors, outlines, marks, expenses, stock };
+    return { floors, outlines: schemes?.outlines ?? null, placements: schemes?.placements ?? null, marks, expenses, stock };
   }});
 }
