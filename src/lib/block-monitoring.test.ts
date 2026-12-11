@@ -203,7 +203,8 @@ test('each block keeps an independent valid position, even without an uploaded o
  assert.equal(cleanFootprintDocument({ points: [[0, 0], [1, 0]], position: only.position }), null, 'a damaged outline is not silently replaced by placement only');
 });
 
-test('neighbouring ground plates have a visible gap in both grid directions', () => {
+test('neighbouring ground plates have a 50 cm automatic gap in both grid directions', () => {
+ assert.equal(BLOCK_PLOT_GAP, 0.5);
  const block = (id: string, units = 48) => ({ id, name: id, floors: 12, units, progress: 50 });
  const scene = buildScene([block('a'), block('b', 72)]);
  const [a, b] = scene.plots;
@@ -216,6 +217,16 @@ test('neighbouring ground plates have a visible gap in both grid directions', ()
  const first = rows.plots[0], below = rows.plots[2];
  assert.ok(first && below);
  assert.equal(Math.abs(below[2] - first[2]) - (first[5] + below[5]) / 2, BLOCK_PLOT_GAP);
+});
+
+test('a saved X offset can bring neighbouring ground plates fully together', () => {
+ const a = { id: 'a', name: 'A', floors: 12, units: 48, progress: 50 };
+ const b = { id: 'b', name: 'B', floors: 12, units: 48, progress: 50 };
+ const scene = buildScene([{ ...a, position: { x: BLOCK_PLOT_GAP, z: 0 } }, b]);
+ const [left, right] = scene.plots;
+ assert.ok(left && right);
+ const gap = Math.abs(right[0] - left[0]) - (left[3] + right[3]) / 2;
+ assert.ok(Math.abs(gap) < 1e-9, `expected adjoining plots, got ${gap} m`);
 });
 
 test('saved X/Z placement moves one whole block relative to its neighbours and stays in camera bounds', () => {

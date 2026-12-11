@@ -127,7 +127,7 @@ export function MonitoringFootprint({ blocks, outlines, placements }: { blocks: 
       <div className="grid shrink-0 gap-2 rounded-lg border border-border bg-muted/30 p-3 sm:grid-cols-[minmax(0,1fr)_120px_120px_auto] sm:items-end">
         <div className="min-w-0">
           <strong className="text-sm">{tr('Расположение блока в 3D')}</strong>
-          <p className="text-xs text-muted-foreground">{tr('Если блоки соприкасаются, измените X или Z. Положение сохраняется отдельно для каждого блока.')}</p>
+          <p className="text-xs text-muted-foreground">{tr('Автоматический зазор между площадками — 50 см. Изменяя X или Z, можно состыковать блоки вплотную (0 м).')}</p>
         </div>
         <label className="grid gap-1 text-xs text-muted-foreground">{tr('X (влево — вправо)')}, м
           <Input type="number" min={-500} max={500} step={0.5} value={position.x} aria-label={tr('Сдвиг блока X, метры')} onChange={event => setPosition(old => ({ ...old, x: Number(event.target.value) }))} />

@@ -56,8 +56,8 @@ const SLAB = 0.24;
 const BAY = 3.4;
 const DEPTH = 12;
 const GAP = 14;
-/** Visible empty space between neighbouring block ground plates; the old full-cell plates touched exactly. */
-export const BLOCK_PLOT_GAP = 4;
+/** Automatic visible space between neighbouring ground plates; saved X/Z offsets can reduce it to zero for adjoining blocks. */
+export const BLOCK_PLOT_GAP = 0.5;
 /** Depth of the pit below ground and thickness of the foundation slab at its bottom. */
 export const PIT = 4;
 const FOOT = 0.5;

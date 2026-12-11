@@ -1,7 +1,7 @@
 # Roadmap
 
 ## Separate touching 3D blocks
-- [x] Reproduced exactly 0 m between neighbouring ground plates; separated ground and plot areas by 4 m in both grid directions. Added owner-only saved X/Z placement per block, including blocks without an uploaded scheme, shared by monitoring, construction and the block card. Fifty-eight tests pass; signed-in save → reload read-back (A=-12/5, B=0/0), desktop/phone screenshots and database read-back passed with no page/console errors or phone overflow. Temporary company, blocks, floors, profile, role and tariff were removed and read back as zero.
+- [x] Reproduced exactly 0 m between neighbouring ground plates; automatic ground/plot separation is now 0.5 m in both grid directions, and saved X/Z placement can bring the ground plates fully together (0 m). Added owner-only saved X/Z placement per block, including blocks without an uploaded scheme, shared by monitoring, construction and the block card. After the 0.5 m refinement, 56 tests passed; a signed-in browser check confirmed the automatic 50 cm view, saved adjoining placement X=0.5/Z=0 after reload, screenshots of both states and no page/console errors. Earlier desktop/phone placement checks also passed. Temporary company, blocks, floors, profile, role and tariff were removed and read back as zero.
 - [ ] Deploy separated blocks and placement controls on VPS — awaiting the owner's server update.
 
 ## Button audit — construction, block card and monitoring
