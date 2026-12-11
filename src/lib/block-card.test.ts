@@ -20,8 +20,10 @@ it('a hand mark finishes only that element of that floor', () => {
   assert.equal(floors[0]?.groups.plate[0]?.state, 'ahead');
   assert.equal(floors[1]?.groups.walls[0]?.state, 'done');
   assert.equal(floors[1]?.groups.walls[1]?.state, 'ahead');
-  assert.equal(floorShare(floors[1]!, ['plate']), 100);
-  assert.equal(floorShare(floors[2]!, ['columns', 'cores', 'plate']), 0);
+  const first = floors[1], second = floors[2];
+  assert.ok(first && second);
+  assert.equal(floorShare(first, ['plate']), 100);
+  assert.equal(floorShare(second, ['columns', 'cores', 'plate']), 0);
 });
 
 it('splits block money into materials and labour, by floor, and counts what brigades are still owed', () => {

@@ -109,6 +109,11 @@ if ! docker exec -i --user root supabase-db psql -v ON_ERROR_STOP=1 -U supabase_
 fi
 
 echo "==> Маҳкам кардани дастрасӣ: амалҳои база, хазина ва майдонҳои обуна"
+echo "==> Корти пурраи блок: қисмҳо, накладнойҳо ва ҳисобҳои ошёнаҳо"
+if ! docker exec -i --user root supabase-db psql -v ON_ERROR_STOP=1 -U supabase_admin -d postgres --single-transaction < "$DIR/vps-construction-block-sync.sql" >> "$LOG" 2>&1; then
+  echo "ERROR: Корти блок ҳамоҳанг нашуд."
+  exit 1
+fi
 # Must stay the LAST step: the earlier sync scripts re-grant every public function to signed-in users.
 if ! docker exec -i --user root supabase-db psql -v ON_ERROR_STOP=1 -U supabase_admin -d postgres --single-transaction < "$DIR/vps-security-hardening.sql" >> "$LOG" 2>&1; then
   echo "ERROR: Ислоҳи бехатарии база татбиқ нашуд."

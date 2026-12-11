@@ -1342,13 +1342,183 @@ export type Database = {
           },
         ]
       }
+      construction_deliveries: {
+        Row: {
+          created_at: string
+          delivery_date: string
+          document: string
+          id: string
+          level: number | null
+          material: string
+          note: string
+          project_id: string
+          quantity: number
+          supplier: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          delivery_date?: string
+          document?: string
+          id?: string
+          level?: number | null
+          material: string
+          note?: string
+          project_id: string
+          quantity: number
+          supplier?: string
+        }
+        Update: {
+          created_at?: string
+          delivery_date?: string
+          document?: string
+          id?: string
+          level?: number | null
+          material?: string
+          note?: string
+          project_id?: string
+          quantity?: number
+          supplier?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "construction_deliveries_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      construction_elements: {
+        Row: {
+          axes: string
+          concrete: number | null
+          element_key: string
+          kind: string
+          label: string
+          level: number
+          note: string
+          project_id: string
+          rebar: number | null
+          status: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          axes?: string
+          concrete?: number | null
+          element_key: string
+          kind: string
+          label: string
+          level: number
+          note?: string
+          project_id: string
+          rebar?: number | null
+          status?: string | null
+          updated_at?: string
+        }
+        Update: {
+          axes?: string
+          concrete?: number | null
+          element_key?: string
+          kind?: string
+          label?: string
+          level?: number
+          note?: string
+          project_id?: string
+          rebar?: number | null
+          status?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "construction_elements_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      construction_levels: {
+        Row: {
+          label: string
+          level: number
+          locked: boolean
+          project_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          label?: string
+          level: number
+          locked?: boolean
+          project_id: string
+        }
+        Update: {
+          label?: string
+          level?: number
+          locked?: boolean
+          project_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "construction_levels_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      construction_payouts: {
+        Row: {
+          amount: number
+          created_at: string
+          id: string
+          level: number
+          note: string
+          payment_date: string
+          project_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          created_at?: string
+          id?: string
+          level: number
+          note?: string
+          payment_date?: string
+          project_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          id?: string
+          level?: number
+          note?: string
+          payment_date?: string
+          project_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "construction_payouts_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       construction_photos: {
         Row: {
           company_id: string
           created_at: string
           created_by: string | null
+          element_key: string | null
           id: string
           note: string | null
+          photo_kind: string | null
           photo_path: string
           project_id: string
           stage_id: string | null
@@ -1360,8 +1530,10 @@ export type Database = {
           company_id: string
           created_at?: string
           created_by?: string | null
+          element_key?: string | null
           id?: string
           note?: string | null
+          photo_kind?: string | null
           photo_path: string
           project_id: string
           stage_id?: string | null
@@ -1372,8 +1544,10 @@ export type Database = {
           company_id?: string
           created_at?: string
           created_by?: string | null
+          element_key?: string | null
           id?: string
           note?: string | null
+          photo_kind?: string | null
           photo_path?: string
           project_id?: string
           stage_id?: string | null
@@ -1393,6 +1567,42 @@ export type Database = {
             columns: ["stage_id"]
             isOneToOne: false
             referencedRelation: "project_stages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      construction_rates: {
+        Row: {
+          brigade: string
+          concrete_rate: number
+          labour_rate: number
+          level: number
+          project_id: string
+          rebar_rate: number
+        }
+        ComputedFields: never
+        Insert: {
+          brigade?: string
+          concrete_rate?: number
+          labour_rate?: number
+          level: number
+          project_id: string
+          rebar_rate?: number
+        }
+        Update: {
+          brigade?: string
+          concrete_rate?: number
+          labour_rate?: number
+          level?: number
+          project_id?: string
+          rebar_rate?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "construction_rates_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
             referencedColumns: ["id"]
           },
         ]
@@ -5944,6 +6154,7 @@ export type Database = {
         Args: { _company_id: string }
         Returns: boolean
       }
+      construction_is_owner: { Args: { p_project: string }; Returns: boolean }
       consume_ai_credit: { Args: { _company_id: string }; Returns: Json }
       consume_scan_credit: {
         Args: { _company_id: string }

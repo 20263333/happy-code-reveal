@@ -106,6 +106,27 @@
       "when": 1796939759738,
       "tag": "0014_security_hardening_functions_cash_companies",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796959677045,
+      "tag": "0015_construction_block_details",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796960202316,
+      "tag": "0016_construction_photo_level_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796960283793,
+      "tag": "0017_construction_lock_preserve_project_lifecycle",
+      "breakpoints": true
     }
   ]
 }
