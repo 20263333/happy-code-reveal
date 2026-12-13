@@ -16,7 +16,8 @@ import { ROLE_LABELS } from "@/lib/constants";
 import { useAuth, type AppRole } from "@/hooks/use-auth";
 import { useT } from "@/lib/i18n";
 import { revokeProjectAccess, addStaffToProject } from "@/lib/access.functions";
-import { createEmployee, changeEmployeeRole, deleteEmployee } from "@/lib/staff.functions";
+import { createEmployee, changeEmployeeRole, deleteEmployee, setEmployeeWelcomeGender } from "@/lib/staff.functions";
+import type { WelcomeGender } from "@/lib/ai-welcome";
 import { deleteWorkerWithRefund } from "@/lib/workers.functions";
 import { setStaffPages, setStaffPassword } from "@/lib/staff-pages.functions";
 import { APP_PAGES, DEPARTMENT_LABEL, defaultPagesForDepartment } from "@/lib/app-pages";
@@ -26,7 +27,14 @@ import { toast } from "sonner";
 
 
 export const Route = createFileRoute("/_app/staff")({
-  head: () => ({ meta: [{ title: "Сотрудники — Binosoz.tj" }] }),
+  head: () => ({ meta: [
+    { title: "Сотрудники — Binosoz.tj" },
+    { name: "description", content: "Управление сотрудниками, доступом и приветствием в BINO SOZ." },
+    { property: "og:title", content: "Сотрудники — Binosoz.tj" },
+    { property: "og:description", content: "Управление сотрудниками, доступом и приветствием в BINO SOZ." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: StaffPage,
 });
 
@@ -208,13 +216,14 @@ function StaffPage() {
                   <div>
                     <h3 className="font-display text-base font-semibold">{s.fullname || "—"}</h3>
                     <p className="text-xs text-muted-foreground">{s.phone || "—"}</p>
+                    <StaffWelcomeGender staff={s} />
                     <div className="mt-2 flex gap-1">
                       {s.roles.map((r: AppRole) => (
                         <Badge key={r} variant="secondary">{tr(ROLE_LABELS[r])}</Badge>
                       ))}
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex max-w-full flex-wrap items-center gap-2">
                     <Select onValueChange={(v) => setRole.mutate({ userId: s.id, role: v as AppRole })}>
                       <SelectTrigger className="w-40"><SelectValue placeholder={tr("Сменить роль")} /></SelectTrigger>
                       <SelectContent>
@@ -554,11 +563,28 @@ const DEPARTMENTS: { value: Department; label: string; role: "manager" | "accoun
   { value: "hr", label: "Шуъбаи Кадр", role: "manager" },
 ];
 
+function StaffWelcomeGender({ staff }: { staff: { id: string; fullname: string; welcome_gender?: string | null } }) {
+  const saveFn = useServerFn(setEmployeeWelcomeGender);
+  const qc = useQueryClient();
+  const save = useMutation({
+    mutationFn: (welcome_gender: WelcomeGender) => saveFn({ data: { user_id: staff.id, welcome_gender } }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ["staff-full"] }); toast.success("Интихоби овози салом сабт шуд"); },
+    onError: () => toast.error("Интихоби овози салом сабт нашуд"),
+  });
+  return <div className="mt-2 max-w-56" translate="no">
+    <Select value={staff.welcome_gender ?? ""} disabled={save.isPending} onValueChange={(v) => save.mutate(v as WelcomeGender)}>
+      <SelectTrigger aria-label={`Овози салом: ${staff.fullname}`} className="h-8 text-xs"><SelectValue placeholder="Овози саломро интихоб кунед" /></SelectTrigger>
+      <SelectContent><SelectItem value="female">Зан — овози занона</SelectItem><SelectItem value="male">Мард — овози мардона</SelectItem></SelectContent>
+    </Select>
+  </div>;
+}
+
 function CreateEmployeeForm({ onClose }: { onClose: () => void }) {
   const { tr } = useT();
   const { companyId } = useAuth();
   const createFn = useServerFn(createEmployee);
   const [fullname, setFullname] = useState("");
+  const [welcomeGender, setWelcomeGender] = useState<WelcomeGender | "">("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [phone, setPhone] = useState("");
@@ -607,6 +633,7 @@ function CreateEmployeeForm({ onClose }: { onClose: () => void }) {
       if (!fullname.trim()) throw new Error(tr("Укажите ФИО"));
       if (!email.trim()) throw new Error(tr("Укажите email"));
       if (password.length < 6) throw new Error(tr("Пароль не менее 6 символов"));
+      if (!welcomeGender) throw new Error("Барои салом зан ё мардро интихоб кунед");
       const defaults = new Set(defaultPagesForDepartment(department));
       const extra_pages: string[] = [];
       const denied_pages: string[] = [];
@@ -621,6 +648,7 @@ function CreateEmployeeForm({ onClose }: { onClose: () => void }) {
           email: email.trim(),
           password,
           fullname: fullname.trim(),
+          welcome_gender: welcomeGender,
           phone: phone.trim() || undefined,
           role,
           department,
@@ -637,6 +665,14 @@ function CreateEmployeeForm({ onClose }: { onClose: () => void }) {
   return (
     <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); add.mutate(); }}>
       <div className="space-y-1.5"><Label>{tr("ФИО")}</Label><Input value={fullname} onChange={(e) => setFullname(e.target.value)} required /></div>
+      <fieldset className="space-y-1.5 rounded-lg border border-border p-3" translate="no">
+        <legend className="px-1 text-sm font-medium">Ҷинс барои овози салом</legend>
+        <div className="flex gap-6">
+          <label className="flex items-center gap-2 text-sm"><input type="radio" name="welcome-gender" value="female" required checked={welcomeGender === "female"} onChange={() => setWelcomeGender("female")} />Зан</label>
+          <label className="flex items-center gap-2 text-sm"><input type="radio" name="welcome-gender" value="male" required checked={welcomeGender === "male"} onChange={() => setWelcomeGender("male")} />Мард</label>
+        </div>
+        <p className="text-xs text-muted-foreground">Зан — овози занона; мард — овози мардона.</p>
+      </fieldset>
       <div className="space-y-1.5"><Label>{tr("Email")}</Label><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></div>
       <div className="space-y-1.5"><Label>{tr("Пароль")}</Label><Input type="text" value={password} onChange={(e) => setPassword(e.target.value)} required /></div>
       <div className="space-y-1.5"><Label>{tr("Телефон")}</Label><Input value={phone} onChange={(e) => setPhone(e.target.value)} /></div>

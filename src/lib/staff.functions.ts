@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { canSetWelcomeGender } from "./ai-welcome";
 
 // Helper to resolve company and verify owner permissions
 async function resolveOwnerAndCompany(admin: any, userId: string) {
@@ -31,6 +32,7 @@ export const createEmployee = createServerFn({ method: "POST" })
         email: z.string().email(),
         password: z.string().min(6),
         fullname: z.string().min(1),
+        welcome_gender: z.enum(["female", "male"]).optional().nullable(),
         phone: z.string().optional().nullable(),
         role: z.enum(["manager", "accountant", "warehouse"]),
         department: z.enum(["sales", "legal", "accounting", "construction", "hr"]).optional().nullable(),
@@ -123,6 +125,7 @@ export const createEmployee = createServerFn({ method: "POST" })
       .upsert({
         id: userId,
         fullname: data.fullname.trim(),
+        ...(data.welcome_gender ? { welcome_gender: data.welcome_gender } : {}),
         phone: data.phone || null,
         company_id: companyId,
         department: data.department ?? null,
@@ -167,6 +170,24 @@ export const createEmployee = createServerFn({ method: "POST" })
     }
 
     return { userId };
+  });
+
+export const setEmployeeWelcomeGender = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ user_id: z.string().uuid(), welcome_gender: z.enum(["female", "male"]) }).parse(data))
+  .handler(async ({ context, data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { companyId, isOwner } = await resolveOwnerAndCompany(supabaseAdmin, context.userId);
+    if (!isOwner || !companyId) throw new Error("Танҳо соҳиби ширкат метавонад овози саломро интихоб кунад");
+    const { data: target, error: readError } = await supabaseAdmin.from("profiles")
+      .select("company_id").eq("id", data.user_id).maybeSingle();
+    if (readError || !canSetWelcomeGender(isOwner, companyId, target?.company_id ?? null))
+      throw new Error("Корманд дар ширкати шумо ёфт нашуд");
+    const { data: saved, error } = await supabaseAdmin.from("profiles")
+      .update({ welcome_gender: data.welcome_gender })
+      .eq("id", data.user_id).eq("company_id", companyId).select("id").maybeSingle();
+    if (error || !saved) throw new Error("Интихоби овози салом сабт нашуд");
+    return { ok: true };
   });
 
 export const changeEmployeeRole = createServerFn({ method: "POST" })

@@ -1,6 +1,8 @@
 # Roadmap
 
 ## Personalized spoken AI welcome
+- [x] Owner selects female/male on employee creation and existing staff cards; protected company-scoped save, profile column with direct-write guard and matching VPS sync. Female/male candidate selection is pure; no name guessing or default gender. Twenty-one tests pass; real temporary-owner female/male save and reload verified, direct self-profile bypass denied, desktop/phone form sends explicit choice (creation RPC simulated); temporary profile/company removed.
+- [ ] Approve the new warm female/male samples before activating either voice; rejected original disabled, greeting remains text-only while approval is pending.
 - [x] Short «Хуш омадед, [name]!» from the authenticated profile, first given name, once per tab/sign-in; navigation, refresh and token refresh do not repeat it. No extra spoken sentences or changes to access gates.
 - [x] Real speech generation/playback and mascot speaking verified with a temporary profile; reload/chat opening do not repeat. Phone autoplay-denial replay uses the same recorded audio; dismissal and no horizontal overflow verified. Sixteen rule/mascot tests pass; build OK. Temporary profile removed.
 - [ ] Owner should approve Tajik pronunciation by listening to the sample: transcription did not reliably recognize the short clip, so exact pronunciation is not confirmed.

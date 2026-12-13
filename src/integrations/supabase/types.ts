@@ -3547,6 +3547,7 @@ export type Database = {
           phone: string | null
           pin_hash: string | null
           updated_at: string
+          welcome_gender: string | null
         }
         ComputedFields: never
         Insert: {
@@ -3560,6 +3561,7 @@ export type Database = {
           phone?: string | null
           pin_hash?: string | null
           updated_at?: string
+          welcome_gender?: string | null
         }
         Update: {
           company_id?: string | null
@@ -3572,6 +3574,7 @@ export type Database = {
           phone?: string | null
           pin_hash?: string | null
           updated_at?: string
+          welcome_gender?: string | null
         }
         Relationships: [
           {

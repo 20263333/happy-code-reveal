@@ -37,6 +37,11 @@ echo "==> 3.1/5 Ислоҳи RLS ва калидҳои contract_templates"
 run_sql "$DIR/vps-fix-contracts-rls.sql"
 echo "==> 3.2/5 Ислоҳи калидҳои project_staff"
 run_sql "$DIR/vps-fix-staff.sql"
+echo "==> Интихоби овози салом барои корманд"
+if ! docker exec -i --user root supabase-db psql -v ON_ERROR_STOP=1 -U supabase_admin -d postgres --single-transaction < "$DIR/vps-welcome-gender-sync.sql" >> "$LOG" 2>&1; then
+  echo "ERROR: Интихоби овози корманд омода нашуд. Ниг. $LOG"
+  exit 1
+fi
 echo "==> 3.3/5 Сутуни scheme_pins барои схемаи интерактивии ошёна"
 if ! docker exec -i --user root supabase-db psql -v ON_ERROR_STOP=1 -U supabase_admin -d postgres --single-transaction < "$DIR/vps-fix-kiosk-scheme.sql" >> "$LOG" 2>&1; then
   echo "ERROR: Ҷойгиршавии рақамҳои хонаҳо барои сабт омода нашуд. Ниг. $LOG"
