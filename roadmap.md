@@ -1,5 +1,10 @@
 # Roadmap
 
+## AI chat images
+- [x] Added one JPG/PNG/WebP photo (upload up to 6 MB, locally resized to at most 1 MB), selection/removal, image-only submit, tenant/user-protected history text envelope, and real image parts for the existing model/provider paths. No public storage URL or schema change.
+- [x] Fifteen tests passed for image validation/history/model payload and existing AI errors. Temporary-account browser checks at 1280/390px passed for select/remove, image-only payload, sent preview/reload with simulated history, and preserving photo/text after network failure. Real GPT-5.4 vision read the fictional screenshot error (-500 TJS) and suggested a positive amount. Live company-history persistence and the owner’s VPS were not exercised.
+
+
 ## Profile icon and reference-style AI chat
 - [x] Icon-only profile, rounded agent launcher and spacious chat; existing history, credits, voice and confirmation actions retained, no unrelated reference features added.
 - [x] Temporary-account browser checks passed at 1280/1064/390px: icon-only profile/preferences, launcher, input/send availability, expand/minimize, close/Escape, simulated message/markdown and history clearing. Fictional browser-only responses; no real AI call or company writes. Full lint still reports existing project-wide formatting/type-style findings; build typecheck is clean.

@@ -14,3 +14,5 @@
 
 - Block placement stores an optional angle in projects.footprint.position; both renderers, mark-pick covers, edges and oriented-building distance use the shared plan rotation, so rotating never changes element identities.
 - PDF rebar candidates are extracted locally only from explicit diameter, length units and count, then reviewed before entering the calculator; no drawing dimensions or missing quantities are guessed.
+
+- AI chat photos use one byte-validated, browser-resized image per message in a versioned text envelope under existing tenant/user RLS; decode legacy text unchanged and send only the last two prior images to inference, so hosted and VPS history work without schema divergence or public image URLs.

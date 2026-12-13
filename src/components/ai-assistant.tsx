@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   ArrowUp,
+  ImagePlus,
   X,
   Loader2,
   Trash2,
@@ -25,7 +26,10 @@ import {
   PromptInputTextarea,
   PromptInputFooter,
   PromptInputSubmit,
+  usePromptInputAttachments,
+  type PromptInputMessage,
 } from "@/components/ai-elements/prompt-input";
+import { CHAT_UPLOAD_BYTES, prepareChatImage, type ChatImage } from "@/lib/ai-chat-image";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import {
@@ -97,9 +101,75 @@ export function AiAssistantButton({ show }: { show?: boolean }) {
   );
 }
 
+function ImageAttachments({ disabled }: { disabled: boolean }) {
+  const attachments = usePromptInputAttachments();
+  const { tr } = useT();
+  return (
+    <div className="flex flex-wrap items-center gap-2 px-4 pt-3">
+      <Button
+        type="button"
+        size="icon-sm"
+        variant="ghost"
+        disabled={disabled || attachments.files.length >= 1}
+        onClick={attachments.openFileDialog}
+        aria-label={tr("Добавить фото")}
+        title={tr("Добавить фото")}
+      >
+        <ImagePlus />
+      </Button>
+      {attachments.files.map((file) => (
+        <div
+          key={file.id}
+          className="relative flex min-w-0 items-center gap-2 rounded-xl border border-border p-1"
+        >
+          <img
+            src={file.url}
+            alt={tr("Выбранное фото")}
+            className="h-14 w-14 rounded-lg object-cover"
+          />
+          <span className="max-w-32 truncate text-xs">{file.filename}</span>
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="ghost"
+            disabled={disabled}
+            onClick={() => attachments.remove(file.id)}
+            aria-label={tr("Удалить фото")}
+          >
+            <X />
+          </Button>
+        </div>
+      ))}
+    </div>
+  );
+}
+function ImageAwareSubmit({
+  text,
+  busy,
+  pending,
+}: {
+  text: string;
+  busy: boolean;
+  pending: boolean;
+}) {
+  const { files } = usePromptInputAttachments();
+  const { tr } = useT();
+  return (
+    <PromptInputSubmit
+      aria-label={tr("Отправить сообщение")}
+      className="rounded-full"
+      status={pending ? "submitted" : "ready"}
+      disabled={(!text.trim() && !files.length) || busy}
+    >
+      {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUp className="h-4 w-4" />}
+    </PromptInputSubmit>
+  );
+}
+
 export function AiAssistant() {
   const { open, setOpen } = useContext(AiAssistantContext);
   const [input, setInput] = useState("");
+  const [preparingImage, setPreparingImage] = useState(false);
   const [expanded, setExpanded] = useState(true);
   const qc = useQueryClient();
   const { tr } = useT();
@@ -158,8 +228,8 @@ export function AiAssistant() {
           const text = (res?.text ?? "").trim();
           if (text) setInput((prev) => (prev ? prev + " " : "") + text);
           else toast.error("Матн ёфт нашуд");
-        } catch (e: any) {
-          toast.error(tr(e?.message ?? "Хатогии транскрипсия"));
+        } catch (e) {
+          toast.error(tr(e instanceof Error ? e.message : "Хатогии транскрипсия"));
         } finally {
           setTranscribing(false);
         }
@@ -208,20 +278,23 @@ export function AiAssistant() {
   });
 
   const send = useMutation({
-    mutationFn: (text: string) => {
+    mutationFn: ({ text, images }: { text: string; images: ChatImage[] }) => {
       const path = typeof window !== "undefined" ? window.location.pathname : "";
       const match = path.match(/\/projects\/([0-9a-fA-F-]{36})(?:\/|$)/);
-      return sendFn({ data: { text, currentProjectId: match?.[1] ?? null, currentPath: path } });
+      return sendFn({
+        data: { text, images, currentProjectId: match?.[1] ?? null, currentPath: path },
+      });
     },
-    onMutate: async (text: string) => {
+    onMutate: async ({ text, images }: { text: string; images: ChatImage[] }) => {
       await qc.cancelQueries({ queryKey: historyKey });
-      const prev = qc.getQueryData<any[]>(historyKey) ?? [];
+      const prev = qc.getQueryData<typeof history>(historyKey) ?? [];
       const optimistic = [
         ...prev,
         {
           id: `tmp-${Date.now()}`,
           role: "user",
           content: text,
+          images,
           created_at: new Date().toISOString(),
         },
       ];
@@ -234,9 +307,9 @@ export function AiAssistant() {
       qc.invalidateQueries({ queryKey: actionKey });
       qc.invalidateQueries({ queryKey: ["ai-credits"] });
     },
-    onError: (e: any, _vars, ctx) => {
+    onError: (e: Error, _vars, ctx) => {
       if (ctx?.prev) qc.setQueryData(historyKey, ctx.prev);
-      setInput((current) => current || _vars);
+      setInput((current) => current || _vars.text);
       qc.invalidateQueries({ queryKey: historyKey });
       qc.invalidateQueries({ queryKey: actionKey });
       const msg = e?.message ?? "";
@@ -253,10 +326,21 @@ export function AiAssistant() {
     onSuccess: () => qc.invalidateQueries({ queryKey: historyKey }),
   });
 
-  const submit = () => {
-    const t = input.trim();
-    if (!t || send.isPending || resolve.isPending) return;
-    send.mutate(t);
+  const submit = async ({ files }: PromptInputMessage) => {
+    if (send.isPending || resolve.isPending || preparingImage || recording || transcribing)
+      throw new Error("busy");
+    const text = input.trim();
+    if (!text && !files.length) throw new Error("empty");
+    setPreparingImage(true);
+    try {
+      const images = await Promise.all(files.map(prepareChatImage));
+      await send.mutateAsync({ text, images });
+    } catch (error) {
+      if (!send.isPending && error instanceof Error) toast.error(tr(error.message));
+      throw error;
+    } finally {
+      setPreparingImage(false);
+    }
   };
 
   const freeLeft = credits ? Math.max(0, credits.free_limit - credits.free_used) : 0;
@@ -337,7 +421,7 @@ export function AiAssistant() {
             ) : (
               <Conversation className="min-h-0" aria-label={tr("История чата")}>
                 <ConversationContent className="mx-auto w-full max-w-3xl gap-6 px-5 py-6 sm:px-8">
-                  {history.map((m: any) => (
+                  {history.map((m) => (
                     <Message key={m.id} from={m.role === "user" ? "user" : "assistant"}>
                       <MessageContent
                         className={
@@ -349,7 +433,19 @@ export function AiAssistant() {
                         {m.role === "assistant" ? (
                           <MessageResponse>{m.content}</MessageResponse>
                         ) : (
-                          <div className="whitespace-pre-wrap break-words">{m.content}</div>
+                          <div className="space-y-2">
+                            {m.images?.map((image: ChatImage) => (
+                              <img
+                                key={image.url}
+                                src={image.url}
+                                alt={image.name || tr("Отправленное фото")}
+                                className="max-h-72 w-auto max-w-full rounded-xl object-contain"
+                              />
+                            ))}
+                            {m.content && (
+                              <div className="whitespace-pre-wrap break-words">{m.content}</div>
+                            )}
+                          </div>
                         )}
                       </MessageContent>
                     </Message>
@@ -418,10 +514,16 @@ export function AiAssistant() {
                 </div>
               )}
               <PromptInput
-                onSubmit={() => submit()}
-                maxFiles={0}
+                onSubmit={submit}
+                accept="image/jpeg,image/png,image/webp"
+                maxFiles={1}
+                maxFileSize={CHAT_UPLOAD_BYTES}
+                onError={() => toast.error(tr("Добавьте одно фото JPG, PNG или WebP до 6 МБ"))}
                 className="rounded-3xl [&_[data-slot=input-group]]:rounded-3xl [&_[data-slot=input-group]]:bg-card [&_[data-slot=input-group]]:has-[[data-slot=input-group-control]:focus-visible]:border-agent-end [&_[data-slot=input-group]]:has-[[data-slot=input-group-control]:focus-visible]:ring-agent-end/30"
               >
+                <ImageAttachments
+                  disabled={send.isPending || resolve.isPending || preparingImage}
+                />
                 <PromptInputTextarea
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
@@ -459,24 +561,17 @@ export function AiAssistant() {
                         <Mic />
                       )}
                     </Button>
-                    <PromptInputSubmit
-                      aria-label={tr("Отправить сообщение")}
-                      className="rounded-full"
-                      status={send.isPending ? "submitted" : "ready"}
-                      disabled={
-                        !input.trim() ||
+                    <ImageAwareSubmit
+                      text={input}
+                      pending={send.isPending || preparingImage}
+                      busy={
                         send.isPending ||
+                        preparingImage ||
                         resolve.isPending ||
                         recording ||
                         transcribing
                       }
-                    >
-                      {send.isPending ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <ArrowUp className="h-4 w-4" />
-                      )}
-                    </PromptInputSubmit>
+                    />
                   </div>
                 </PromptInputFooter>
               </PromptInput>

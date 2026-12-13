@@ -1,4 +1,10 @@
 export default {
+  "Добавить фото": "Add photo",
+  "Выбранное фото": "Selected photo",
+  "Удалить фото": "Remove photo",
+  "Отправленное фото": "Sent photo",
+  "Добавьте одно фото JPG, PNG или WebP до 6 МБ": "Add one JPG, PNG or WebP photo up to 6 MB",
+
   "Я вас слушаю": "I'm all ears",
   "Чем помочь в BINO SOZ?": "How can I help with BINO SOZ?",
   "Свернуть чат": "Minimize chat",
