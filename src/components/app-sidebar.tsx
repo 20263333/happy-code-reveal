@@ -39,6 +39,7 @@ import {
   MessageCircle,
   Car,
   FileX,
+  UserRound,
 } from "lucide-react";
 import { useAppLogo } from "@/lib/app-logos";
 import { cn } from "@/lib/utils";
@@ -58,13 +59,14 @@ import {
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { ProfilePreferences } from "@/components/topbar-controls";
 import { NewBadge } from "@/components/new-badge";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { ROLE_LABELS, companyModuleEnabled } from "@/lib/constants";
 import { useT } from "@/lib/i18n";
 import { computeAllowedPages } from "@/lib/app-pages";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 
 export function AppSidebar({ horizontal = false, controls }: { horizontal?: boolean; controls?: ReactNode }) {
   const pathname = useRouterState({ select: (r) => r.location.pathname });
@@ -495,10 +497,13 @@ export function AppSidebar({ horizontal = false, controls }: { horizontal?: bool
           <div className="ml-auto flex max-w-full min-w-0 items-center gap-1 overflow-x-auto rounded-lg bg-background px-1 text-foreground">
             {controls}
             <DropdownMenu>
-              <DropdownMenuTrigger asChild><button type="button" aria-label={tr("Профиль")} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">{(user?.email ?? "?").slice(0, 1).toUpperCase()}</button></DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="max-w-[calc(100vw-2rem)]">
+              <DropdownMenuTrigger asChild><button type="button" aria-label={tr("Профиль")} className="flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground"><UserRound className="h-4 w-4" />{tr("Профиль")}</button></DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-64 max-w-[calc(100vw-2rem)]">
                 <div className="max-w-64 truncate px-2 py-1.5 text-xs text-muted-foreground">{user?.email}<br />{tr(ROLE_LABELS[primaryRole])}</div>
                 {visibleGroups.flatMap((group) => group.items).filter((item, index, all) => ["/settings", "/support"].includes(item.url) && all.findIndex((other) => other.url === item.url) === index).map((item) => <DropdownMenuItem key={item.url} asChild><Link to={item.url}><item.icon className="h-4 w-4" />{item.title}</Link></DropdownMenuItem>)}
+                <DropdownMenuSeparator />
+                <ProfilePreferences />
+                <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={handleSignOut}><LogOut className="h-4 w-4" />{t("common.logout")}</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
