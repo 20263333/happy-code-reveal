@@ -9,7 +9,6 @@ import {
   Trash2,
   Mic,
   Square,
-  PanelRight,
   Maximize2,
   Minimize2,
 } from "lucide-react";
@@ -89,14 +88,12 @@ export function AiAssistantButton({ show }: { show?: boolean }) {
       variant="outline"
       type="button"
       onClick={() => setOpen(!open)}
-      className="h-10 shrink-0 gap-2 rounded-full border-border bg-background px-2.5 text-foreground shadow-xs hover:bg-muted"
+      className="h-10 w-10 shrink-0 rounded-full border-border bg-background p-0 text-foreground shadow-xs hover:bg-muted"
       aria-label="AI Ёрдамчӣ"
       aria-expanded={open}
       title={tr("AI-помощник")}
     >
       <AgentFace />
-      <span className="text-xs font-medium sm:text-sm">{tr("AI-помощник")}</span>
-      <PanelRight className="ml-1 h-4 w-4 text-muted-foreground" />
     </Button>
   );
 }
