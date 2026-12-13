@@ -16,3 +16,5 @@
 - PDF rebar candidates are extracted locally only from explicit diameter, length units and count, then reviewed before entering the calculator; no drawing dimensions or missing quantities are guessed.
 
 - AI chat photos use one byte-validated, browser-resized image per message in a versioned text envelope under existing tenant/user RLS; decode legacy text unchanged and send only the last two prior images to inference, so hosted and VPS history work without schema divergence or public image URLs.
+
+- The AI mascot is a React/SVG adaptation of the owner’s nine-state HTML; a pure activity resolver drives launcher and chat together, with transient text-response expressions and reduced-motion support, because animations must reflect real work without changing AI transport or implying audio playback.

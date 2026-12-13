@@ -1,4 +1,4 @@
-import { useRef, useState, createContext, useContext } from "react";
+import { useRef, useState, useEffect, createContext, useContext } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -44,43 +44,35 @@ import { useT } from "@/lib/i18n";
 import { useAuth } from "@/hooks/use-auth";
 import { transcribeAudio } from "@/lib/ai-transcribe.functions";
 
+import { AgentFace } from "@/components/agent-face";
+import { agentStateFor, type AgentState } from "@/lib/agent-state";
+
 interface AiAssistantContextValue {
   open: boolean;
+  state: AgentState;
+  setState: (state: AgentState) => void;
   setOpen: (v: boolean) => void;
 }
 
 const AiAssistantContext = createContext<AiAssistantContextValue>({
   open: false,
+  state: "idle",
+  setState: () => {},
   setOpen: () => {},
 });
 
 export function AiAssistantProvider({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
+  const [state, setState] = useState<AgentState>("idle");
   return (
-    <AiAssistantContext.Provider value={{ open, setOpen }}>{children}</AiAssistantContext.Provider>
-  );
-}
-
-function AgentFace({ large = false }: { large?: boolean }) {
-  return (
-    <span
-      aria-hidden="true"
-      data-testid="agent-face"
-      className={cn(
-        "agent-mascot relative inline-flex shrink-0",
-        large ? "h-20 w-20 text-[80px]" : "h-8 w-8 text-[32px]",
-      )}
-    >
-      <span className="agent-gaze" data-testid="agent-gaze">
-        <span className="agent-eye" data-testid="agent-eye" />
-        <span className="agent-eye" />
-      </span>
-    </span>
+    <AiAssistantContext.Provider value={{ open, setOpen, state, setState }}>
+      {children}
+    </AiAssistantContext.Provider>
   );
 }
 
 export function AiAssistantButton({ show }: { show?: boolean }) {
-  const { open, setOpen } = useContext(AiAssistantContext);
+  const { open, setOpen, state } = useContext(AiAssistantContext);
   const { tr } = useT();
   if (!show) return null;
   return (
@@ -93,7 +85,7 @@ export function AiAssistantButton({ show }: { show?: boolean }) {
       aria-expanded={open}
       title={tr("AI-помощник")}
     >
-      <AgentFace />
+      <AgentFace state={state} />
     </Button>
   );
 }
@@ -164,9 +156,17 @@ function ImageAwareSubmit({
 }
 
 export function AiAssistant() {
-  const { open, setOpen } = useContext(AiAssistantContext);
+  const { open, setOpen, setState } = useContext(AiAssistantContext);
   const [input, setInput] = useState("");
   const [preparingImage, setPreparingImage] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [sleeping, setSleeping] = useState(false);
+  const [activityTick, setActivityTick] = useState(0);
+  const [reaction, setReaction] = useState<"speaking" | "happy" | null>(null);
+  const wake = () => {
+    setSleeping(false);
+    setActivityTick((t) => t + 1);
+  };
   const [expanded, setExpanded] = useState(true);
   const qc = useQueryClient();
   const { tr } = useT();
@@ -246,7 +246,7 @@ export function AiAssistant() {
     setRecording(false);
   };
 
-  const { data: history = [] } = useQuery({
+  const { data: history = [], isFetching: fetchingHistory } = useQuery({
     queryKey: historyKey,
     queryFn: () => historyFn(),
     enabled: open,
@@ -265,6 +265,7 @@ export function AiAssistant() {
   const resolve = useMutation({
     mutationFn: (data: { id: string; confirm: boolean }) => resolveFn({ data }),
     onSuccess: (result) => {
+      setReaction(result.cancelled ? null : "happy");
       qc.invalidateQueries();
       toast.success(tr(result.cancelled ? "Изменения отменены" : "Изменения сохранены"));
     },
@@ -283,6 +284,7 @@ export function AiAssistant() {
       });
     },
     onMutate: async ({ text, images }: { text: string; images: ChatImage[] }) => {
+      setReaction(null);
       await qc.cancelQueries({ queryKey: historyKey });
       const prev = qc.getQueryData<typeof history>(historyKey) ?? [];
       const optimistic = [
@@ -300,6 +302,7 @@ export function AiAssistant() {
       return { prev };
     },
     onSuccess: () => {
+      setReaction("speaking");
       qc.invalidateQueries({ queryKey: historyKey });
       qc.invalidateQueries({ queryKey: actionKey });
       qc.invalidateQueries({ queryKey: ["ai-credits"] });
@@ -328,7 +331,7 @@ export function AiAssistant() {
       throw new Error("busy");
     const text = input.trim();
     if (!text && !files.length) throw new Error("empty");
-    setPreparingImage(true);
+    setPreparingImage(files.length > 0);
     try {
       const images = await Promise.all(files.map(prepareChatImage));
       await send.mutateAsync({ text, images });
@@ -339,6 +342,59 @@ export function AiAssistant() {
       setPreparingImage(false);
     }
   };
+
+  const state = agentStateFor({
+    recording,
+    transcribing,
+    preparingImage,
+    sending: send.isPending,
+    sendingImage: Boolean(send.variables?.images.length),
+    resolving: resolve.isPending,
+    fetching: open && fetchingHistory,
+    clearing: clear.isPending,
+    reaction,
+    focused: open && focused,
+    sleeping,
+  });
+  useEffect(() => {
+    setState(state);
+  }, [state, setState]);
+  useEffect(() => {
+    if (!reaction) return;
+    const timer = window.setTimeout(
+      () => setReaction(reaction === "speaking" ? "happy" : null),
+      reaction === "speaking" ? 4000 : 2000,
+    );
+    return () => window.clearTimeout(timer);
+  }, [reaction]);
+  useEffect(() => {
+    setSleeping(false);
+    if (
+      recording ||
+      transcribing ||
+      preparingImage ||
+      send.isPending ||
+      resolve.isPending ||
+      clear.isPending ||
+      fetchingHistory ||
+      reaction
+    )
+      return;
+    const timer = window.setTimeout(() => setSleeping(true), 60000);
+    return () => window.clearTimeout(timer);
+  }, [
+    open,
+    input,
+    activityTick,
+    recording,
+    transcribing,
+    preparingImage,
+    send.isPending,
+    resolve.isPending,
+    clear.isPending,
+    fetchingHistory,
+    reaction,
+  ]);
 
   const freeLeft = credits ? Math.max(0, credits.free_limit - credits.free_used) : 0;
   const totalLeft = freeLeft + (credits?.paid_balance ?? 0);
@@ -352,6 +408,8 @@ export function AiAssistant() {
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-foreground/20 backdrop-blur-sm" />
         <DialogPrimitive.Content
           aria-describedby={undefined}
+          onPointerDown={wake}
+          onKeyDown={wake}
           className={cn(
             "fixed z-50 flex min-h-0 flex-col overflow-hidden border border-border bg-background text-foreground shadow-2xl outline-none",
             expanded
@@ -361,7 +419,7 @@ export function AiAssistant() {
         >
           <div className="flex shrink-0 items-center justify-between gap-3 px-5 py-4 sm:px-7">
             <div className="flex min-w-0 items-center gap-2.5">
-              <AgentFace />
+              <AgentFace state={state} />
               <DialogPrimitive.Title className="truncate text-sm font-semibold">
                 {tr("AI-помощник")}
               </DialogPrimitive.Title>
@@ -409,7 +467,7 @@ export function AiAssistant() {
           >
             {empty ? (
               <div className="mx-auto flex w-full max-w-3xl shrink-0 flex-col items-center gap-5 px-5 pt-8 pb-7 text-center">
-                <AgentFace large />
+                <AgentFace large state={state} />
                 <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">
                   {tr("Я вас слушаю")}
                 </h2>
@@ -523,6 +581,11 @@ export function AiAssistant() {
                 />
                 <PromptInputTextarea
                   value={input}
+                  onFocus={() => {
+                    setFocused(true);
+                    wake();
+                  }}
+                  onBlur={() => setFocused(false)}
                   onChange={(e) => setInput(e.target.value)}
                   aria-label={tr("Напишите сообщение…")}
                   placeholder={

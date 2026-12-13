@@ -1,5 +1,9 @@
 # Roadmap
 
+## Nine-state AI mascot
+- [x] Adapt the uploaded SVG states and connect to real chat activity, preserving existing AI functions.
+- [x] Seventeen unit tests passed; temporary-account browser check covered all nine states, image send, simulated microphone/transcription, inactivity/wake, reduced motion and 390px layout with no page errors. Responses were browser-only fictional data; no real company records or model calls were changed. VPS not exercised.
+
 ## AI chat images
 - [x] Added one JPG/PNG/WebP photo (upload up to 6 MB, locally resized to at most 1 MB), selection/removal, image-only submit, tenant/user-protected history text envelope, and real image parts for the existing model/provider paths. No public storage URL or schema change.
 - [x] Fifteen tests passed for image validation/history/model payload and existing AI errors. Temporary-account browser checks at 1280/390px passed for select/remove, image-only payload, sent preview/reload with simulated history, and preserving photo/text after network failure. Real GPT-5.4 vision read the fictional screenshot error (-500 TJS) and suggested a positive amount. Live company-history persistence and the owner’s VPS were not exercised.
