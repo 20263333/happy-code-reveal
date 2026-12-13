@@ -62,8 +62,10 @@
 :root {
   --agent-start: #e477ed;
   --agent-end: #7467ff;
-  --agent-face: oklch(0.22 0.045 285);
-  --agent-eyes: oklch(0.99 0.003 285);
+  --agent-mid: #8f5cf4;
+  --agent-sky: #7f98ff;
+  --agent-face: #0c0821;
+  --agent-eyes: #f7f7fa;
   --radius: 0.75rem;
 
   --background: oklch(0.985 0.005 240);
@@ -258,22 +260,26 @@
 @keyframes bino-image-in { from { opacity: 0; transform: translateY(18px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
 
 /* The uploaded mascot stays unchanged; only the replacement eye layer moves. */
-.agent-mascot { border-radius: 30%; }
-.agent-face-cover {
-  position: absolute;
-  left: 22%; top: 23%; width: 56%; height: 43%;
-  border-radius: 50%;
-  background: var(--agent-face);
-  filter: blur(.055em);
+.agent-mascot {
+  border-radius: 32%;
+  background:
+    radial-gradient(circle at 49% 48%,
+      var(--agent-face) 0%,
+      color-mix(in srgb, var(--agent-face) 94%, transparent) 14%,
+      color-mix(in srgb, var(--agent-face) 62%, transparent) 32%,
+      color-mix(in srgb, var(--agent-face) 24%, transparent) 50%,
+      transparent 70%),
+    linear-gradient(135deg, var(--agent-start) 10%, var(--agent-mid) 46%, var(--agent-end) 66%, var(--agent-sky) 100%);
+  box-shadow: 0 0 .09em color-mix(in srgb, var(--agent-mid) 55%, transparent);
 }
 .agent-gaze {
   position: absolute;
-  left: 29%; top: 36%; width: 43%; height: 19%;
+  left: 28.5%; top: 35.5%; width: 45.5%; height: 19%;
   display: flex; justify-content: space-between;
   animation: agent-look 7s ease-in-out infinite;
 }
 .agent-eye {
-  width: 26%; height: 100%; border-radius: 999px;
+  width: 24%; height: 100%; border-radius: 999px;
   background: var(--agent-eyes);
   box-shadow: 0 0 .06em color-mix(in oklch, var(--agent-eyes) 28%, transparent);
   transform-origin: center;

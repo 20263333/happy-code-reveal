@@ -44,7 +44,6 @@ import { AiActionReview } from "@/components/ai-action-review";
 import { useT } from "@/lib/i18n";
 import { useAuth } from "@/hooks/use-auth";
 import { transcribeAudio } from "@/lib/ai-transcribe.functions";
-import agentReference from "@/assets/ai-agent-reference.png.asset.json";
 
 interface AiAssistantContextValue {
   open: boolean;
@@ -69,18 +68,10 @@ function AgentFace({ large = false }: { large?: boolean }) {
       aria-hidden="true"
       data-testid="agent-face"
       className={cn(
-        "agent-mascot relative inline-flex shrink-0 overflow-hidden",
+        "agent-mascot relative inline-flex shrink-0",
         large ? "h-20 w-20 text-[80px]" : "h-8 w-8 text-[32px]",
       )}
     >
-      <img
-        src={agentReference.url}
-        alt=""
-        width={97}
-        height={98}
-        className="absolute inset-0 size-full object-fill"
-      />
-      <span className="agent-face-cover" />
       <span className="agent-gaze" data-testid="agent-gaze">
         <span className="agent-eye" data-testid="agent-eye" />
         <span className="agent-eye" />
