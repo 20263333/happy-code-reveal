@@ -8,7 +8,6 @@ import { usePrefs, CURRENCY_LABEL, type Currency } from "@/lib/preferences";
 import { NotificationsBell } from "@/components/notifications-bell";
 import { FundingBell } from "@/components/funding-bell";
 import { AiAssistantButton } from "@/components/ai-assistant";
-import { ZhkQuickButtons } from "@/components/zhk-quick-buttons";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { lockNow } from "@/lib/pin";
@@ -74,7 +73,6 @@ export function TopbarControls({ showAi }: { showAi?: boolean }) {
 
   return (
     <div className="flex items-center gap-1">
-      <ZhkQuickButtons />
       <AiAssistantButton show={showAi} />
       <ScreenRotateButton />
       {hasPin && (

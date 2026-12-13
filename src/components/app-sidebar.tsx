@@ -478,17 +478,17 @@ export function AppSidebar({ horizontal = false, controls }: { horizontal?: bool
     };
     return (
       <header data-testid="horizontal-menu" className="sticky top-0 z-30 min-w-0 border-b border-border bg-background shadow-xs">
-        <div className="flex min-w-0 flex-wrap items-center gap-2 bg-sidebar px-3 py-2 text-sidebar-foreground lg:flex-nowrap lg:px-6">
+        <div className="flex min-w-0 flex-wrap items-center gap-3 bg-sidebar px-3 py-3 text-sidebar-foreground xl:flex-nowrap lg:px-6">
           <Link to="/" className="flex shrink-0 items-center gap-2" aria-label={t("app.name")}>
             <img src={faviconUrl} alt="Binosoz.tj" className="h-10 w-10 object-contain" />
             <span className="hidden font-display text-sm font-semibold xl:inline">{t("app.name")}</span>
           </Link>
-          <nav aria-label={tr("Отделы")} className="order-3 flex w-full min-w-0 gap-1 overflow-x-auto lg:order-none lg:w-auto lg:flex-1">
+          <nav aria-label={tr("Отделы")} className="order-3 flex w-full min-w-0 gap-2 overflow-x-auto sm:[justify-content:safe_end] xl:order-none xl:ml-auto xl:w-auto xl:flex-1">
             {visibleGroups.map((group) => (
               <button key={group.label} type="button" title={group.label} aria-pressed={selected?.label === group.label}
                 onClick={() => setChosenGroup({ label: group.label, pathname })}
-                className={cn("flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-sidebar-ring", selected?.label === group.label ? "bg-sidebar-accent text-sidebar-foreground" : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground")}>
-                <group.icon className="h-4 w-4 shrink-0" /><span>{shortLabels[group.label] ?? group.label}</span>
+                className={cn("flex min-h-12 shrink-0 items-center gap-2.5 rounded-xl px-4 py-3 text-base font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-sidebar-ring", selected?.label === group.label ? "bg-sidebar-accent text-sidebar-foreground" : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground")}>
+                <group.icon className="h-5 w-5 shrink-0" /><span>{shortLabels[group.label] ?? group.label}</span>
               </button>
             ))}
           </nav>
