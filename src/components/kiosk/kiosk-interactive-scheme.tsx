@@ -810,6 +810,48 @@ export function KioskInteractiveScheme({
             onPointerCancel={handlePointerUpCanvas}
             onDoubleClick={handleDoubleClickCanvas}
           >
+            {/* Floor tabs stay available when only the scheme occupies the screen. */}
+            {isFullscreen && schemeUrl && sortedFloors.length > 0 && (
+              <div
+                data-testid="fullscreen-floors"
+                className="absolute left-1/2 top-3 z-40 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-2 overflow-x-auto rounded-2xl border border-border/70 bg-card/95 p-2 shadow-2xl backdrop-blur-md"
+              >
+                <Layers className="ml-1 hidden h-4 w-4 shrink-0 text-primary sm:block" />
+                {sortedFloors.map((fl) => {
+                  const aptsCount = apartmentsByFloor.get(fl.id)?.length ?? 0;
+                  const isActive = fl.id === activeFloorId;
+                  return (
+                    <button
+                      key={fl.id}
+                      type="button"
+                      aria-pressed={isActive}
+                      onClick={() => setActiveFloorId(fl.id)}
+                      className={cn(
+                        "flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-bold transition-all",
+                        isActive
+                          ? "bg-primary text-primary-foreground shadow-md"
+                          : "border border-border/50 bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground",
+                      )}
+                    >
+                      <span>{fl.floor_number}-ум ошёна</span>
+                      {aptsCount > 0 && (
+                        <span
+                          className={cn(
+                            "rounded-full px-1.5 py-0.5 font-mono text-[10px] font-semibold",
+                            isActive
+                              ? "bg-primary-foreground/20 text-primary-foreground"
+                              : "bg-background/80 text-foreground",
+                          )}
+                        >
+                          {aptsCount}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
             {/* Notification Banner when Clean View is Active */}
             {!showPins && !isEditing && schemeUrl && (
               <div className="absolute top-3 left-1/2 -translate-x-1/2 bg-neutral-900/90 backdrop-blur-md border border-emerald-500/30 text-neutral-200 text-xs px-3.5 py-1.5 rounded-full shadow-2xl flex items-center gap-2 z-30 animate-in fade-in slide-in-from-top-2">
