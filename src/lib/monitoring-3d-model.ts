@@ -16,12 +16,12 @@ export type Wall = { ax: number; az: number; bx: number; bz: number; y: number; 
 /** One floor plate cut to a recognised outline: which outline, bottom height, thickness and state. */
 export type Plate = { shape: number; x: number; z: number; y: number; h: number; kind: 'solid' | 'ghost' | 'work' };
 /** Centre and size of one box: x, y, z, width, height, depth. */
-export type Box = [number, number, number, number, number, number];
+export type Box = [number, number, number, number, number, number, number?];
 export type Point3D = [number, number, number];
 /** One separately poured piece of a floor (a column, a core wall or the floor plate), for marking it by hand. */
 export type FramePart = { box: Box; id: string; done: boolean };
 /** An excavation under a block: an earthen pit with sloping sides below the opening cut in the ground plate, wider than the building so it shows around it. */
-export type Pit = { blockId: string; frame: number; x: number; z: number; topW: number; topD: number; bottomW: number; bottomD: number; depth: number };
+export type Pit = { blockId: string; frame: number; x: number; z: number; topW: number; topD: number; bottomW: number; bottomD: number; depth: number; angle?: number };
 export type Label = { text: string; x: number; y: number; z: number; size: number };
 export type Scene3D = {
   solidSlabs: Box[]; solidFrame: Box[]; ghostSlabs: Box[]; ghostFrame: Box[]; formwork: Box[]; pads: Box[];
@@ -65,6 +65,26 @@ const GROUND = 0.12;
 const share = (value: number | null | undefined) => Math.max(0, Math.min(100, value ?? 0)) / 100;
 const ROWS = [-DEPTH / 2 + 0.4, -1.6, 1.6, DEPTH / 2 - 0.4];
 
+/** Same clockwise plan rotation as the 3D Y axis, shared with the flat fallback and distance check. */
+export function rotatePlan(x: number, z: number, angle: number): [number, number] {
+  return [x * Math.cos(angle) + z * Math.sin(angle), -x * Math.sin(angle) + z * Math.cos(angle)];
+}
+/** Turns just the pieces appended for this block, preserving every hand-mark identity. */
+function rotateSceneBlock(scene: Scene3D, starts: Record<string, number>, x: number, z: number, angle: number) {
+  if (!angle) return;
+  const at = (px: number, pz: number) => { const [rx, rz] = rotatePlan(px - x, pz - z, angle); return [x + rx, z + rz] as const; };
+  const seen = new Set<Box>();
+  const box = (b: Box) => { if (seen.has(b)) return; seen.add(b); const p = at(b[0], b[2]); b[0] = p[0]; b[2] = p[1]; b[6] = angle; };
+  for (const key of ['solidSlabs', 'solidFrame', 'ghostSlabs', 'ghostFrame', 'formwork', 'pads', 'earth', 'plots', 'pitBottoms'] as const) for (const b of scene[key].slice(starts[key] ?? 0)) box(b);
+  for (const part of scene.frameParts.slice(starts['frameParts'] ?? 0)) box(part.box);
+  for (const key of ['walls', 'wallWork', 'wallAhead', 'basementWalls'] as const) for (const wall of scene[key].slice(starts[key] ?? 0)) {
+    const a = at(wall.ax, wall.az), b = at(wall.bx, wall.bz); wall.ax = a[0]; wall.az = a[1]; wall.bx = b[0]; wall.bz = b[1];
+  }
+  for (const label of scene.labels.slice(starts['labels'] ?? 0)) { const p = at(label.x, label.z); label.x = p[0]; label.z = p[1]; }
+  for (const shape of scene.shapes.slice(starts['shapes'] ?? 0)) shape.forEach(point => { const p = rotatePlan(point[0], point[1], angle); point[0] = p[0]; point[1] = p[1]; });
+  for (const pit of scene.pits.slice(starts['pits'] ?? 0)) pit.angle = angle;
+}
+
 /** How the floors of a block split by its frame progress: poured floors, the one in work, and those still ahead. */
 export function floorStates(floors: number, progress: number | null): { built: number; active: number | null } {
   const share = Math.max(0, Math.min(100, progress ?? 0)) / 100;
@@ -94,15 +114,34 @@ function place(blocks: Block3D[]) {
   return { placed, cellX, cellZ };
 }
 /** One building on the site: centre and overall size on plan, in metres. */
-export type BlockPlace = { id: string; name: string; x: number; z: number; width: number; depth: number };
+export type BlockPlace = { id: string; name: string; x: number; z: number; width: number; depth: number; angle?: number };
 export function siteLayout(blocks: Block3D[]): BlockPlace[] {
-  return place(blocks).placed.map(item => ({ id: item.block.id, name: item.block.name, x: item.x, z: item.z, width: item.width, depth: item.depth }));
+  return place(blocks).placed.map(item => ({ id: item.block.id, name: item.block.name, x: item.x, z: item.z, width: item.width, depth: item.depth, angle: item.block.position?.angle ?? 0 }));
 }
 /** Clear distance between two buildings by their overall size on plan (not their ground plates): 0 when they touch, negative by how deep they run into each other. */
 export function buildingGap(a: BlockPlace, b: BlockPlace): number {
-  const dx = Math.abs(a.x - b.x) - (a.width + b.width) / 2, dz = Math.abs(a.z - b.z) - (a.depth + b.depth) / 2;
-  const gap = dx <= 0 && dz <= 0 ? Math.max(dx, dz) : Math.hypot(Math.max(dx, 0), Math.max(dz, 0));
-  return Math.round(gap * 100) / 100;
+  const ring = (p: BlockPlace): [number, number][] => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sz]) => {
+    const [rx, rz] = rotatePlan((sx ?? 0) * p.width / 2, (sz ?? 0) * p.depth / 2, (p.angle ?? 0) * Math.PI / 180);
+    return [p.x + rx, p.z + rz];
+  });
+  const ar = ring(a), br = ring(b);
+  let penetration = Infinity, separated = false;
+  for (const degrees of [a.angle ?? 0, (a.angle ?? 0) + 90, b.angle ?? 0, (b.angle ?? 0) + 90]) {
+    const rad = degrees * Math.PI / 180, nx = Math.cos(rad), nz = -Math.sin(rad);
+    const ap = ar.map(([x, z]) => x * nx + z * nz), bp = br.map(([x, z]) => x * nx + z * nz);
+    const overlap = Math.min(Math.max(...ap) - Math.min(...bp), Math.max(...bp) - Math.min(...ap));
+    if (overlap < -1e-8) separated = true;
+    penetration = Math.min(penetration, overlap);
+  }
+  if (!separated) return penetration < 1e-8 ? 0 : -Math.round(penetration * 100) / 100;
+  const toEdge = (p: [number, number], u: [number, number], v: [number, number]) => {
+    const dx = v[0] - u[0], dz = v[1] - u[1];
+    const t = Math.max(0, Math.min(1, ((p[0] - u[0]) * dx + (p[1] - u[1]) * dz) / (dx * dx + dz * dz)));
+    return Math.hypot(p[0] - u[0] - t * dx, p[1] - u[1] - t * dz);
+  };
+  const gaps: number[] = [];
+  for (const [from, to] of [[ar, br], [br, ar]]) for (const point of from ?? []) (to ?? []).forEach((u, i) => { const v = to?.[(i + 1) % 4]; if (v) gaps.push(toEdge(point, u, v)); });
+  return Math.round(Math.min(...gaps) * 100) / 100;
 }
 /** The closest other building to the given one, or null when it stands alone. */
 export function nearestBuilding(places: BlockPlace[], id: string): { name: string; gap: number } | null {
@@ -120,16 +159,22 @@ export function buildScene(blocks: Block3D[]): Scene3D {
   const scene: Scene3D = { solidSlabs: [], solidFrame: [], ghostSlabs: [], ghostFrame: [], formwork: [], pads: [], labels: [], spanX: 0, spanZ: 0, height: 0, shapes: [], plates: [], earth: [], plots: [], pits: [], pitBottoms: [], centres: [], walls: [], wallWork: [], wallAhead: [], basementWalls: [], wallsDone: 0, wallsTotal: 0, frameParts: [], frameDone: 0 };
   const { placed, cellX, cellZ } = place(blocks);
   const plotW = cellX - BLOCK_PLOT_GAP, plotD = cellZ - BLOCK_PLOT_GAP;
-  const minX = placed.length ? Math.min(...placed.map(item => item.x - cellX / 2)) : -cellX / 2;
-  const maxX = placed.length ? Math.max(...placed.map(item => item.x + cellX / 2)) : cellX / 2;
-  const minZ = placed.length ? Math.min(...placed.map(item => item.z - cellZ / 2)) : 0;
-  const maxZ = placed.length ? Math.max(...placed.map(item => item.z + cellZ / 2)) : 0;
+  const extent = (item: (typeof placed)[number], axis: 'x' | 'z') => {
+    const angle = (item.block.position?.angle ?? 0) * Math.PI / 180;
+    return (axis === 'x' ? Math.abs(Math.cos(angle)) * cellX + Math.abs(Math.sin(angle)) * cellZ : Math.abs(Math.sin(angle)) * cellX + Math.abs(Math.cos(angle)) * cellZ) / 2;
+  };
+  const minX = placed.length ? Math.min(...placed.map(item => item.x - extent(item, 'x'))) : -cellX / 2;
+  const maxX = placed.length ? Math.max(...placed.map(item => item.x + extent(item, 'x'))) : cellX / 2;
+  const minZ = placed.length ? Math.min(...placed.map(item => item.z - extent(item, 'z'))) : 0;
+  const maxZ = placed.length ? Math.max(...placed.map(item => item.z + extent(item, 'z'))) : 0;
   const centreX = (minX + maxX) / 2, centreZ = (minZ + maxZ) / 2;
   scene.spanX = maxX - minX;
   scene.spanZ = maxZ - minZ;
   placed.forEach(({ block, bays, width, depth, outline, planWalls, x: placedX, z: placedZ }) => {
+    const starts = Object.fromEntries(Object.entries(scene).filter(([, value]) => Array.isArray(value)).map(([key, value]) => [key, (value as unknown[]).length]));
     const x = placedX - centreX;
     const z = placedZ - centreZ;
+    const finish = () => rotateSceneBlock(scene, starts, x, z, (block.position?.angle ?? 0) * Math.PI / 180);
     // Frame pieces marked by hand decide what is poured; otherwise the frame percent fills floor after floor.
     const hand = frameByHand(block.marks);
     const { built, active } = hand ? { built: 0, active: null } : floorStates(block.floors, block.progress);
@@ -227,6 +272,7 @@ export function buildScene(blocks: Block3D[]): Scene3D {
       const top = block.floors * FLOOR + SLAB;
       scene.height = Math.max(scene.height, top);
       scene.labels.push({ text: block.name, x, y: top + 2.6, z, size: 3 });
+      finish();
       return;
     }
     (started ? scene.solidSlabs : scene.ghostSlabs).push([x, SLAB / 2 + 0.05, z, width + 1.2, SLAB, DEPTH + 1.2]);
@@ -278,6 +324,7 @@ export function buildScene(blocks: Block3D[]): Scene3D {
     const roof = block.floors * FLOOR + SLAB;
     scene.height = Math.max(scene.height, roof);
     scene.labels.push({ text: block.name, x, y: roof + 2.6, z, size: 3 });
+    finish();
   });
   return scene;
 }
@@ -320,6 +367,7 @@ export function pitQuads(pit: Pit): Point3D[][] {
   ];
   const top = ring(pit.topW, pit.topD, 0);
   const bottom = ring(pit.bottomW, pit.bottomD, -pit.depth);
+  for (const point of [...top, ...bottom]) { const [rx, rz] = rotatePlan(point[0] - pit.x, point[2] - pit.z, pit.angle ?? 0); point[0] = pit.x + rx; point[2] = pit.z + rz; }
   return [...top.map((point, i) => {
     const next = (i + 1) % 4;
     return [point, top[next]!, bottom[next]!, bottom[i]!];
@@ -329,12 +377,14 @@ export function pitQuads(pit: Pit): Point3D[][] {
 /** Line segments (12 edges per box) so slabs read as crisp floor plates. */
 export function edgePositions(boxes: Box[]): number[] {
   const out: number[] = [];
-  for (const [x, y, z, w, h, d] of boxes) {
+  for (const [x, y, z, w, h, d, angle = 0] of boxes) {
+    const start = out.length;
     for (const a of [-1, 1]) for (const b of [-1, 1]) {
       out.push(x - w / 2, y + (a * h) / 2, z + (b * d) / 2, x + w / 2, y + (a * h) / 2, z + (b * d) / 2);
       out.push(x + (a * w) / 2, y - h / 2, z + (b * d) / 2, x + (a * w) / 2, y + h / 2, z + (b * d) / 2);
       out.push(x + (a * w) / 2, y + (b * h) / 2, z - d / 2, x + (a * w) / 2, y + (b * h) / 2, z + d / 2);
     }
+    if (angle) for (let i = start; i < out.length; i += 3) { const [rx, rz] = rotatePlan((out[i] ?? 0) - x, (out[i + 2] ?? 0) - z, angle); out[i] = x + rx; out[i + 2] = z + rz; }
   }
   return out;
 }

@@ -11,3 +11,6 @@
 - Floor delivery notes and brigade payouts reach the warehouse, expenses and cash only through database triggers on their own rows (opt-in flag, link ids set by the trigger, never by the caller), so one record makes exactly one accounting entry and its correction or removal reverses it; a posted delivery moves quantities only, money is posted by the payout.
 - Stage plan (project_stages.budget) and expenses.stage_id are read apart from the required reads and written only when set, because an older server may lack the columns; spending without a stage is shown on its own line, never spread over stages.
 - The distance between buildings comes from siteLayout, the same placement buildScene draws from, so the number and the picture cannot disagree.
+
+- Block placement stores an optional angle in projects.footprint.position; both renderers, mark-pick covers, edges and oriented-building distance use the shared plan rotation, so rotating never changes element identities.
+- PDF rebar candidates are extracted locally only from explicit diameter, length units and count, then reviewed before entering the calculator; no drawing dimensions or missing quantities are guessed.

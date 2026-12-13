@@ -258,7 +258,7 @@ function StageForm({ stage, projectId, companyId, onDone }: {
         </div>
       </div>
       <div className="space-y-1.5"><Label>Маблағи нақшавии марҳила (пул)</Label>
-        <Input type="number" min={0} step="any" value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="масалан: 500000" /></div>
+        <Input aria-label="Маблағи нақшавии марҳила (пул)" type="number" min={0} step="any" value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="масалан: 500000" /></div>
       <div className="space-y-1.5"><Label>Фоизи иҷроиш ({progress}%)</Label>
         <Input type="range" min={0} max={100} value={progress} onChange={(e) => setProgress(Number(e.target.value))} /></div>
       <DialogFooter><Button type="submit" disabled={save.isPending}>Захира</Button></DialogFooter>

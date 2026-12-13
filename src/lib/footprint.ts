@@ -3,7 +3,7 @@ export type PlanPoint = [number, number];
 export type PlanWall = { a: PlanPoint; b: PlanPoint; exterior: boolean };
 export type MetreWall = { a: PlanPoint; b: PlanPoint; exterior: boolean };
 /** Independent offset of one block on the 3D site, in metres from its automatic grid place. */
-export type BlockPosition = { x: number; z: number };
+export type BlockPosition = { x: number; z: number; angle?: number };
 /** Building outline and, when recognised, each individual wall on the plan. */
 export type Footprint = { points: PlanPoint[]; aspect: number; walls?: PlanWall[]; position?: BlockPosition };
 /** A block without an uploaded outline can still have its own saved place on the site. */
@@ -61,10 +61,11 @@ export function cleanBlockPosition(raw: unknown): BlockPosition | null {
   if (!raw || typeof raw !== 'object') return null;
   const value = (raw as { position?: unknown }).position;
   if (!value || typeof value !== 'object') return null;
-  const source = value as { x?: unknown; z?: unknown };
+  const source = value as { x?: unknown; z?: unknown; angle?: unknown };
   const x = Number(source.x), z = Number(source.z);
   if (!Number.isFinite(x) || !Number.isFinite(z)) return null;
-  return { x: clamp(x, -MAX_BLOCK_OFFSET, MAX_BLOCK_OFFSET), z: clamp(z, -MAX_BLOCK_OFFSET, MAX_BLOCK_OFFSET) };
+  const angle = Number(source.angle);
+  return { x: clamp(x, -MAX_BLOCK_OFFSET, MAX_BLOCK_OFFSET), z: clamp(z, -MAX_BLOCK_OFFSET, MAX_BLOCK_OFFSET), ...(Number.isFinite(angle) ? { angle: clamp(angle, -180, 180) } : {}) };
 }
 
 /** Keeps a usable outline and any individual wall segments inside the same image coordinate system. */

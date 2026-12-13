@@ -1,15 +1,21 @@
 # Roadmap
 
+## Complete the remaining construction controls
+- [x] Rotation, PDF rebar review and the previously unchecked stage/expense fields completed and browser-tested; 81 tests pass across seven files.
+- [x] Temporary company, blocks, stages, expenses, role, profile and tariff removed after checks.
+- [ ] Verify on the owner's structural drawing — requires their PDF, especially for scanned/ambiguous schedules and drawing-specific beam/stair geometry.
+- [ ] Deploy on the owner's VPS — deployment scripts include the accounting SQL; no authenticated VPS connection is available here.
+
 ## Accounting links, stage plan and building distance
 - [x] A floor delivery note can be posted through the warehouse (ticked by default for new notes): one receipt plus one issue to the block with the note's price, corrected and removed together with the note. Signed-in owner check: 5 m³ at 700 → one receipt, one issue, block stock 5; corrected to 6 → still one of each with 6; removed → none left. Existing notes stay unposted.
 - [x] A floor payout to a brigade can be posted through expenses and cash (ticked by default): one block expense (category «masters», floor and monolith stage filled in) and one cash-out in the block's register; removing the payout removes both. Signed-in check: 200 → one expense and one cash operation of 200, removed → none.
-- [x] Plan / done / spent / left per stage in the block card («Материал» tab), with spending without a stage as its own line; plan amount in the stage form, optional stage in the expense form. Checked signed-in with a 1000 plan and a 200 payout → 800 left. The stage picker in the expense form and the plan field in the stage form were not clicked through.
+- [x] Plan / done / spent / left per stage in the block card («Материал» tab), with spending without a stage as its own line; plan amount in the stage form, optional stage in the expense form. Checked signed-in with a 1000 plan and a 200 payout → 800 left. Both fields now clicked through with a temporary owner: stage plan 1200 saved, expense 50 attached to monolith and shown in the block stage table.
 - [x] Rebar weight helper in the element form (diameter × length × count). Checked: Ø12 × 6 m × 100 → 0.533 t.
 - [x] «Расположение» shows the clear distance to the nearest building by overall size, follows X/Z while typing, and warns when buildings run into each other. Checked: 14 m automatic, 0 at X=14, 2 m overlap warning at X=16.
 - [x] Fixed on the way: removing the only receipt of a warehouse item failed with a database error (reproduced with a temporary receipt, fixed, re-run passed).
 - [x] 79 tests pass across the touched files; temporary company, blocks, register, tariff and test user rows removed.
-- [ ] Turning a block by an angle on the site — not built: every part of the picture is drawn axis-aligned in both the 3D and the flat view, so rotation needs both redrawn.
-- [ ] Rebar weight straight from the owner's structural drawing — waits on the drawing (PDF).
+- [x] Turning a block by a saved angle on the site (-180 to 180 degrees), including ground, pit, foundation, frame, plates, walls, labels and mark-pick covers in 3D and flat fallback. Distance uses oriented building bounds. Signed-in temporary-owner check: 90 degrees saved and survived reload; mobile controls have no horizontal overflow.
+- [x] Local PDF rebar import in the element calculator: explicit diameter / length with units / count → editable source-backed review → confirm → use weight → existing element save. Signed-in check: Ø12 × 6 m × 100 → 0.533 t; unconfirmed rows do not change the element quantity. Scanned drawings and ambiguous table columns are not guessed; verifying the owner's drawing waits on their PDF.
 - [ ] Deploy on VPS (scripts/vps-construction-block-sync.sql carries all of the above) — awaiting the owner's server update; not verified there.
 
 ## Separate touching 3D blocks

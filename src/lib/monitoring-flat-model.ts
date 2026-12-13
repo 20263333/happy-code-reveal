@@ -1,4 +1,4 @@
-import { pitQuads, WALL_COLORS, type Box, type Scene3D } from './monitoring-3d-model';
+import { rotatePlan, pitQuads, WALL_COLORS, type Box, type Scene3D } from './monitoring-3d-model';
 
 /** One filled polygon of the flat drawing, in model units on the screen plane (y grows downwards). */
 export type FlatFace = { points: [number, number][]; color: string; opacity: number; line: string | null; /** The wall this face belongs to, so a click can find it. */ wall?: string };
@@ -24,18 +24,19 @@ export function flatScene(scene: Scene3D, yaw: number, pitch: number, ahead: fal
     return best;
   };
   const items: { group: number; level: number; depth: number; faces: FlatFace[] }[] = [];
-  const box = ([x, y, z, w, h, d]: Box, color: string, opacity: number, line: string | null, sides = true, look?: { top: string; level: number }, id?: string) => {
+  const box = ([x, y, z, w, h, d, angle = 0]: Box, color: string, opacity: number, line: string | null, sides = true, look?: { top: string; level: number }, id?: string) => {
     const x0 = x - w / 2, x1 = x + w / 2, y0 = y - h / 2, y1 = y + h / 2, z0 = z - d / 2, z1 = z + d / 2;
+    const corner = (px: number, py: number, pz: number) => { const [rx, rz] = rotatePlan(px - x, pz - z, angle); return at(x + rx, py, z + rz); };
     const faces: FlatFace[] = [];
     if (sides) {
-      const fx = sa > 0 ? x1 : x0;
-      const fz = ca > 0 ? z1 : z0;
-      faces.push({ points: [at(fx, y0, z0), at(fx, y0, z1), at(fx, y1, z1), at(fx, y1, z0)], color: shade(color, 0.72), opacity, line });
-      faces.push({ points: [at(x0, y0, fz), at(x1, y0, fz), at(x1, y1, fz), at(x0, y1, fz)], color: shade(color, 0.86), opacity, line });
+      const fx = Math.sin(yaw + angle) > 0 ? x1 : x0;
+      const fz = Math.cos(yaw + angle) > 0 ? z1 : z0;
+      faces.push({ points: [corner(fx, y0, z0), corner(fx, y0, z1), corner(fx, y1, z1), corner(fx, y1, z0)], color: shade(color, 0.72), opacity, line });
+      faces.push({ points: [corner(x0, y0, fz), corner(x1, y0, fz), corner(x1, y1, fz), corner(x0, y1, fz)], color: shade(color, 0.86), opacity, line });
     }
     // From underneath the lower face of a box is the one that shows.
     const cap = under ? y0 : y1;
-    faces.push({ points: [at(x0, cap, z0), at(x1, cap, z0), at(x1, cap, z1), at(x0, cap, z1)], color: under ? shade(look?.top ?? color, 0.7) : look?.top ?? color, opacity, line });
+    faces.push({ points: [corner(x0, cap, z0), corner(x1, cap, z0), corner(x1, cap, z1), corner(x0, cap, z1)], color: under ? shade(look?.top ?? color, 0.7) : look?.top ?? color, opacity, line });
     if (id) for (const face of faces) face.wall = id;
     items.push({ group: group(x, z), level: look?.level ?? y0, depth: depth(x, y, z), faces });
   };

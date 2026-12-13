@@ -18,7 +18,7 @@ export const recognizeFootprint = createServerFn({ method: 'POST' })
 const point = z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)]);
 const points = z.array(point).max(60);
 const walls = z.array(z.object({ a: point, b: point, exterior: z.boolean() })).max(MAX_FOOTPRINT_WALLS);
-const position = z.object({ x: z.number().min(-MAX_BLOCK_OFFSET).max(MAX_BLOCK_OFFSET), z: z.number().min(-MAX_BLOCK_OFFSET).max(MAX_BLOCK_OFFSET) });
+const position = z.object({ x: z.number().min(-MAX_BLOCK_OFFSET).max(MAX_BLOCK_OFFSET), z: z.number().min(-MAX_BLOCK_OFFSET).max(MAX_BLOCK_OFFSET), angle: z.number().min(-180).max(180).optional() });
 
 /** Saves the confirmed outline and individual walls of a block, or clears them so the block is drawn the standard way again. */
 export const saveFootprint = createServerFn({ method: 'POST' })

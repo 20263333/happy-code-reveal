@@ -16,8 +16,8 @@ function Boxes({ items, color, opacity = 1 }: { items: Box[]; color: string; opa
   useLayoutEffect(() => {
     const mesh = ref.current;
     if (!mesh) return;
-    const matrix = new Matrix4();
-    items.forEach(([x, y, z, w, h, d], i) => mesh.setMatrixAt(i, matrix.makeScale(w, h, d).setPosition(x, y, z)));
+    const matrix = new Matrix4(), size = new Matrix4();
+    items.forEach(([x, y, z, w, h, d, angle = 0], i) => mesh.setMatrixAt(i, matrix.makeRotationY(angle).multiply(size.makeScale(w, h, d)).setPosition(x, y, z)));
     mesh.instanceMatrix.needsUpdate = true;
     invalidate();
   }, [items, invalidate]);
@@ -36,9 +36,9 @@ function FramePicks({ parts, onPick }: { parts: FramePart[]; onPick: (id: string
   useLayoutEffect(() => {
     const mesh = ref.current;
     if (!mesh) return;
-    const matrix = new Matrix4();
+    const matrix = new Matrix4(), size = new Matrix4();
     // A little larger than the piece, so a thin column is easy to hit.
-    parts.forEach(({ box: [x, y, z, w, h, d] }, i) => mesh.setMatrixAt(i, matrix.makeScale(w + 0.3, h, d + 0.3).setPosition(x, y, z)));
+    parts.forEach(({ box: [x, y, z, w, h, d, angle = 0] }, i) => mesh.setMatrixAt(i, matrix.makeRotationY(angle).multiply(size.makeScale(w + 0.3, h, d + 0.3)).setPosition(x, y, z)));
     mesh.instanceMatrix.needsUpdate = true;
     mesh.computeBoundingSphere();
   }, [parts]);

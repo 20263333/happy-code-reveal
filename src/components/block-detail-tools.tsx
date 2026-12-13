@@ -1,3 +1,4 @@
+import { RebarDrawingImport } from "./rebar-drawing-import";
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -937,6 +938,7 @@ function RebarCalc({ onUse }: { onUse: (tonnes: number) => void }) {
           </>
         )}
       </div>
+      <RebarDrawingImport onConfirm={rows => setLines(old => [...old, ...rows])} />
       {lines.length > 0 && (
         <ul className="mt-2 space-y-1 text-muted-foreground" data-testid="rebar-lines">
           {lines.map((line, i) => (
