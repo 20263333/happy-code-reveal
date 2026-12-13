@@ -1,7 +1,7 @@
 import { createFileRoute, Outlet, redirect, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { SidebarProvider } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
 import { TopbarControls } from "@/components/topbar-controls";
 import { AiAssistant, AiAssistantProvider } from "@/components/ai-assistant";
@@ -139,13 +139,8 @@ function AppLayout() {
       <PinLock>
         <SidebarProvider>
           <div className="flex min-h-screen w-full bg-background">
-            <AppSidebar />
             <div className="flex min-w-0 flex-1 flex-col">
-              <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-border bg-background/80 px-3 backdrop-blur lg:gap-3 lg:px-6">
-                <SidebarTrigger />
-                <span className="hidden truncate text-sm text-muted-foreground sm:inline">{t("app.name")}</span>
-                <div className="ml-auto"><TopbarControls showAi={showAi} /></div>
-              </header>
+              <AppSidebar horizontal controls={<TopbarControls showAi={showAi} />} />
               {(() => {
                 if (isPlatformAdmin || !company?.subscription_expires_at || company?.is_demo) return null;
                 const expires = new Date(company.subscription_expires_at);

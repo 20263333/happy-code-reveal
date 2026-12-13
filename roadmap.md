@@ -1,5 +1,9 @@
 # Roadmap
 
+## Two-row department menu
+- [x] Left sidebar replaced with departments above their submenus, sharing the existing filtered links and access checks; legacy sidebar renderer retained for the owner's requested rollback.
+- [x] Browser check with a temporary signed-in account and fictional browser-only company responses passed: all six departments, overflow links, profile/settings/logout menu, navigation and reload, 1280/1064/390px with no horizontal page overflow. No company rows written.
+
 ## Complete the remaining construction controls
 - [x] Rotation, PDF rebar review and the previously unchecked stage/expense fields completed and browser-tested; 81 tests pass across seven files.
 - [x] Temporary company, blocks, stages, expenses, role, profile and tariff removed after checks.

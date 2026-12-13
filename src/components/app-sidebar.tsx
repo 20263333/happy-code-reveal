@@ -1,6 +1,6 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   Building2,
   Users,
@@ -64,8 +64,9 @@ import { useAuth } from "@/hooks/use-auth";
 import { ROLE_LABELS, companyModuleEnabled } from "@/lib/constants";
 import { useT } from "@/lib/i18n";
 import { computeAllowedPages } from "@/lib/app-pages";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
-export function AppSidebar() {
+export function AppSidebar({ horizontal = false, controls }: { horizontal?: boolean; controls?: ReactNode }) {
   const pathname = useRouterState({ select: (r) => r.location.pathname });
   const navigate = useNavigate();
   const {
@@ -87,6 +88,7 @@ export function AppSidebar() {
   const faviconUrl = useAppLogo("dark");
   const { state, isMobile, setOpenMobile } = useSidebar();
   const collapsed = state === "collapsed" && !isMobile;
+  const [chosenGroup, setChosenGroup] = useState<{ label: string; pathname: string } | null>(null);
 
   const closeMobile = () => {
     if (isMobile) setOpenMobile(false);
@@ -459,6 +461,62 @@ export function AppSidebar() {
 
   const isActive = (p: string) => (p === "/" ? pathname === "/" : pathname.startsWith(p));
   const primaryRole = roles[0] ?? "manager";
+
+  if (horizontal) {
+    const visibleGroups = groups.map((group) => ({ ...group, items: group.items.filter((item) => item.show) })).filter((group) => group.items.length > 0);
+    const selected = (chosenGroup?.pathname === pathname ? visibleGroups.find((group) => group.label === chosenGroup.label) : undefined)
+      ?? visibleGroups.find((group) => group.items.some((item) => isActive(item.url))) ?? visibleGroups[0];
+    const items = selected?.items ?? [];
+    const mainItems = items.slice(0, 6);
+    const moreItems = items.slice(6);
+    const shortLabels: Record<string, string> = {
+      [tr("Отдел продаж")]: tr("Продажи"),
+      [tr("Юридический отдел")]: tr("Право"),
+      [tr("Бухгалтерия")]: tr("Учёт"),
+      [tr("Отдел контроля строительства")]: tr("Строительство"),
+      [tr("Отдел кадров")]: tr("Кадры"),
+    };
+    return (
+      <header data-testid="horizontal-menu" className="sticky top-0 z-30 min-w-0 border-b border-border bg-background shadow-xs">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 bg-sidebar px-3 py-2 text-sidebar-foreground lg:flex-nowrap lg:px-6">
+          <Link to="/" className="flex shrink-0 items-center gap-2" aria-label={t("app.name")}>
+            <img src={faviconUrl} alt="Binosoz.tj" className="h-10 w-10 object-contain" />
+            <span className="hidden font-display text-sm font-semibold xl:inline">{t("app.name")}</span>
+          </Link>
+          <nav aria-label={tr("Отделы")} className="order-3 flex w-full min-w-0 gap-1 overflow-x-auto lg:order-none lg:w-auto lg:flex-1">
+            {visibleGroups.map((group) => (
+              <button key={group.label} type="button" title={group.label} aria-pressed={selected?.label === group.label}
+                onClick={() => setChosenGroup({ label: group.label, pathname })}
+                className={cn("flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-sidebar-ring", selected?.label === group.label ? "bg-sidebar-accent text-sidebar-foreground" : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground")}>
+                <group.icon className="h-4 w-4 shrink-0" /><span>{shortLabels[group.label] ?? group.label}</span>
+              </button>
+            ))}
+          </nav>
+          <div className="ml-auto flex max-w-full min-w-0 items-center gap-1 overflow-x-auto rounded-lg bg-background px-1 text-foreground">
+            {controls}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild><button type="button" aria-label={tr("Профиль")} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">{(user?.email ?? "?").slice(0, 1).toUpperCase()}</button></DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="max-w-[calc(100vw-2rem)]">
+                <div className="max-w-64 truncate px-2 py-1.5 text-xs text-muted-foreground">{user?.email}<br />{tr(ROLE_LABELS[primaryRole])}</div>
+                {visibleGroups.flatMap((group) => group.items).filter((item, index, all) => ["/settings", "/support"].includes(item.url) && all.findIndex((other) => other.url === item.url) === index).map((item) => <DropdownMenuItem key={item.url} asChild><Link to={item.url}><item.icon className="h-4 w-4" />{item.title}</Link></DropdownMenuItem>)}
+                <DropdownMenuItem onClick={handleSignOut}><LogOut className="h-4 w-4" />{t("common.logout")}</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </div>
+        <nav aria-label={tr("Меню отдела")} className="flex min-w-0 items-center gap-1 overflow-x-auto px-3 py-2 lg:px-6">
+          {mainItems.map((item) => <Link key={item.url} to={item.url} aria-current={isActive(item.url) ? "page" : undefined}
+            onClick={() => setChosenGroup({ label: selected?.label ?? "", pathname: item.url })}
+            className={cn("flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-ring", isActive(item.url) ? "bg-primary/10 font-medium text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>
+            <item.icon className="h-4 w-4 shrink-0" />{item.title}{item.newSince && <NewBadge since={item.newSince} durationHours={24} />}
+          </Link>)}
+          {moreItems.length > 0 && <DropdownMenu><DropdownMenuTrigger asChild><button type="button" className={cn("flex shrink-0 items-center gap-1 rounded-md px-3 py-2 text-sm hover:bg-muted", moreItems.some((item) => isActive(item.url)) && "bg-primary/10 text-primary")}>{tr("Больше")}<ChevronDown className="h-4 w-4" /></button></DropdownMenuTrigger><DropdownMenuContent align="end">
+            {moreItems.map((item) => <DropdownMenuItem key={item.url} asChild><Link to={item.url} aria-current={isActive(item.url) ? "page" : undefined} onClick={() => setChosenGroup({ label: selected?.label ?? "", pathname: item.url })}><item.icon className="h-4 w-4" />{item.title}{item.newSince && <NewBadge since={item.newSince} durationHours={24} />}</Link></DropdownMenuItem>)}
+          </DropdownMenuContent></DropdownMenu>}
+        </nav>
+      </header>
+    );
+  }
 
   return (
     <Sidebar collapsible="icon">
