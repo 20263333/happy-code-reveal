@@ -36,24 +36,24 @@ export function AgentFace({
         <g className="agent-gaze" data-testid="agent-gaze">
           <g className="agent-eyes" data-testid="agent-eye">
             {state === "happy" ? (
-              <path d="M30 45 Q36 35 42 45 M58 45 Q64 35 70 45" />
+              <path d="M29 45 Q36 33 43 45 M57 45 Q64 33 71 45" />
             ) : state === "sleep" ? (
-              <path d="M30 42 Q36 50 42 42 M58 42 Q64 50 70 42" />
+              <path d="M29 42 Q36 52 43 42 M57 42 Q64 52 71 42" />
             ) : (
               <>
-                <circle cx="36" cy="43" r="4.8" />
-                <circle cx="64" cy="43" r="4.8" />
+                <circle cx="36" cy="43" r="6" />
+                <circle cx="64" cy="43" r="6" />
               </>
             )}
           </g>
           {state === "speaking" ? (
-            <ellipse className="agent-mouth agent-speech" cx="50" cy="59" rx="5" ry="3.5" />
+            <ellipse className="agent-mouth agent-speech" cx="50" cy="59" rx="6.5" ry="4.5" />
           ) : state === "listening" ? (
-            <circle className="agent-dot" cx="50" cy="59" r="1.7" />
+            <circle className="agent-dot" cx="50" cy="59" r="2.2" />
           ) : state === "processing" ? (
             <g className="agent-dots">
               {[44, 50, 56].map((x) => (
-                <circle key={x} cx={x} cy="59" r="1.7" />
+                <circle key={x} cx={x} cy="59" r="2.2" />
               ))}
             </g>
           ) : (
@@ -61,12 +61,12 @@ export function AgentFace({
               className="agent-mouth"
               d={
                 state === "happy"
-                  ? "M45 57 Q50 63 55 57"
+                  ? "M43.5 57 Q50 65 56.5 57"
                   : state === "sleep"
-                    ? "M48 59 H52"
+                    ? "M47 59 H53"
                     : state === "scanning" || state === "thinking"
-                      ? "M47 59 H53"
-                      : "M47 58 Q50 60 53 58"
+                      ? "M46 59 H54"
+                      : "M46 58 Q50 61 54 58"
               }
             />
           )}

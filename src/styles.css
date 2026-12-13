@@ -269,8 +269,9 @@
 .agent-mascot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .agent-eyes { fill: var(--agent-eyes); transform-origin: 50px 43px; animation: agent-blink 4.5s infinite; }
 .agent-eyes path { fill: none; stroke: var(--agent-eyes); stroke-width: 3.8; stroke-linecap: round; }
-.agent-mouth { fill: none; stroke: var(--agent-eyes); stroke-width: 2.4; stroke-linecap: round; transform-origin: 50px 59px; }
+.agent-mouth { fill: none; stroke: var(--agent-eyes); stroke-width: 2.8; stroke-linecap: round; transform-origin: 50px 59px; }
 .agent-speech, .agent-dot, .agent-dots circle { fill: var(--agent-eyes); stroke: none; }
+.agent-mascot[data-state="idle"] .agent-gaze { animation: agent-look 7s ease-in-out infinite; }
 .agent-mascot[data-state="looking"] .agent-gaze { animation: agent-look 4s ease-in-out infinite; }
 .agent-mascot[data-state="thinking"] .agent-gaze { animation: agent-think 3.5s ease-in-out infinite; }
 .agent-mascot[data-state="speaking"] .agent-mouth { animation: agent-talk .65s infinite; }
