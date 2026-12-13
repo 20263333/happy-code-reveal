@@ -198,6 +198,8 @@ export function KioskInteractiveScheme({
   const [isDraggingCanvas, setIsDraggingCanvas] = useState(false);
   const [showZoomMenu, setShowZoomMenu] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [imageAspect, setImageAspect] = useState(4 / 3);
+  const nativeFullscreenRef = useRef(false);
 
   const schemeViewportRef = useRef<HTMLDivElement>(null);
   const schemeContainerRef = useRef<HTMLDivElement>(null);
@@ -269,8 +271,8 @@ export function KioskInteractiveScheme({
       const mouseY = e.clientY - rect.top - rect.height / 2;
 
       // Smooth geometric zoom
-      const delta = -e.deltaY;
-      const factor = delta > 0 ? 1.15 : 1 / 1.15;
+      const delta = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? vp.clientHeight : 1);
+      const factor = Math.exp(-delta * 0.0015);
 
       setScale((prevScale) => {
         const nextScale = clampScale(prevScale * factor);
@@ -291,19 +293,53 @@ export function KioskInteractiveScheme({
   // Track Fullscreen changes
   useEffect(() => {
     const handler = () => {
-      setIsFullscreen(!!document.fullscreenElement);
+      const ownsFullscreen = document.fullscreenElement === schemeViewportRef.current;
+      if (ownsFullscreen) {
+        nativeFullscreenRef.current = true;
+        setIsFullscreen(true);
+      } else if (nativeFullscreenRef.current) {
+        nativeFullscreenRef.current = false;
+        setIsFullscreen(false);
+        resetZoom();
+      }
     };
     document.addEventListener("fullscreenchange", handler);
     return () => document.removeEventListener("fullscreenchange", handler);
-  }, []);
+  }, [resetZoom]);
+
+  // Preview frames and phones may deny the native API; keep a viewport-sized fallback.
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setIsFullscreen(false);
+      resetZoom();
+      if (document.fullscreenElement === schemeViewportRef.current) {
+        void document.exitFullscreen().catch(() => {});
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [isFullscreen, resetZoom]);
 
   const toggleFullscreen = () => {
     const vp = schemeViewportRef.current;
     if (!vp) return;
-    if (!document.fullscreenElement) {
-      vp.requestFullscreen?.().catch(() => {});
+    resetZoom();
+    setShowZoomMenu(false);
+    if (isFullscreen) {
+      setIsFullscreen(false);
+      if (document.fullscreenElement === vp) void document.exitFullscreen().catch(() => {});
     } else {
-      document.exitFullscreen?.().catch(() => {});
+      setIsFullscreen(true);
+      if (!document.fullscreenElement) {
+        void vp.requestFullscreen?.().catch(() => {});
+      }
     }
   };
 
@@ -317,6 +353,8 @@ export function KioskInteractiveScheme({
   );
 
   const handlePointerDownCanvas = (e: React.PointerEvent) => {
+    // Controls must receive their click instead of the canvas capturing the pointer.
+    if (e.target instanceof Element && e.target.closest("button")) return;
     activeTouchesRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
     // Handle 2-finger touch pinch-to-zoom
@@ -760,7 +798,12 @@ export function KioskInteractiveScheme({
           {/* Scheme Viewport Canvas */}
           <div
             ref={schemeViewportRef}
-            className="flex-1 relative overflow-hidden bg-neutral-950 flex items-center justify-center touch-none select-none"
+            data-testid="scheme-viewport"
+            data-fullscreen={isFullscreen}
+            className={cn(
+              "overflow-hidden bg-neutral-950 flex items-center justify-center touch-none select-none",
+              isFullscreen ? "fixed inset-0 z-[9999] w-screen h-dvh" : "flex-1 relative",
+            )}
             onPointerDown={handlePointerDownCanvas}
             onPointerMove={handlePointerMoveCanvas}
             onPointerUp={handlePointerUpCanvas}
@@ -790,6 +833,11 @@ export function KioskInteractiveScheme({
                   !isDraggingCanvas && "transition-transform duration-100 ease-out",
                 )}
                 style={{
+                  ...(isFullscreen ? {
+                    width: `min(100vw, ${imageAspect * 100}dvh)`,
+                    height: `min(100dvh, ${100 / imageAspect}vw)`,
+                    aspectRatio: String(imageAspect),
+                  } : {}),
                   transform: scale === 1 && tx === 0 && ty === 0 ? undefined : `translate(${tx}px, ${ty}px) scale(${scale})`,
                   cursor: isEditing ? (draggingPin.current ? "grabbing" : "crosshair") : isDraggingCanvas ? "grabbing" : "grab",
                   WebkitFontSmoothing: "antialiased",
@@ -805,7 +853,14 @@ export function KioskInteractiveScheme({
                   // @ts-ignore
                   fetchpriority="high"
                   draggable={false}
-                  className="max-h-full max-w-full object-contain rounded-lg shadow-2xl pointer-events-none"
+                  onLoad={(event) => {
+                    const image = event.currentTarget;
+                    if (image.naturalHeight) setImageAspect(image.naturalWidth / image.naturalHeight);
+                  }}
+                  className={cn(
+                    "max-h-full max-w-full object-contain rounded-lg shadow-2xl pointer-events-none",
+                    isFullscreen && "w-full h-full",
+                  )}
                 />
 
                 {/* Overlaid Interactive Apartment Pins */}
@@ -1079,6 +1134,8 @@ export function KioskInteractiveScheme({
                     size="icon"
                     variant="ghost"
                     onClick={toggleFullscreen}
+                    aria-label={isFullscreen ? "Баромадан аз тамоми экран" : "Намоиш дар тамоми экран"}
+                    aria-pressed={isFullscreen}
                     className="h-9 w-9 rounded-xl hover:bg-neutral-800 text-neutral-300 hover:text-white transition"
                     title={isFullscreen ? "Баромадан аз тамоми экран" : "Намоиш дар тамоми экран"}
                   >
