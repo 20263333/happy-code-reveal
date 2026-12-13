@@ -1,5 +1,11 @@
 # Roadmap
 
+## Personalized spoken AI welcome
+- [x] Short «Хуш омадед, [name]!» from the authenticated profile, first given name, once per tab/sign-in; navigation, refresh and token refresh do not repeat it. No extra spoken sentences or changes to access gates.
+- [x] Real speech generation/playback and mascot speaking verified with a temporary profile; reload/chat opening do not repeat. Phone autoplay-denial replay uses the same recorded audio; dismissal and no horizontal overflow verified. Sixteen rule/mascot tests pass; build OK. Temporary profile removed.
+- [ ] Owner should approve Tajik pronunciation by listening to the sample: transcription did not reliably recognize the short clip, so exact pronunciation is not confirmed.
+- [ ] Owner VPS playback remains unverified; requires deployment and configured Lovable AI Gateway access on that server.
+
 ## Kiosk apartment status and buyer
 - [x] Isolate dynamic status labels from reused translation nodes; add buyer names from tenant-scoped non-cancelled sales to scheme cards, tooltips and chessboard.
 - [x] Three buyer-rule tests pass. Browser-only fictional fixtures verify free → sold → installment → reserved → free, buyer changes/removal, red sold badge, reload and phone visibility. Read the ordinary project cards, modal, 3D pick path, external apartment DTO and VPS cancellation functions; isolate the ordinary card's changing status text too. No existing sales or customers were changed.

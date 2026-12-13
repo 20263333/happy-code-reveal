@@ -46,12 +46,15 @@ import { transcribeAudio } from "@/lib/ai-transcribe.functions";
 
 import { AgentFace } from "@/components/agent-face";
 import { agentStateFor, type AgentState } from "@/lib/agent-state";
+import { AiWelcome } from "@/components/ai-welcome";
 
 interface AiAssistantContextValue {
   open: boolean;
   state: AgentState;
   setState: (state: AgentState) => void;
   setOpen: (v: boolean) => void;
+  welcoming: boolean;
+  setWelcoming: (v: boolean) => void;
 }
 
 const AiAssistantContext = createContext<AiAssistantContextValue>({
@@ -59,20 +62,23 @@ const AiAssistantContext = createContext<AiAssistantContextValue>({
   state: "idle",
   setState: () => {},
   setOpen: () => {},
+  welcoming: false,
+  setWelcoming: () => {},
 });
 
 export function AiAssistantProvider({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<AgentState>("idle");
+  const [welcoming, setWelcoming] = useState(false);
   return (
-    <AiAssistantContext.Provider value={{ open, setOpen, state, setState }}>
+    <AiAssistantContext.Provider value={{ open, setOpen, state, setState, welcoming, setWelcoming }}>
       {children}
     </AiAssistantContext.Provider>
   );
 }
 
 export function AiAssistantButton({ show }: { show?: boolean }) {
-  const { open, setOpen, state } = useContext(AiAssistantContext);
+  const { open, setOpen, state, welcoming } = useContext(AiAssistantContext);
   const { tr } = useT();
   if (!show) return null;
   return (
@@ -85,9 +91,14 @@ export function AiAssistantButton({ show }: { show?: boolean }) {
       aria-expanded={open}
       title={tr("AI-помощник")}
     >
-      <AgentFace state={state} />
+      <AgentFace state={welcoming ? "speaking" : state} />
     </Button>
   );
+}
+
+export function AiAssistantGreeting() {
+  const { setWelcoming } = useContext(AiAssistantContext);
+  return <AiWelcome onSpeaking={setWelcoming} />;
 }
 
 function ImageAttachments({ disabled }: { disabled: boolean }) {

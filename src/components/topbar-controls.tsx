@@ -6,7 +6,7 @@ import { useT, type Lang } from "@/lib/i18n";
 import { usePrefs, CURRENCY_LABEL, type Currency } from "@/lib/preferences";
 import { NotificationsBell } from "@/components/notifications-bell";
 import { FundingBell } from "@/components/funding-bell";
-import { AiAssistantButton } from "@/components/ai-assistant";
+import { AiAssistantButton, AiAssistantGreeting } from "@/components/ai-assistant";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { lockNow } from "@/lib/pin";
@@ -24,6 +24,7 @@ export function TopbarControls({ showAi }: { showAi?: boolean }) {
 
   return (
     <div className="flex items-center gap-1">
+      <AiAssistantGreeting />
       <AiAssistantButton show={showAi} />
       {hasPin && (
         <Button variant="ghost" size="icon" onClick={() => lockNow()} title={tr("Заблокировать приложение")}>
