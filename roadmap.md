@@ -1,5 +1,10 @@
 # Roadmap
 
+## Kiosk apartment status and buyer
+- [x] Isolate dynamic status labels from reused translation nodes; add buyer names from tenant-scoped non-cancelled sales to scheme cards, tooltips and chessboard.
+- [x] Three buyer-rule tests pass. Browser-only fictional fixtures verify free → sold → installment → reserved → free, buyer changes/removal, red sold badge, reload and phone visibility. Read the ordinary project cards, modal, 3D pick path, external apartment DTO and VPS cancellation functions; isolate the ordinary card's changing status text too. No existing sales or customers were changed.
+- [ ] Verify on the owner's VPS — requires their server update; apartment №52 is not present in Cloud.
+
 ## Kiosk scheme pin persistence
 - [x] Confirmed missing projects.scheme_pins in Cloud and applied the existing additive VPS SQL as a Cloud migration; retained project permissions and tenant filtering.
 - [x] Both pin writers verify a returned row; selected-block cache updates on save, editing drafts survive refetches, and switching blocks remounts the editor. The VPS scheme prerequisite now fails loudly rather than continuing after SQL errors.

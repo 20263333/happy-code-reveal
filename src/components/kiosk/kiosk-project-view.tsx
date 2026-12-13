@@ -14,6 +14,7 @@ const STATUS_COLOR: Record<string, string> = {
   empty: "bg-emerald-500 hover:bg-emerald-600",
   installment: "bg-blue-500 hover:bg-blue-600",
   sold: "bg-red-500 hover:bg-red-600",
+  reserved: "bg-amber-500 hover:bg-amber-600",
   unavailable: "bg-amber-500 hover:bg-amber-600",
 };
 
@@ -281,6 +282,7 @@ export function KioskProjectView({ projectId, onBack }: { projectId: string; onB
                               )}
                             >
                               <div className="text-3xl font-bold">№{a.apartment_number}</div>
+                              {a.customer_name && <div className="text-xs text-center break-words mt-1">{a.customer_name}</div>}
                               {a.area ? <div className="text-xs opacity-90 mt-1">{a.area} м²</div> : null}
                             </button>
                           ))}

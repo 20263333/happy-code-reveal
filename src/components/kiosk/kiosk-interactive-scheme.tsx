@@ -50,6 +50,10 @@ const STATUS_CONFIG: Record<
     text: "text-blue-400",
     dot: "bg-blue-500",
   },
+  reserved: {
+    label: "Брон", bg: "bg-amber-500", border: "border-amber-400",
+    glow: "shadow-amber-500/50", text: "text-amber-400", dot: "bg-amber-500",
+  },
   sold: {
     label: "Фурӯхта",
     bg: "bg-red-500",
@@ -543,7 +547,7 @@ export function KioskInteractiveScheme({
       {/* Main Workspace */}
       <div className="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
         {/* Left Sidebar: Detailed Apartment Info Card */}
-        <div className="w-full lg:w-80 border-b lg:border-b-0 lg:border-r border-border bg-card/30 backdrop-blur flex flex-col shrink-0 overflow-y-auto max-h-[35vh] lg:max-h-full">
+        <div data-testid="apartment-info" className="w-full lg:w-80 border-b lg:border-b-0 lg:border-r border-border bg-card/30 backdrop-blur flex flex-col shrink-0 overflow-y-auto max-h-[35vh] lg:max-h-full">
           <div className="p-4 flex-1 flex flex-col justify-between space-y-4">
             <div>
               <div className="flex items-center justify-between gap-2 mb-3">
@@ -557,6 +561,8 @@ export function KioskInteractiveScheme({
                 </div>
                 {activeApt && (
                   <span
+                    key={`${activeApt.id}:${activeApt.status}`}
+                    data-testid="apartment-status"
                     className={cn(
                       "text-xs px-2.5 py-1 rounded-full font-bold border shadow-sm",
                       STATUS_CONFIG[activeApt.status]?.bg ?? "bg-emerald-500",
@@ -588,6 +594,13 @@ export function KioskInteractiveScheme({
                     </div>
                   </div>
                 </div>
+
+                {activeApt.customer_name && (
+                  <div key={`${activeApt.id}:${activeApt.customer_name}`} className="rounded-xl border border-border bg-muted/60 p-3">
+                    <div className="text-xs text-muted-foreground">Харидор</div>
+                    <div data-testid="apartment-buyer" className="text-sm font-bold break-words">{activeApt.customer_name}</div>
+                  </div>
+                )}
 
                 {/* Specs Grid */}
                 <div className="grid grid-cols-2 gap-2 pt-1">
@@ -928,10 +941,12 @@ export function KioskInteractiveScheme({
                             <span className="text-sm font-black text-emerald-400 tracking-tight">
                               Хонаи №{apt.apartment_number}
                             </span>
-                            <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/40">
+                            <span key={apt.status} className={cn("text-xs px-2 py-0.5 rounded-full text-white font-bold border", cfg.bg, cfg.border)}>
                               {cfg.label}
                             </span>
                           </div>
+
+                          {apt.customer_name && <div key={apt.customer_name} className="text-xs font-semibold mt-1.5">{apt.customer_name}</div>}
 
                           {apt.area && (
                             <div className="text-xs font-semibold text-neutral-100 mt-1.5 flex items-center gap-1.5 font-mono">
@@ -1108,6 +1123,7 @@ export function KioskInteractiveScheme({
                       )}
                     >
                       <div className="text-xl font-black">№{a.apartment_number}</div>
+                      {a.customer_name && <div className="text-xs max-w-40 truncate">{a.customer_name}</div>}
                       {a.area ? <div className="text-[11px] opacity-90">{a.area} м²</div> : null}
                     </button>
                   );

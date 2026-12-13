@@ -1,6 +1,8 @@
 
 # src/lib rules
 
+- Kiosk buyer names come from separate tenant-scoped live-sale/customer reads, never cancelled history; dynamic scheme status labels are keyed by apartment and status so the DOM translator cannot reuse a previous apartment's label.
+
 - Both scheme-pin writers use persistSchemePins with their original authenticated/tenant client and check the returned row; kiosk drafts survive refetches while editing and saved pins update the selected block cache, because an empty update must not look successful.
 
 - Server functions that use the service-role client take the company from the caller's stored records and check every request-supplied id against it (helpers in account-guard.server.ts); a role alone never authorises, because roles are global and ids are guessable.

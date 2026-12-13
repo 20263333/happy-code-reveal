@@ -23,6 +23,7 @@ const STATUS_LABEL: Record<string, { label: string; className: string }> = {
   empty: { label: "Холӣ", className: "bg-emerald-600 text-white" },
   installment: { label: "Рассрочка", className: "bg-blue-600 text-white" },
   sold: { label: "Фурӯхта шуд", className: "bg-red-600 text-white" },
+  reserved: { label: "Брон", className: "bg-amber-600 text-white" },
   unavailable: { label: "Банд (фурӯхта намешавад)", className: "bg-amber-600 text-white" },
 };
 
@@ -219,7 +220,8 @@ export function ApartmentModal({
               <div className="text-2xl font-bold">Квартира №{apartment.apartment_number}</div>
               <div className="text-sm text-muted-foreground">{projectName}</div>
             </div>
-            <Badge className={status.className + " text-base py-1.5 px-3"}>{status.label}</Badge>
+            <Badge key={`${apartment.id}:${apartment.status}`} className={status.className + " text-base py-1.5 px-3"}>{status.label}</Badge>
+            {apartment.customer_name && <span key={`${apartment.id}:${apartment.customer_name}`} className="text-sm font-semibold">{apartment.customer_name}</span>}
           </div>
           <Button variant="ghost" size="lg" onClick={onClose} className="h-14 w-14">
             <X className="h-7 w-7" />

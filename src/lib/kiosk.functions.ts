@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getNextSaleNumber } from "@/lib/sale-number";
+import { withKioskBuyers } from "./kiosk-buyers";
 import { useSession } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { createHash, timingSafeEqual } from "node:crypto";
@@ -261,7 +262,7 @@ export const kioskGetProject = createServerFn({ method: "POST" })
     let blocks: any[] = [];
     if (project.parent_id === null) {
       const { data: b } = await admin.from("projects")
-        .select("id, name, scheme_image_path, scheme_pins, model_3d_path").eq("parent_id", project.id).order("name");
+        .select("id, name, scheme_image_path, scheme_pins, model_3d_path").eq("company_id", s.company_id).eq("parent_id", project.id).order("name");
       blocks = b ?? [];
       if (blocks.length === 0) blocks = [project];
     } else {
@@ -276,7 +277,27 @@ export const kioskGetProject = createServerFn({ method: "POST" })
       .select("id, project_id, floor_id, apartment_number, area, price, price_per_sqm, status, rooms, plan_image_path, tour_url, tour_media_paths")
       .in("project_id", blockIds);
 
-    return { project, blocks, floors: floors ?? [], apartments: apartments ?? [] };
+    // Separate tenant-scoped reads work on VPS without embedded FK metadata.
+    const sales: Array<{ apartment_id: string; customer_id: string; status: string }> = [];
+    for (let offset = 0; ; offset += 500) {
+      const { data: rows, error } = await admin.from("sales")
+        .select("apartment_id, customer_id, status").eq("company_id", s.company_id)
+        .in("project_id", blockIds).neq("status", "cancelled")
+        .order("created_at", { ascending: false }).order("id")
+        .range(offset, offset + 499);
+      if (error) throw new Error("Маълумоти харидор бор нашуд");
+      sales.push(...(rows ?? []));
+      if ((rows ?? []).length < 500) break;
+    }
+    const buyerIds = [...new Set(sales.map(sale => sale.customer_id))];
+    const buyers: Array<{ id: string; fullname: string | null }> = [];
+    for (let offset = 0; offset < buyerIds.length; offset += 100) {
+      const { data: rows, error } = await admin.from("customers").select("id, fullname")
+        .eq("company_id", s.company_id).in("id", buyerIds.slice(offset, offset + 100));
+      if (error) throw new Error("Номи харидор бор нашуд");
+      buyers.push(...(rows ?? []));
+    }
+    return { project, blocks, floors: floors ?? [], apartments: withKioskBuyers<any>(apartments ?? [], sales, buyers) };
   });
 
 
@@ -488,6 +509,7 @@ export const kioskGetSaleByApartment = createServerFn({ method: "POST" })
     const { data: sale } = await admin.from("sales")
       .select("id, sale_number, customer_id, apartment_id, project_id, full_price, area_snapshot, sale_price_per_m2, paid_amount, installment_months, created_at")
       .eq("apartment_id", data.apartment_id)
+      .eq("company_id", s.company_id).neq("status", "cancelled")
       .order("created_at", { ascending: false })
       .limit(1).maybeSingle();
     if (!sale) return { sale: null, customer: null, schedule: [] as any[] };
@@ -500,7 +522,7 @@ export const kioskGetSaleByApartment = createServerFn({ method: "POST" })
     if (companyId !== s.company_id) return { sale: null, customer: null, schedule: [] as any[] };
     const { data: customer } = await admin.from("customers")
       .select("fullname, phone, inn, passport_series, passport_number, birth_date, address, passport_issued_by, passport_issued_date, passport_expiry_date")
-      .eq("id", sale.customer_id).maybeSingle();
+      .eq("company_id", s.company_id).eq("id", sale.customer_id).maybeSingle();
     const { data: schedule } = await admin.from("payment_schedule")
       .select("id, due_date, amount, paid_amount, status")
       .eq("sale_id", sale.id)

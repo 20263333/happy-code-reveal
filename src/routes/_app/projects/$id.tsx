@@ -649,7 +649,7 @@ function ApartmentCell({ apt, canEdit, buyerName, onChange }: any) {
       <button onClick={() => setOpen(true)} className={cn("rounded-lg border p-3 text-left transition hover:scale-[1.02] hover:shadow-md", meta.color)}>
         <p className="text-xs font-medium opacity-80">№ {apt.apartment_number}</p>
         <p className="mt-1 text-sm font-semibold">{apt.rooms ? `${apt.rooms}-ҳуҷра · ` : ""}{apt.area} м²</p>
-        <p className="text-[10px] uppercase tracking-wider opacity-70">{t(meta.labelKey as any)}</p>
+        <p key={`${apt.id}:${apt.status}`} className="text-[10px] uppercase tracking-wider opacity-70">{t(meta.labelKey as any)}</p>
         {owner ? (
           <p className="mt-1 truncate text-[10px] font-medium opacity-80" title={owner}>
             {apt.is_historical ? "🗄 " : "👤 "}{owner}
