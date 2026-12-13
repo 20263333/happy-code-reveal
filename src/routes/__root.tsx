@@ -1,3 +1,4 @@
+import { watchForStaleBuild } from "@/lib/stale-build-reload";
 import { registerServiceWorker } from "@/lib/push-notifications";
 import { useEffect } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -117,6 +118,7 @@ function RootComponent() {
   useEffect(() => {
     setupQueryPersistence(queryClient);
     registerServiceWorker();
+    return watchForStaleBuild();
   }, [queryClient]);
   return (
     <QueryClientProvider client={queryClient}>

@@ -71,30 +71,55 @@ if ! swapon --show | grep -q .; then
   grep -q '/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
 fi
 
+# Версияи фаъол ҳангоми сохтан бетағйир мемонад: аввал nginx барои гузариши бе
+# қатъ танзим мешавад, баъд версияи ҷорӣ аз папкаи dist ҷудо карда мешавад.
+if [[ -f "$APP_DIR/scripts/vps-nginx-gzip.sh" ]]; then
+  echo "==> Фишурда фиристодани файлҳои барнома (суръати кушодашавӣ)"
+  bash "$APP_DIR/scripts/vps-nginx-gzip.sh" || true
+fi
+if [[ -f "$APP_DIR/scripts/vps-optimize-cache-nginx.sh" ]]; then
+  echo "==> Танзими кэши тасвирҳо дар Nginx"
+  bash "$APP_DIR/scripts/vps-optimize-cache-nginx.sh" || true
+fi
+echo "==> Танзими Nginx барои навсозии бе қатъ"
+bash "$APP_DIR/scripts/vps-nginx-upstream.sh" || true
+bash "$APP_DIR/scripts/vps-switch-release.sh" --adopt-current || true
+
 rm -rf dist .output .wrangler
 export NODE_OPTIONS="--max-old-space-size=6144"
 bun run build:vps
 
-echo "==> 5/5 Start with PM2"
-pm2 delete binosoz 2>/dev/null || true
-pm2 start scripts/node-adapter.mjs --name binosoz --update-env
-pm2 save
+if [[ -f "$APP_DIR/dist/server/index.mjs" ]]; then BUILT="$APP_DIR/dist"
+elif [[ -f "$APP_DIR/.output/server/index.mjs" ]]; then BUILT="$APP_DIR/.output"
+else
+  echo "ХАТО: сохтан натиҷа надод. Версияи пешина кор мекунад."
+  exit 1
+fi
+
+RELEASES_DIR="$APP_DIR/releases.local"
+LIVE_FILE="$APP_DIR/.live-release.local"
+RELEASE="$RELEASES_DIR/$(date +%Y%m%d-%H%M%S)"
+mkdir -p "$RELEASE"
+cp -a "$BUILT/." "$RELEASE/"
+
+# Саҳифаҳое, ки пеш аз навсозӣ кушода шудаанд, файлҳои версияи пешинаро мепурсанд:
+# онҳо 14 рӯз дар версияи нав нигоҳ дошта мешаванд, то саҳифа хато надиҳад.
+PREVIOUS="$(cat "$LIVE_FILE" 2>/dev/null || true)"
+if [[ -n "$PREVIOUS" && -d "$PREVIOUS" ]]; then
+  for sub in client/assets public/assets; do
+    if [[ -d "$PREVIOUS/$sub" && -d "$RELEASE/$sub" ]]; then
+      (cd "$PREVIOUS/$sub" && find . -type f -mtime -14 -exec cp -an --parents {} "$RELEASE/$sub/" \;) || true
+    fi
+  done
+fi
+
+echo "==> 5/5 Гузариш ба версияи нав бе қатъи кор"
+bash "$APP_DIR/scripts/vps-switch-release.sh" "$RELEASE"
 
 if [[ -f "$APP_DIR/scripts/vps-sheets-cron.sh" ]]; then
   echo "==> Навсозии шабонаи Google Sheets"
   bash "$APP_DIR/scripts/vps-sheets-cron.sh" || true
 fi
-
-if [[ -f "$APP_DIR/scripts/vps-nginx-gzip.sh" ]]; then
-  echo "==> Фишурда фиристодани файлҳои барнома (суръати кушодашавӣ)"
-  bash "$APP_DIR/scripts/vps-nginx-gzip.sh" || true
-fi
-
-if [[ -f "$APP_DIR/scripts/vps-optimize-cache-nginx.sh" ]]; then
-  echo "==> Танзими кэши тасвирҳо дар Nginx"
-  bash "$APP_DIR/scripts/vps-optimize-cache-nginx.sh" || true
-fi
-
 
 echo ""
 echo "================================================="

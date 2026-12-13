@@ -40,7 +40,24 @@ loadEnvFile("/root/binosoz.env", true);
 loadEnvFile(path.resolve(root, ".env"), false);
 
 // Nitro writes either dist/ or .output/ depending on version/preset.
+// A deploy runs each version from its own release folder, so building the next
+// version never removes the files of the one that is serving customers.
+function releaseCandidate(dir) {
+  if (!dir) return [];
+  const base = path.resolve(dir);
+  const client = fs.existsSync(path.join(base, "client")) ? path.join(base, "client") : path.join(base, "public");
+  return [{ dist: base, client, server: path.join(base, "server/index.mjs") }];
+}
+function recordedRelease() {
+  try {
+    return fs.readFileSync(path.resolve(root, ".live-release.local"), "utf-8").trim();
+  } catch {
+    return "";
+  }
+}
 const candidates = [
+  ...releaseCandidate(process.env.BINOSOZ_RELEASE_DIR),
+  ...releaseCandidate(recordedRelease()),
   { dist: path.resolve(root, "dist"), client: path.resolve(root, "dist/client"), server: path.resolve(root, "dist/server/index.mjs") },
   { dist: path.resolve(root, ".output"), client: path.resolve(root, ".output/public"), server: path.resolve(root, ".output/server/index.mjs") },
 ];
@@ -171,6 +188,7 @@ async function nodeRequestToWebRequest(req) {
   return new Request(url, init);
 }
 
+let closing = false;
 const server = http.createServer(async (req, res) => {
   try {
     const request = await nodeRequestToWebRequest(req);
@@ -180,6 +198,7 @@ const server = http.createServer(async (req, res) => {
     });
 
     res.statusCode = response.status;
+    if (closing) res.setHeader("connection", "close");
     response.headers.forEach((value, key) => {
       if (key === "set-cookie") {
         res.setHeader(key, value.split(", "));
@@ -200,15 +219,30 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-const port = Number(process.env.PORT || process.env.APP_PORT || 3000);
+// BINOSOZ_PORT is set only by the deploy switch and wins over the env file's PORT.
+const port = Number(process.env.BINOSOZ_PORT || process.env.PORT || process.env.APP_PORT || 3000);
 server.listen(port, "127.0.0.1", () => {
   console.log(`Binosoz.tj server listening on http://127.0.0.1:${port}`);
 });
 
+// On a deploy the old process stops taking new requests, finishes the ones in
+// progress and only then exits, so nobody's save is cut off mid-way.
+function shutdown() {
+  if (closing) return;
+  closing = true;
+  console.log("[node-adapter] finishing open requests before exit");
+  server.close(() => process.exit(0));
+  server.closeIdleConnections?.();
+  setTimeout(() => process.exit(0), 25_000).unref();
+}
+process.on("SIGINT", shutdown);
+process.on("SIGTERM", shutdown);
+
 // Keep the Sales Partner card synchronized even when nobody has the dashboard
 // open. The protected local endpoint computes a fresh server-side snapshot and
 // sends it to the second application. Never overlap slow network requests.
-const partnerSyncSecret = process.env.SALES_PARTNER_WEBHOOK_SECRET;
+// The short-lived deploy helper process must not send a second copy of each update.
+const partnerSyncSecret = process.env.BINOSOZ_ROLE === "swap" ? "" : process.env.SALES_PARTNER_WEBHOOK_SECRET;
 let partnerSyncBusy = false;
 let lastPartnerSyncError = "";
 

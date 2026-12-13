@@ -13,11 +13,22 @@ run_sql() {
     || docker exec -i supabase-db psql -v ON_ERROR_STOP=0 -U postgres -d postgres < "$1" >> "$LOG" 2>&1
 }
 
+# Сиёсатҳо якҷоя (дар як амал) иваз мешаванд, то дар лаҳзаи навсозӣ ягон ҷадвал
+# бе сиёсат намонад ва муштарӣ маълумоти холӣ набинад. Агар ин натавонад,
+# тартиби пешина (дастур ба дастур) иҷро мешавад.
+run_sql_atomic() {
+  if docker exec -i --user root supabase-db psql -v ON_ERROR_STOP=1 --single-transaction -U supabase_admin -d postgres < "$1" >> "$LOG" 2>&1; then
+    return 0
+  fi
+  echo "    (якҷоя татбиқ нашуд — дастур ба дастур иҷро мешавад; ниг. $LOG)"
+  run_sql "$1"
+}
+
 echo "==> 1/5 Ҳамоҳангсозии сохтори база"
 run_sql "$DIR/vps-schema-sync.sql"
 
 echo "==> 2/5 Ҳамоҳангсозии сиёсатҳои дастрасӣ (RLS)"
-run_sql "$DIR/vps-policies-sync.sql"
+run_sql_atomic "$DIR/vps-policies-sync.sql"
 
 echo "==> 3/5 Ҳамоҳангсозии захирагоҳи файлҳо (buckets)"
 run_sql "$DIR/vps-storage-sync.sql"
