@@ -181,9 +181,7 @@ export function AppSidebar({ horizontal = false, controls }: { horizontal?: bool
             icon: LayoutDashboard,
             show: isOwner || isDirector,
           },
-          { title: tr("Мониторинг"), url: "/monitoring", icon: TrendingUp, show: (isOwner || isDirector) && mod("dashboard") },
           { title: t("nav.projects"), url: "/projects", icon: Building2, show: mod("projects") },
-          { title: tr("Ход строительства"), url: "/construction", icon: HardHat, show: mod("projects") },
           { title: t("nav.customers"), url: "/customers", icon: Users, show: mod("customers") },
           {
             title: tr("Воронка продаж"),
@@ -288,6 +286,8 @@ export function AppSidebar({ horizontal = false, controls }: { horizontal?: bool
         label: tr("Отдел контроля строительства"),
         icon: HardHatIcon,
         items: [
+          { title: tr("Мониторинг"), url: "/monitoring", icon: TrendingUp, show: (isOwner || isDirector) && mod("dashboard") },
+          { title: tr("Ход строительства"), url: "/construction", icon: HardHat, show: mod("projects") },
           { title: t("nav.projects"), url: "/projects", icon: Building2, show: mod("projects") },
           {
             title: tr("Табель"),
@@ -360,7 +360,6 @@ export function AppSidebar({ horizontal = false, controls }: { horizontal?: bool
         icon: ShoppingCart,
         items: [
           { title: tr("Дашборд"), url: "/dashboard", icon: LayoutDashboard, show: true },
-          { title: tr("Мониторинг"), url: "/monitoring", icon: TrendingUp, show: mod("dashboard") },
           { title: t("nav.projects"), url: "/projects", icon: Building2, show: mod("projects") },
           { title: t("nav.customers"), url: "/customers", icon: Users, show: mod("customers") },
           {
@@ -451,6 +450,7 @@ export function AppSidebar({ horizontal = false, controls }: { horizontal?: bool
     for (const key of Object.keys(deptGroups) as (keyof typeof deptGroups)[]) {
       const g = deptGroups[key];
       const items = g.items.filter((i) => allowed.has(i.url));
+      if (key === "construction" && allowed.has("/monitoring")) items.unshift({ title: tr("Мониторинг"), url: "/monitoring", icon: TrendingUp, show: mod("dashboard") });
       if (key === "construction" && allowed.has("/construction")) items.push({ title: tr("Ход строительства"), url: "/construction", icon: HardHat, show: mod("projects") });
       if (items.length > 0) groups.push({ label: g.label, icon: g.icon, items });
     }

@@ -88,7 +88,7 @@ export const EXPENSES_GROUP_LABEL = "Даруни Расходҳо";
 export const APP_PAGES: AppPage[] = [
   // Sales
   { url: "/dashboard", label: "Дашборд", department: "sales" },
-  { url: "/monitoring", label: "Мониторинг", department: "sales", actionOnly: true },
+  { url: "/monitoring", label: "Мониторинг", department: "construction", actionOnly: true },
   { url: "/construction", label: "Ход строительства", moduleKey: "projects", department: "construction", actionOnly: true },
   {
     url: DASHBOARD_TAB_KEYS.distribution,
