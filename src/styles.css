@@ -14,6 +14,10 @@
   --radius-xl: calc(var(--radius) + 4px);
   --radius-2xl: calc(var(--radius) + 8px);
 
+  --color-agent-start: var(--agent-start);
+  --color-agent-end: var(--agent-end);
+  --color-agent-face: var(--agent-face);
+  --color-agent-eyes: var(--agent-eyes);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -56,6 +60,10 @@
 
 /* Navy Trust — premium enterprise palette */
 :root {
+  --agent-start: #e477ed;
+  --agent-end: #7467ff;
+  --agent-face: #211443;
+  --agent-eyes: #ffffff;
   --radius: 0.75rem;
 
   --background: oklch(0.985 0.005 240);

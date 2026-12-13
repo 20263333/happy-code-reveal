@@ -497,7 +497,7 @@ export function AppSidebar({ horizontal = false, controls }: { horizontal?: bool
           <div className="ml-auto flex max-w-full min-w-0 items-center gap-1 overflow-x-auto rounded-lg bg-background px-1 text-foreground">
             {controls}
             <DropdownMenu>
-              <DropdownMenuTrigger asChild><button type="button" aria-label={tr("Профиль")} className="flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground"><UserRound className="h-4 w-4" />{tr("Профиль")}</button></DropdownMenuTrigger>
+              <DropdownMenuTrigger asChild><button type="button" aria-label={tr("Профиль")} title={tr("Профиль")} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"><UserRound className="h-5 w-5" /></button></DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-64 max-w-[calc(100vw-2rem)]">
                 <div className="max-w-64 truncate px-2 py-1.5 text-xs text-muted-foreground">{user?.email}<br />{tr(ROLE_LABELS[primaryRole])}</div>
                 {visibleGroups.flatMap((group) => group.items).filter((item, index, all) => ["/settings", "/support"].includes(item.url) && all.findIndex((other) => other.url === item.url) === index).map((item) => <DropdownMenuItem key={item.url} asChild><Link to={item.url}><item.icon className="h-4 w-4" />{item.title}</Link></DropdownMenuItem>)}

@@ -1,13 +1,41 @@
-import { useEffect, useRef, useState, createContext, useContext } from "react";
+import { useRef, useState, createContext, useContext } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Sparkles, Send, X, Loader2, Trash2, Mic, Square } from "lucide-react";
-import ReactMarkdown from "react-markdown";
+import {
+  ArrowUp,
+  X,
+  Loader2,
+  Trash2,
+  Mic,
+  Square,
+  PanelRight,
+  Maximize2,
+  Minimize2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
+import {
+  Conversation,
+  ConversationContent,
+  ConversationScrollButton,
+} from "@/components/ai-elements/conversation";
+import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
+import {
+  PromptInput,
+  PromptInputTextarea,
+  PromptInputFooter,
+  PromptInputSubmit,
+} from "@/components/ai-elements/prompt-input";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-import { sendAiChatMessage, getAiChatHistory, getAiCredits, clearAiChatHistory, getAiPendingActions, resolveAiAction } from "@/lib/ai-chat.functions";
+import {
+  sendAiChatMessage,
+  getAiChatHistory,
+  getAiCredits,
+  clearAiChatHistory,
+  getAiPendingActions,
+  resolveAiAction,
+} from "@/lib/ai-chat.functions";
 import { AiActionReview } from "@/components/ai-action-review";
 import { useT } from "@/lib/i18n";
 import { useAuth } from "@/hooks/use-auth";
@@ -18,29 +46,53 @@ interface AiAssistantContextValue {
   setOpen: (v: boolean) => void;
 }
 
-const AiAssistantContext = createContext<AiAssistantContextValue>({ open: false, setOpen: () => {} });
+const AiAssistantContext = createContext<AiAssistantContextValue>({
+  open: false,
+  setOpen: () => {},
+});
 
 export function AiAssistantProvider({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
-    <AiAssistantContext.Provider value={{ open, setOpen }}>
-      {children}
-    </AiAssistantContext.Provider>
+    <AiAssistantContext.Provider value={{ open, setOpen }}>{children}</AiAssistantContext.Provider>
+  );
+}
+
+function AgentFace({ large = false }: { large?: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "relative inline-flex shrink-0 items-center justify-center overflow-hidden bg-linear-to-br from-agent-start to-agent-end shadow-sm",
+        large ? "h-20 w-20 rounded-[26px] shadow-lg shadow-agent-end/25" : "h-6 w-6 rounded-lg",
+      )}
+    >
+      <span className="absolute inset-[18%] rounded-full bg-agent-face blur-[6px]" />
+      <span className={cn("relative flex", large ? "gap-4" : "gap-1.5")}>
+        <span className={cn("rounded-full bg-agent-eyes", large ? "h-4 w-2" : "h-1.5 w-1")} />
+        <span className={cn("rounded-full bg-agent-eyes", large ? "h-4 w-2" : "h-1.5 w-1")} />
+      </span>
+    </span>
   );
 }
 
 export function AiAssistantButton({ show }: { show?: boolean }) {
   const { open, setOpen } = useContext(AiAssistantContext);
+  const { tr } = useT();
   if (!show) return null;
   return (
-    <Button size="icon" variant="ghost"
+    <Button
+      variant="outline"
       type="button"
       onClick={() => setOpen(!open)}
-      className="relative flex h-8 w-8 items-center justify-center rounded-full text-primary hover:bg-primary/10 transition-colors"
+      className="h-10 shrink-0 gap-2 rounded-full border-border bg-background px-2.5 text-foreground shadow-xs hover:bg-muted"
       aria-label="AI Ёрдамчӣ"
-      title="AI Ёрдамчӣ"
+      aria-expanded={open}
+      title={tr("AI-помощник")}
     >
-      <Sparkles className="h-4 w-4" />
+      <AgentFace />
+      <span className="text-xs font-medium sm:text-sm">{tr("AI-помощник")}</span>
+      <PanelRight className="ml-1 h-4 w-4 text-muted-foreground" />
     </Button>
   );
 }
@@ -48,7 +100,7 @@ export function AiAssistantButton({ show }: { show?: boolean }) {
 export function AiAssistant() {
   const { open, setOpen } = useContext(AiAssistantContext);
   const [input, setInput] = useState("");
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const [expanded, setExpanded] = useState(true);
   const qc = useQueryClient();
   const { tr } = useT();
   const { user, companyId } = useAuth();
@@ -81,15 +133,20 @@ export function AiAssistant() {
       const mime = MediaRecorder.isTypeSupported("audio/webm")
         ? "audio/webm"
         : MediaRecorder.isTypeSupported("audio/mp4")
-        ? "audio/mp4"
-        : "";
+          ? "audio/mp4"
+          : "";
       const rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
       chunksRef.current = [];
-      rec.ondataavailable = (e) => { if (e.data.size) chunksRef.current.push(e.data); };
+      rec.ondataavailable = (e) => {
+        if (e.data.size) chunksRef.current.push(e.data);
+      };
       rec.onstop = async () => {
         stopTracks();
         const blob = new Blob(chunksRef.current, { type: rec.mimeType || "audio/webm" });
-        if (blob.size < 1000) { toast.error("Сабт хеле кӯтоҳ буд"); return; }
+        if (blob.size < 1000) {
+          toast.error("Сабт хеле кӯтоҳ буд");
+          return;
+        }
         setTranscribing(true);
         try {
           const buf = await blob.arrayBuffer();
@@ -133,11 +190,21 @@ export function AiAssistant() {
     enabled: open,
   });
 
-  const { data: actions = [], error: actionsError } = useQuery({ queryKey: actionKey, queryFn: () => pendingFn(), enabled: open });
+  const { data: actions = [], error: actionsError } = useQuery({
+    queryKey: actionKey,
+    queryFn: () => pendingFn(),
+    enabled: open,
+  });
   const resolve = useMutation({
     mutationFn: (data: { id: string; confirm: boolean }) => resolveFn({ data }),
-    onSuccess: (result) => { qc.invalidateQueries(); toast.success(tr(result.cancelled ? "Изменения отменены" : "Изменения сохранены")); },
-    onError: (error: Error) => { qc.invalidateQueries({ queryKey: actionKey }); toast.error(error.message); },
+    onSuccess: (result) => {
+      qc.invalidateQueries();
+      toast.success(tr(result.cancelled ? "Изменения отменены" : "Изменения сохранены"));
+    },
+    onError: (error: Error) => {
+      qc.invalidateQueries({ queryKey: actionKey });
+      toast.error(error.message);
+    },
   });
 
   const send = useMutation({
@@ -151,7 +218,12 @@ export function AiAssistant() {
       const prev = qc.getQueryData<any[]>(historyKey) ?? [];
       const optimistic = [
         ...prev,
-        { id: `tmp-${Date.now()}`, role: "user", content: text, created_at: new Date().toISOString() },
+        {
+          id: `tmp-${Date.now()}`,
+          role: "user",
+          content: text,
+          created_at: new Date().toISOString(),
+        },
       ];
       qc.setQueryData(historyKey, optimistic);
       setInput("");
@@ -164,7 +236,7 @@ export function AiAssistant() {
     },
     onError: (e: any, _vars, ctx) => {
       if (ctx?.prev) qc.setQueryData(historyKey, ctx.prev);
-      setInput(current => current || _vars);
+      setInput((current) => current || _vars);
       qc.invalidateQueries({ queryKey: historyKey });
       qc.invalidateQueries({ queryKey: actionKey });
       const msg = e?.message ?? "";
@@ -181,12 +253,6 @@ export function AiAssistant() {
     onSuccess: () => qc.invalidateQueries({ queryKey: historyKey }),
   });
 
-  useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    }
-  }, [history, send.isPending, actions]);
-
   const submit = () => {
     const t = input.trim();
     if (!t || send.isPending || resolve.isPending) return;
@@ -198,110 +264,226 @@ export function AiAssistant() {
 
   if (!open) return null;
 
+  const empty = history.length === 0 && !send.isPending && actions.length === 0;
   return (
-    <div className="fixed bottom-6 right-3 sm:right-6 z-50 flex h-[min(600px,90vh)] w-[min(440px,calc(100vw-24px))] flex-col rounded-2xl border border-border bg-card shadow-2xl">
-      <div className="flex items-center justify-between border-b border-border p-3">
-        <div className="flex items-center gap-2">
-          <Sparkles className="h-5 w-5 text-primary" />
-          <div>
-            <div className="font-semibold text-sm">{tr("AI-помощник")}</div>
-            <div className="text-[10px] text-muted-foreground">
-              {credits ? `${freeLeft}/${credits.free_limit} ройгон · ${credits.paid_balance} харидашуда` : "…"}
-            </div>
-          </div>
-        </div>
-        <div className="flex items-center gap-1">
-          <Button size="icon" variant="ghost" onClick={() => clear.mutate()} title={tr("Очистить историю")} disabled={!history.length || send.isPending || resolve.isPending}>
-            <Trash2 className="h-4 w-4" />
-          </Button>
-          <Button size="icon" variant="ghost" onClick={() => setOpen(false)}>
-            <X className="h-4 w-4" />
-          </Button>
-        </div>
-      </div>
-
-      <ScrollArea className="min-h-0 flex-1 p-3">
-        <div ref={scrollRef} className="space-y-3 h-full min-w-0">
-          {history.length === 0 && !send.isPending && (
-            <div className="text-center text-sm text-muted-foreground py-8 space-y-2">
-              <Sparkles className="h-8 w-8 mx-auto text-primary/50" />
-              <p className="font-medium">Салом! Ман ёрдамчии AI-и шумо</p>
-
-            </div>
+    <DialogPrimitive.Root open={open} onOpenChange={setOpen}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-foreground/20 backdrop-blur-sm" />
+        <DialogPrimitive.Content
+          aria-describedby={undefined}
+          className={cn(
+            "fixed z-50 flex min-h-0 flex-col overflow-hidden border border-border bg-background text-foreground shadow-2xl outline-none",
+            expanded
+              ? "inset-2 rounded-3xl sm:inset-5"
+              : "bottom-3 right-3 h-[min(680px,calc(100dvh-24px))] w-[min(520px,calc(100vw-24px))] rounded-3xl",
           )}
-          {history.map((m: any) => (
-            <div key={m.id} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
-              <div
-                className={`max-w-[85%] break-words rounded-2xl px-3 py-2 text-sm ${
-                  m.role === "user"
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-muted text-foreground"
-                }`}
+        >
+          <div className="flex shrink-0 items-center justify-between gap-3 px-5 py-4 sm:px-7">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <AgentFace />
+              <DialogPrimitive.Title className="truncate text-sm font-semibold">
+                {tr("AI-помощник")}
+              </DialogPrimitive.Title>
+            </div>
+            <div className="flex shrink-0 items-center gap-1 rounded-full border border-border bg-card p-1 shadow-xs">
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                className="rounded-full"
+                onClick={() => clear.mutate()}
+                aria-label={tr("Очистить историю")}
+                title={tr("Очистить историю")}
+                disabled={!history.length || send.isPending || resolve.isPending}
               >
-                {m.role === "assistant" ? (
-                  <div className="prose prose-sm dark:prose-invert max-w-none [&>*]:my-1">
-                    <ReactMarkdown>{m.content}</ReactMarkdown>
-                  </div>
-                ) : (
-                  <div className="whitespace-pre-wrap">{m.content}</div>
-                )}
-              </div>
-            </div>
-          ))}
-          {actionsError && <p className="text-xs text-destructive">{actionsError.message}</p>}
-          {actions.map(action => <div key={action.id} className="border-t border-border py-3">
-            <p className="mb-2 text-xs font-semibold text-primary">{tr("Изменения ожидают подтверждения")}</p>
-            <AiActionReview preview={action.preview} />
-            <div className="mt-3 flex flex-wrap gap-2">
-              <Button size="sm" onClick={() => resolve.mutate({ id: action.id, confirm: true })} disabled={resolve.isPending || send.isPending}>
-                {resolve.isPending && resolve.variables?.id === action.id && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}{tr("Подтвердить изменения")}
+                <Trash2 />
               </Button>
-              <Button size="sm" variant="outline" onClick={() => resolve.mutate({ id: action.id, confirm: false })} disabled={resolve.isPending || send.isPending}>{tr("Отменить изменения")}</Button>
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                className="rounded-full"
+                onClick={() => setExpanded(!expanded)}
+                aria-label={tr(expanded ? "Свернуть чат" : "Развернуть чат")}
+                title={tr(expanded ? "Свернуть чат" : "Развернуть чат")}
+              >
+                {expanded ? <Minimize2 /> : <Maximize2 />}
+              </Button>
+              <DialogPrimitive.Close asChild>
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  className="rounded-full"
+                  aria-label={tr("Закрыть чат")}
+                  title={tr("Закрыть чат")}
+                >
+                  <X />
+                </Button>
+              </DialogPrimitive.Close>
             </div>
-          </div>)}
-          {send.isPending && (
-            <div className="flex justify-start">
-              <div className="rounded-2xl bg-muted px-3 py-2 text-sm">
-                <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
-              </div>
-            </div>
-          )}
-        </div>
-      </ScrollArea>
-
-      <div className="border-t border-border p-3">
-        {send.error && <p role="alert" className="mb-2 break-words text-xs text-destructive">{tr(send.error.message)}</p>}
-        {credits && totalLeft === 0 && (
-          <div className="mb-2 rounded-md bg-destructive/10 p-2 text-xs text-destructive">
-            Кредитҳо тамом шуданд. Пакет харидорӣ кунед: <a href="/ai-credits" className="underline">AI Кредитҳо</a>
           </div>
-        )}
-        <div className="flex items-end gap-2">
-          <Textarea
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); }
-            }}
-            placeholder={transcribing ? "Транскрипсия…" : recording ? "Сабт шуда истодааст…" : tr("Напишите сообщение…")}
-            rows={1}
-            className="resize-none min-h-[40px] max-h-32"
-            disabled={send.isPending || resolve.isPending || recording || transcribing}
-          />
-          <Button
-            size="icon"
-            variant={recording ? "destructive" : "outline"}
-            onClick={recording ? stopRecording : startRecording}
-            disabled={send.isPending || resolve.isPending || transcribing}
-            title={recording ? "Сабтро қатъ кун" : "Овоз сабт кун"}
+          <div
+            className={cn(
+              "flex min-h-0 flex-1 flex-col",
+              empty && "justify-center overflow-y-auto",
+            )}
           >
-            {transcribing ? <Loader2 className="h-4 w-4 animate-spin" /> : recording ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-          </Button>
-          <Button size="icon" onClick={submit} disabled={!input.trim() || send.isPending || resolve.isPending || recording || transcribing}>
-            {send.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-          </Button>
-        </div>
-      </div>
-    </div>
+            {empty ? (
+              <div className="mx-auto flex w-full max-w-3xl shrink-0 flex-col items-center gap-5 px-5 pt-8 pb-7 text-center">
+                <AgentFace large />
+                <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+                  {tr("Я вас слушаю")}
+                </h2>
+                <p className="text-sm text-muted-foreground">{tr("Чем помочь в BINO SOZ?")}</p>
+              </div>
+            ) : (
+              <Conversation className="min-h-0" aria-label={tr("История чата")}>
+                <ConversationContent className="mx-auto w-full max-w-3xl gap-6 px-5 py-6 sm:px-8">
+                  {history.map((m: any) => (
+                    <Message key={m.id} from={m.role === "user" ? "user" : "assistant"}>
+                      <MessageContent
+                        className={
+                          m.role === "user"
+                            ? "group-[.is-user]:rounded-2xl group-[.is-user]:bg-primary group-[.is-user]:text-primary-foreground"
+                            : "w-full"
+                        }
+                      >
+                        {m.role === "assistant" ? (
+                          <MessageResponse>{m.content}</MessageResponse>
+                        ) : (
+                          <div className="whitespace-pre-wrap break-words">{m.content}</div>
+                        )}
+                      </MessageContent>
+                    </Message>
+                  ))}
+                  {actionsError && (
+                    <p className="text-xs text-destructive">{actionsError.message}</p>
+                  )}
+                  {actions.map((action) => (
+                    <div key={action.id} className="rounded-xl border border-border p-4">
+                      <p className="mb-2 text-xs font-semibold text-primary">
+                        {tr("Изменения ожидают подтверждения")}
+                      </p>
+                      <AiActionReview preview={action.preview} />
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <Button
+                          size="sm"
+                          onClick={() => resolve.mutate({ id: action.id, confirm: true })}
+                          disabled={resolve.isPending || send.isPending}
+                        >
+                          {resolve.isPending && resolve.variables?.id === action.id && (
+                            <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+                          )}
+                          {tr("Подтвердить изменения")}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => resolve.mutate({ id: action.id, confirm: false })}
+                          disabled={resolve.isPending || send.isPending}
+                        >
+                          {tr("Отменить изменения")}
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                  {send.isPending && (
+                    <div
+                      role="status"
+                      className="flex items-center gap-2 text-sm text-muted-foreground"
+                    >
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      {tr("Думаю…")}
+                    </div>
+                  )}
+                </ConversationContent>
+                <ConversationScrollButton aria-label={tr("К последнему сообщению")} />
+              </Conversation>
+            )}
+            <div
+              className={cn(
+                "mx-auto w-full max-w-3xl shrink-0 px-4 pb-5 sm:px-8 sm:pb-7",
+                empty ? "pt-0" : "pt-3",
+              )}
+            >
+              {send.error && (
+                <p role="alert" className="mb-2 break-words text-xs text-destructive">
+                  {tr(send.error.message)}
+                </p>
+              )}
+              {credits && totalLeft === 0 && (
+                <div className="mb-2 rounded-md bg-destructive/10 p-2 text-xs text-destructive">
+                  Кредитҳо тамом шуданд. Пакет харидорӣ кунед:{" "}
+                  <a href="/ai-credits" className="underline">
+                    AI Кредитҳо
+                  </a>
+                </div>
+              )}
+              <PromptInput
+                onSubmit={() => submit()}
+                maxFiles={0}
+                className="rounded-3xl [&_[data-slot=input-group]]:rounded-3xl [&_[data-slot=input-group]]:bg-card [&_[data-slot=input-group]]:has-[[data-slot=input-group-control]:focus-visible]:border-agent-end [&_[data-slot=input-group]]:has-[[data-slot=input-group-control]:focus-visible]:ring-agent-end/30"
+              >
+                <PromptInputTextarea
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  aria-label={tr("Напишите сообщение…")}
+                  placeholder={
+                    transcribing
+                      ? "Транскрипсия…"
+                      : recording
+                        ? "Сабт шуда истодааст…"
+                        : tr("Напишите сообщение…")
+                  }
+                  className="min-h-20 max-h-40 px-5 pt-4 text-base"
+                  disabled={send.isPending || resolve.isPending || recording || transcribing}
+                />
+                <PromptInputFooter className="justify-between px-3 pb-3">
+                  <span className="text-[11px] text-muted-foreground">
+                    {credits ? `${totalLeft} ${tr("кредитов")}` : "BINO SOZ"}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      size="icon-sm"
+                      variant={recording ? "destructive" : "ghost"}
+                      className="rounded-full"
+                      onClick={recording ? stopRecording : startRecording}
+                      disabled={send.isPending || resolve.isPending || transcribing}
+                      aria-label={recording ? "Сабтро қатъ кун" : "Овоз сабт кун"}
+                      title={recording ? "Сабтро қатъ кун" : "Овоз сабт кун"}
+                    >
+                      {transcribing ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : recording ? (
+                        <Square />
+                      ) : (
+                        <Mic />
+                      )}
+                    </Button>
+                    <PromptInputSubmit
+                      aria-label={tr("Отправить сообщение")}
+                      className="rounded-full"
+                      status={send.isPending ? "submitted" : "ready"}
+                      disabled={
+                        !input.trim() ||
+                        send.isPending ||
+                        resolve.isPending ||
+                        recording ||
+                        transcribing
+                      }
+                    >
+                      {send.isPending ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <ArrowUp className="h-4 w-4" />
+                      )}
+                    </PromptInputSubmit>
+                  </div>
+                </PromptInputFooter>
+              </PromptInput>
+            </div>
+          </div>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   );
 }

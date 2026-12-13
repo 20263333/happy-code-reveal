@@ -1,5 +1,9 @@
 # Roadmap
 
+## Profile icon and reference-style AI chat
+- [x] Icon-only profile, rounded agent launcher and spacious chat; existing history, credits, voice and confirmation actions retained, no unrelated reference features added.
+- [x] Temporary-account browser checks passed at 1280/1064/390px: icon-only profile/preferences, launcher, input/send availability, expand/minimize, close/Escape, simulated message/markdown and history clearing. Fictional browser-only responses; no real AI call or company writes. Full lint still reports existing project-wide formatting/type-style findings; build typecheck is clean.
+
 ## Two-row department menu
 - [x] Left sidebar replaced with departments above their submenus, sharing the existing filtered links and access checks; legacy sidebar renderer retained for the owner's requested rollback.
 - [x] Browser check with a temporary signed-in account and fictional browser-only company responses passed: all six departments, overflow links, profile/settings/logout menu, navigation and reload, 1280/1064/390px with no horizontal page overflow. No company rows written.
