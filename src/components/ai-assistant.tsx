@@ -44,6 +44,7 @@ import { AiActionReview } from "@/components/ai-action-review";
 import { useT } from "@/lib/i18n";
 import { useAuth } from "@/hooks/use-auth";
 import { transcribeAudio } from "@/lib/ai-transcribe.functions";
+import agentReference from "@/assets/ai-agent-reference.png.asset.json";
 
 interface AiAssistantContextValue {
   open: boolean;
@@ -66,15 +67,17 @@ function AgentFace({ large = false }: { large?: boolean }) {
   return (
     <span
       aria-hidden="true"
+      data-testid="agent-face"
       className={cn(
-        "relative inline-flex shrink-0 items-center justify-center overflow-hidden bg-linear-to-br from-agent-start to-agent-end shadow-sm",
-        large ? "h-20 w-20 rounded-[26px] shadow-lg shadow-agent-end/25" : "h-6 w-6 rounded-lg",
+        "agent-mascot relative inline-flex shrink-0 overflow-hidden",
+        large ? "h-20 w-20 text-[80px]" : "h-8 w-8 text-[32px]",
       )}
     >
-      <span className="absolute inset-[18%] rounded-full bg-agent-face blur-[6px]" />
-      <span className={cn("relative flex", large ? "gap-4" : "gap-1.5")}>
-        <span className={cn("rounded-full bg-agent-eyes", large ? "h-4 w-2" : "h-1.5 w-1")} />
-        <span className={cn("rounded-full bg-agent-eyes", large ? "h-4 w-2" : "h-1.5 w-1")} />
+      <img src={agentReference.url} alt="" width={97} height={98} className="absolute inset-0 size-full object-fill" />
+      <span className="agent-face-cover" />
+      <span className="agent-gaze" data-testid="agent-gaze">
+        <span className="agent-eye" data-testid="agent-eye" />
+        <span className="agent-eye" />
       </span>
     </span>
   );

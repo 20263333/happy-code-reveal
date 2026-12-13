@@ -62,8 +62,8 @@
 :root {
   --agent-start: #e477ed;
   --agent-end: #7467ff;
-  --agent-face: #211443;
-  --agent-eyes: #ffffff;
+  --agent-face: oklch(0.22 0.045 285);
+  --agent-eyes: oklch(0.99 0.003 285);
   --radius: 0.75rem;
 
   --background: oklch(0.985 0.005 240);
@@ -257,6 +257,38 @@
 .bp-reveal:nth-child(4) { transition-delay: .2s; }
 @keyframes bino-image-in { from { opacity: 0; transform: translateY(18px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
 
+/* The uploaded mascot stays unchanged; only the replacement eye layer moves. */
+.agent-mascot { border-radius: 30%; }
+.agent-face-cover {
+  position: absolute;
+  left: 22%; top: 23%; width: 56%; height: 43%;
+  border-radius: 50%;
+  background: var(--agent-face);
+  filter: blur(.055em);
+}
+.agent-gaze {
+  position: absolute;
+  left: 29%; top: 36%; width: 43%; height: 19%;
+  display: flex; justify-content: space-between;
+  animation: agent-look 7s ease-in-out infinite;
+}
+.agent-eye {
+  width: 26%; height: 100%; border-radius: 999px;
+  background: var(--agent-eyes);
+  box-shadow: 0 0 .06em color-mix(in oklch, var(--agent-eyes) 28%, transparent);
+  transform-origin: center;
+  animation: agent-blink 5.2s ease-in-out infinite;
+}
+@keyframes agent-look {
+  0%, 14%, 46%, 58%, 92%, 100% { transform: translateX(0); }
+  22%, 36% { transform: translateX(.045em); }
+  66%, 80% { transform: translateX(-.045em); }
+}
+@keyframes agent-blink {
+  0%, 42%, 46%, 72%, 76%, 100% { transform: scaleY(1); }
+  44%, 74% { transform: scaleY(.08); }
+}
+
 
 /* Захираи камшуда — сатри сурхи аниматсионӣ дар склад */
 @keyframes low-stock-pulse {
@@ -268,6 +300,7 @@
 }
 .low-stock-row td { color: var(--color-destructive); font-weight: 600; }
 @media (prefers-reduced-motion: reduce) {
+  .agent-gaze, .agent-eye { animation: none; transform: none; }
   .low-stock-row { animation: none; background-color: color-mix(in oklch, var(--color-destructive) 18%, transparent); }
   .bino-screen-image { animation: none; }
   .bp-reveal, .bp-reveal[data-visible="false"][data-direction] { opacity: 1; transform: none; transition: none; }
