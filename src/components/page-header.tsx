@@ -4,15 +4,16 @@ import { cn } from "@/lib/utils";
 
 
 export function PageHeader({
-  title, subtitle, actions, className,
-}: { title: string; subtitle?: string; actions?: ReactNode; className?: string }) {
+  title, subtitle, actions, className, compact = false, back,
+}: { title: string; subtitle?: string; actions?: ReactNode; className?: string; compact?: boolean; back?: ReactNode }) {
   return (
-    <div className={cn("flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6", className)}>
-      <div>
-        <h1 className="font-display text-3xl font-semibold tracking-tight">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>}
+    <div className={cn("flex flex-wrap items-end justify-between border-b border-border", compact ? "gap-x-4 gap-y-2 pb-3" : "gap-4 pb-6", className)}>
+      <div className="min-w-0">
+        {back && <div className="mb-1 text-xs text-muted-foreground">{back}</div>}
+        <h1 className={cn("font-display font-semibold tracking-tight", compact ? "text-xl leading-7" : "text-3xl")}>{title}</h1>
+        {subtitle && <p className={cn("text-muted-foreground", compact ? "mt-0.5 text-xs" : "mt-1 text-sm")}>{subtitle}</p>}
       </div>
-      {actions && <div className="flex items-center gap-2">{actions}</div>}
+      {actions && <div className={cn("flex items-center gap-2", compact && "[&_button]:h-8 [&_button]:px-3 [&_button]:text-xs")}>{actions}</div>}
     </div>
   );
 }

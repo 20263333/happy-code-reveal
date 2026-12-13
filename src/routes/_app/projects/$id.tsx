@@ -249,12 +249,11 @@ function ProjectDetail() {
 
   return (
     <div className="space-y-6">
-      <Link to="/projects/$id" params={{ id: (project as any).parent_id }} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="h-3.5 w-3.5" /> Бозгашт ба лоиҳа
-      </Link>
-
-
       <PageHeader
+        compact
+        back={<Link to="/projects/$id" params={{ id: (project as any).parent_id }} className="inline-flex items-center gap-1 hover:text-foreground">
+          <ArrowLeft className="h-3 w-3" /> Бозгашт ба лоиҳа
+        </Link>}
         title={project.name}
         subtitle={project.location ? `📍 ${project.location}` : undefined}
         actions={
@@ -928,11 +927,11 @@ function ProjectBlocksView({ project, projectId, isOwner }: { project: any; proj
 
   return (
     <div className="space-y-6">
-      <Link to="/projects" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="h-3.5 w-3.5" /> {t("project.toProjects")}
-      </Link>
-
       <PageHeader
+        compact
+        back={<Link to="/projects" className="inline-flex items-center gap-1 hover:text-foreground">
+          <ArrowLeft className="h-3 w-3" /> {t("project.toProjects")}
+        </Link>}
         title={project.name}
         subtitle={project.location ? `📍 ${project.location}` : undefined}
         actions={isOwner && (

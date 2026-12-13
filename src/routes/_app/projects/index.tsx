@@ -68,6 +68,7 @@ function ProjectsList() {
   return (
     <div className="space-y-8">
       <PageHeader
+        compact
         title={tr("Проекты")}
         subtitle={tr("Все жилые комплексы и объекты застройки.")}
         actions={canModify && (
