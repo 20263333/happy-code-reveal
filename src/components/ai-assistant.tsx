@@ -73,7 +73,13 @@ function AgentFace({ large = false }: { large?: boolean }) {
         large ? "h-20 w-20 text-[80px]" : "h-8 w-8 text-[32px]",
       )}
     >
-      <img src={agentReference.url} alt="" width={97} height={98} className="absolute inset-0 size-full object-fill" />
+      <img
+        src={agentReference.url}
+        alt=""
+        width={97}
+        height={98}
+        className="absolute inset-0 size-full object-fill"
+      />
       <span className="agent-face-cover" />
       <span className="agent-gaze" data-testid="agent-gaze">
         <span className="agent-eye" data-testid="agent-eye" />
