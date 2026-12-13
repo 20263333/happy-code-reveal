@@ -1,5 +1,11 @@
 # Roadmap
 
+## Kiosk scheme pin persistence
+- [x] Confirmed missing projects.scheme_pins in Cloud and applied the existing additive VPS SQL as a Cloud migration; retained project permissions and tenant filtering.
+- [x] Both pin writers verify a returned row; selected-block cache updates on save, editing drafts survive refetches, and switching blocks remounts the editor. The VPS scheme prerequisite now fails loudly rather than continuing after SQL errors.
+- [x] Four tests passed; real temporary-company browser save/reopen, another floor, network-failure draft retention and reload passed. Database read-back confirmed saved coordinates; only the sample image signing response was simulated. Temporary records removed.
+- [ ] Owner's VPS deployment and reproduction — no authenticated server connection is available here.
+
 ## Nine-state AI mascot
 - [x] Adapt the uploaded SVG states and connect to real chat activity, preserving existing AI functions.
 - [x] Seventeen unit tests passed; temporary-account browser check covered all nine states, image send, simulated microphone/transcription, inactivity/wake, reduced motion and 390px layout with no page errors. Responses were browser-only fictional data; no real company records or model calls were changed. VPS not exercised.

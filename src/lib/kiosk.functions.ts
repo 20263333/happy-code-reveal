@@ -300,14 +300,8 @@ export const kioskSaveSchemePins = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const admin = supabaseAdmin as any;
 
-    const { error } = await admin
-      .from("projects")
-      .update({ scheme_pins: data.pins })
-      .eq("id", data.project_id)
-      .eq("company_id", s.company_id);
-
-    if (error) throw new Error(error.message);
-    return { ok: true };
+    const { persistSchemePins } = await import("./scheme-pins.server");
+    return persistSchemePins(admin, data.project_id, data.pins, s.company_id);
   });
 
 export const kioskSignedUrl = createServerFn({ method: "POST" })

@@ -38,7 +38,10 @@ run_sql "$DIR/vps-fix-contracts-rls.sql"
 echo "==> 3.2/5 Ислоҳи калидҳои project_staff"
 run_sql "$DIR/vps-fix-staff.sql"
 echo "==> 3.3/5 Сутуни scheme_pins барои схемаи интерактивии ошёна"
-run_sql "$DIR/vps-fix-kiosk-scheme.sql"
+if ! docker exec -i --user root supabase-db psql -v ON_ERROR_STOP=1 -U supabase_admin -d postgres --single-transaction < "$DIR/vps-fix-kiosk-scheme.sql" >> "$LOG" 2>&1; then
+  echo "ERROR: Ҷойгиршавии рақамҳои хонаҳо барои сабт омода нашуд. Ниг. $LOG"
+  exit 1
+fi
 echo "==> 3.4/5 Сутунҳои тарзи пардохт ва бонк барои хароҷот"
 run_sql "$DIR/vps-add-expense-payment-method.sql"
 echo "==> 3.5/5 Сутунҳои шаблони чек ва чеки расход"

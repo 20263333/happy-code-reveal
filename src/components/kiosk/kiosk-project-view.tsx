@@ -1,5 +1,5 @@
 import { useMemo, useState, useEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Loader2, Box, LayoutGrid, Map as MapIcon } from "lucide-react";
 import { kioskGetProject, kioskSignedUrl, kioskSaveSchemePins } from "@/lib/kiosk.functions";
@@ -22,6 +22,24 @@ export function KioskProjectView({ projectId, onBack }: { projectId: string; onB
   const signFn = useServerFn(getProject3dSignedUrl);
   const kioskSignFn = useServerFn(kioskSignedUrl);
   const savePinsFn = useServerFn(kioskSaveSchemePins);
+  const queryClient = useQueryClient();
+  const savePins = useMutation({
+    mutationFn: (input: { project_id: string; pins: PinCoord[] }) => savePinsFn({ data: input }),
+    onSuccess: (result, input) => {
+      queryClient.setQueryData<NonNullable<typeof data>>(["kiosk-project", projectId], (old) => {
+        if (!old) return old;
+        const targetId = input.project_id;
+        return {
+          ...old,
+          project: old.project.id === targetId ? { ...old.project, scheme_pins: result.pins } : old.project,
+          blocks: old.blocks.map((block) => block.id === targetId ? { ...block, scheme_pins: result.pins } : block),
+        };
+      });
+      void queryClient.invalidateQueries({ queryKey: ["kiosk-project", projectId] });
+      void queryClient.invalidateQueries({ queryKey: ["scheme-view", input.project_id] });
+      void queryClient.invalidateQueries({ queryKey: ["scheme-signed", input.project_id] });
+    },
+  });
 
   const { data, isLoading, refetch } = useQuery({
     queryKey: ["kiosk-project", projectId],
@@ -103,9 +121,8 @@ export function KioskProjectView({ projectId, onBack }: { projectId: string; onB
 
   const handleSavePins = async (newPins: PinCoord[]) => {
     const targetId = activeBlockId || data?.project?.id;
-    if (!targetId) return;
-    await savePinsFn({ data: { project_id: targetId, pins: newPins } });
-    await refetch();
+    if (!targetId) throw new Error("Блок барои сабт ёфт нашуд");
+    await savePins.mutateAsync({ project_id: targetId, pins: newPins });
   };
 
   if (isLoading) {
@@ -208,6 +225,7 @@ export function KioskProjectView({ projectId, onBack }: { projectId: string; onB
               </div>
             ) : (
               <KioskInteractiveScheme
+                key={activeBlockId}
                 floors={floors}
                 apartments={blockApartments}
                 schemeUrl={fixStorageUrl(signedScheme?.url) ?? null}

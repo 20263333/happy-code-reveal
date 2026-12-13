@@ -3796,6 +3796,7 @@ export type Database = {
           parent_id: string | null
           public_showcase: boolean
           scheme_image_path: string | null
+          scheme_pins: Json | null
           show_prices: boolean
           status: Database["public"]["Enums"]["project_status"]
           updated_at: string
@@ -3817,6 +3818,7 @@ export type Database = {
           parent_id?: string | null
           public_showcase?: boolean
           scheme_image_path?: string | null
+          scheme_pins?: Json | null
           show_prices?: boolean
           status?: Database["public"]["Enums"]["project_status"]
           updated_at?: string
@@ -3837,6 +3839,7 @@ export type Database = {
           parent_id?: string | null
           public_showcase?: boolean
           scheme_image_path?: string | null
+          scheme_pins?: Json | null
           show_prices?: boolean
           status?: Database["public"]["Enums"]["project_status"]
           updated_at?: string

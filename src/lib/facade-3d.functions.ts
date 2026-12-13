@@ -210,10 +210,6 @@ export const saveProjectSchemePins = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase } = context;
-    const { error } = await (supabase as any)
-      .from("projects")
-      .update({ scheme_pins: data.pins })
-      .eq("id", data.project_id);
-    if (error) throw new Error(error.message);
-    return { ok: true };
+    const { persistSchemePins } = await import("./scheme-pins.server");
+    return persistSchemePins(supabase, data.project_id, data.pins);
   });

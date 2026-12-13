@@ -179,12 +179,12 @@ export function KioskInteractiveScheme({
   }, [hoveredAptId, selectedAptId, currentApartments]);
 
   // Pins state
+  const [isEditing, setIsEditing] = useState(false);
   const [pins, setPins] = useState<PinCoord[]>(initialPins ?? []);
   useEffect(() => {
-    if (initialPins) setPins(initialPins);
-  }, [initialPins]);
+    if (initialPins && !isEditing) setPins(initialPins);
+  }, [initialPins, isEditing]);
 
-  const [isEditing, setIsEditing] = useState(false);
   const [savingPins, setSavingPins] = useState(false);
 
   // High-Precision Smooth Zoom / Pan State

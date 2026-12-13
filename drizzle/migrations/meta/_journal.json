@@ -148,6 +148,13 @@
       "when": 1796998483386,
       "tag": "0020_warehouse_receipt_reverse_after_delete",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797160117128,
+      "tag": "0021_project_scheme_pins",
+      "breakpoints": true
     }
   ]
 }
