@@ -2,12 +2,14 @@ import { DocumentTemplateTags } from "@/components/document-template-tags";
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { FileType2, CalendarDays, Receipt, Upload, Trash2, Loader2, CheckCircle2, Download } from "lucide-react";
+import { FileType2, CalendarDays, Receipt, Upload, Trash2, Loader2, CheckCircle2, Download, PencilLine } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { NewBadge } from "@/components/new-badge";
 import { toast } from "sonner";
 import { uploadContractTemplateDocx, deleteContractTemplateDocx } from "@/lib/contract.functions";
+import { TEMPLATE_SLOTS } from "@/lib/contract-template-kinds";
+import { Link } from "@tanstack/react-router";
 
 type Kind = "full" | "installment" | "shop_full" | "shop_installment" | "schedule" | "receipt" | "expense_receipt";
 
@@ -203,19 +205,7 @@ function Slot({ kind, companyId, canEdit }: { kind: Kind; companyId: string | nu
 
       <div className="pt-2 border-t border-border/50 flex flex-wrap items-center gap-2">
         <a
-          href={
-            kind === "full"
-              ? "/contract-templates/yusuf-100-clean.docx"
-              : kind === "installment"
-              ? "/contract-templates/installment.docx"
-              : kind === "schedule"
-              ? "/contract-templates/payment-schedule.docx"
-              : kind === "receipt"
-              ? "/contract-templates/receipt.docx"
-              : kind === "expense_receipt"
-              ? "/contract-templates/receipt.docx"
-              : "/contract-templates/full-payment.docx"
-          }
+          href={TEMPLATE_SLOTS[kind].sample}
           download
           className="inline-flex items-center gap-1 text-xs text-primary hover:underline font-medium"
         >
@@ -236,6 +226,12 @@ function Slot({ kind, companyId, canEdit }: { kind: Kind; companyId: string | nu
               if (f) void upload(f);
             }}
           />
+          <Button size="sm" asChild>
+            <Link to="/contracts/editor/$kind" params={{ kind }}>
+              <PencilLine className="mr-1.5 h-4 w-4" />
+              Таҳрир дар барнома
+            </Link>
+          </Button>
           <Button size="sm" variant="outline" disabled={busy} onClick={() => inputRef.current?.click()}>
             {busy ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Upload className="mr-1.5 h-4 w-4" />}
             {path ? "Иваз кардан" : "Илова кардани шаблон"}

@@ -40,3 +40,4 @@
 - DEFAULT_STAGES is only previewed; rows are created solely by the stages-panel button, because viewing must not write records.
 - Hand marks live in projects.wall_marks ("floor:wall" walls, "floor:mN" frame pieces, "floor:p" plates → date), saved through the caller's client in a degrading read; each kind replaces its own percent.
 - VPS nginx gzips app files and JSON via scripts/vps-nginx-gzip.sh on deploy, never text/event-stream (live AI replies).
+- Company Word templates are edited in the browser with @eigenpal/docx-editor-react, loaded lazily on /contracts/editor/$kind only and kept out of the persisted query cache; saving reuses the owner-checked upload function after checkTemplateDocx passes, because a template with a broken tag would stop every contract built from it.

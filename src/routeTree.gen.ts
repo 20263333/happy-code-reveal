@@ -68,6 +68,7 @@ import { Route as AppProjectsIndexRouteImport } from './routes/_app/projects/ind
 import { Route as AppProjectsIdRouteImport } from './routes/_app/projects/$id'
 import { Route as ApiPublicAiProxyRouteImport } from './routes/api/public/ai-proxy'
 import { Route as ApiPublicSheetsProxyRouteImport } from './routes/api/public/sheets-proxy'
+import { Route as AppContractsEditorKindRouteImport } from './routes/_app/contracts_.editor.$kind'
 import { Route as ApiPublicExportDatabaseRouteImport } from './routes/api/public/export/database'
 import { Route as ApiPublicExportStorageRouteImport } from './routes/api/public/export/storage'
 import { Route as ApiPublicHooksApartmentSyncRouteImport } from './routes/api/public/hooks/apartment-sync'
@@ -372,6 +373,11 @@ const ApiPublicSheetsProxyRoute = ApiPublicSheetsProxyRouteImport.update({
   path: '/api/public/sheets-proxy',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppContractsEditorKindRoute = AppContractsEditorKindRouteImport.update({
+  id: '/contracts_/editor/$kind',
+  path: '/contracts/editor/$kind',
+  getParentRoute: () => AppRoute,
+} as any)
 const ApiPublicExportDatabaseRoute = ApiPublicExportDatabaseRouteImport.update({
   id: '/api/public/export/database',
   path: '/api/public/export/database',
@@ -483,6 +489,7 @@ export interface FileRoutesByFullPath {
   '/api/public/sheets-proxy': typeof ApiPublicSheetsProxyRoute
   '/kiosk/': typeof AppKioskIndexRoute
   '/projects/': typeof AppProjectsIndexRoute
+  '/contracts/editor/$kind': typeof AppContractsEditorKindRoute
   '/api/public/export/database': typeof ApiPublicExportDatabaseRoute
   '/api/public/export/storage': typeof ApiPublicExportStorageRoute
   '/api/public/hooks/apartment-sync': typeof ApiPublicHooksApartmentSyncRoute
@@ -551,6 +558,7 @@ export interface FileRoutesByTo {
   '/api/public/sheets-proxy': typeof ApiPublicSheetsProxyRoute
   '/kiosk': typeof AppKioskIndexRoute
   '/projects': typeof AppProjectsIndexRoute
+  '/contracts/editor/$kind': typeof AppContractsEditorKindRoute
   '/api/public/export/database': typeof ApiPublicExportDatabaseRoute
   '/api/public/export/storage': typeof ApiPublicExportStorageRoute
   '/api/public/hooks/apartment-sync': typeof ApiPublicHooksApartmentSyncRoute
@@ -622,6 +630,7 @@ export interface FileRoutesById {
   '/api/public/sheets-proxy': typeof ApiPublicSheetsProxyRoute
   '/_app/kiosk/': typeof AppKioskIndexRoute
   '/_app/projects/': typeof AppProjectsIndexRoute
+  '/_app/contracts_/editor/$kind': typeof AppContractsEditorKindRoute
   '/api/public/export/database': typeof ApiPublicExportDatabaseRoute
   '/api/public/export/storage': typeof ApiPublicExportStorageRoute
   '/api/public/hooks/apartment-sync': typeof ApiPublicHooksApartmentSyncRoute
@@ -693,6 +702,7 @@ export interface FileRouteTypes {
     | '/api/public/sheets-proxy'
     | '/kiosk/'
     | '/projects/'
+    | '/contracts/editor/$kind'
     | '/api/public/export/database'
     | '/api/public/export/storage'
     | '/api/public/hooks/apartment-sync'
@@ -761,6 +771,7 @@ export interface FileRouteTypes {
     | '/api/public/sheets-proxy'
     | '/kiosk'
     | '/projects'
+    | '/contracts/editor/$kind'
     | '/api/public/export/database'
     | '/api/public/export/storage'
     | '/api/public/hooks/apartment-sync'
@@ -831,6 +842,7 @@ export interface FileRouteTypes {
     | '/api/public/sheets-proxy'
     | '/_app/kiosk/'
     | '/_app/projects/'
+    | '/_app/contracts_/editor/$kind'
     | '/api/public/export/database'
     | '/api/public/export/storage'
     | '/api/public/hooks/apartment-sync'
@@ -1286,6 +1298,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicSheetsProxyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/contracts_/editor/$kind': {
+      id: '/_app/contracts_/editor/$kind'
+      path: '/contracts/editor/$kind'
+      fullPath: '/contracts/editor/$kind'
+      preLoaderRoute: typeof AppContractsEditorKindRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/api/public/export/database': {
       id: '/api/public/export/database'
       path: '/api/public/export/database'
@@ -1407,6 +1426,7 @@ interface AppRouteChildren {
   AppConstructionIdRoute: typeof AppConstructionIdRoute
   AppProjectsIdRoute: typeof AppProjectsIdRoute
   AppProjectsIndexRoute: typeof AppProjectsIndexRoute
+  AppContractsEditorKindRoute: typeof AppContractsEditorKindRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -1450,6 +1470,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppConstructionIdRoute: AppConstructionIdRoute,
   AppProjectsIdRoute: AppProjectsIdRoute,
   AppProjectsIndexRoute: AppProjectsIndexRoute,
+  AppContractsEditorKindRoute: AppContractsEditorKindRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

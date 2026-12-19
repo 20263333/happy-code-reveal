@@ -5,6 +5,7 @@ import pkg from "file-saver";
 const { saveAs } = pkg;
 import { buildContractContext } from "./context";
 import { buildContractTags } from "./template-tags";
+import { describeDocxError, repairTemplateZip } from "./template-check";
 import { amountToTajikWords, numberToTajikWordsOnly } from "@/lib/num-to-words";
 
 
@@ -86,24 +87,6 @@ function buildScheduleText(ctx: Awaited<ReturnType<typeof buildContractContext>>
 }
 
 
-function describeDocxError(e: unknown): string {
-  const err = e as any;
-  const list: any[] = err?.properties?.errors ?? [];
-  if (list.length) {
-    const details = list
-      .slice(0, 5)
-      .map((x) => {
-        const p = x?.properties ?? {};
-        const tag = p.xtag || p.id || "";
-        return `${p.explanation || x?.message || "хатоги"}${tag ? ` (${tag})` : ""}`;
-      })
-      .join("; ");
-    return `Шаблони Word хато дорад: ${details}. Тегҳоро дар файли Word тафтиш кунед (масалан {{client_full_name}} бояд пурра ва бе фосила бошад).`;
-  }
-  return err?.message || "Хатоги ҳангоми сохтани ҳуҷҷат";
-}
-
-
 async function loadTemplateBuffer(kind: TemplateKind, ctx: Awaited<ReturnType<typeof buildContractContext>>): Promise<ArrayBuffer> {
   // Prefer a template uploaded by the company on the «Договор» page.
   const shop = (ctx as any).is_shop === true;
@@ -123,20 +106,6 @@ async function loadTemplateBuffer(kind: TemplateKind, ctx: Awaited<ReturnType<ty
   const res = await fetch(TEMPLATES[kind]);
   if (!res.ok) throw new Error("Шаблони DOCX ёфт нашуд");
   return await res.arrayBuffer();
-}
-
-/** Repairs common Word typos: a placeholder that lost its opening «{{» (e.g. «block_name}}»). */
-function repairTemplateZip(zip: PizZip) {
-  for (const name of Object.keys(zip.files)) {
-    if (!/^word\/(document|header\d*|footer\d*)\.xml$/.test(name)) continue;
-    const file = zip.files[name];
-    if (!file) continue;
-    const xml = file.asText();
-    const fixed = xml.replace(/>([^<>{}]*?)([A-Za-z_][A-Za-z0-9_]*)\}\}</g, (m, pre: string, tag: string) =>
-      pre.includes("{{") || /\{\{\s*$/.test(pre) ? m : `>${pre}{{${tag}}}<`,
-    );
-    if (fixed !== xml) zip.file(name, fixed);
-  }
 }
 
 export async function downloadContractDocx(kind: TemplateKind, saleId: string, usdRate = 10.9) {
