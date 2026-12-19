@@ -1,6 +1,6 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import {
   Building2,
   Users,
@@ -60,6 +60,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ProfilePreferences } from "@/components/topbar-controls";
+import { NewYearDecoration } from "@/components/new-year-decoration";
 import { NewBadge } from "@/components/new-badge";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -479,7 +480,7 @@ export function AppSidebar({ horizontal = false, controls }: { horizontal?: bool
       [tr("Отдел кадров")]: tr("Кадры"),
     };
     return (
-      <header data-testid="horizontal-menu" className="sticky top-0 z-30 min-w-0 border-b border-border bg-background shadow-xs">
+      <NewYearDecoration>{(yearBadge) => <header data-testid="horizontal-menu" className="sticky top-0 z-30 min-w-0 border-b border-border bg-background shadow-xs">
         <div className="flex min-w-0 flex-wrap items-center gap-3 bg-sidebar px-3 py-3 text-sidebar-foreground xl:flex-nowrap lg:px-6">
           <Link to="/" className="flex shrink-0 items-center gap-2" aria-label={t("app.name")}>
             <img src={faviconUrl} alt="Binosoz.tj" className="h-10 w-10 object-contain" />
@@ -487,11 +488,14 @@ export function AppSidebar({ horizontal = false, controls }: { horizontal?: bool
           </Link>
           <nav aria-label={tr("Отделы")} className="order-3 flex w-full min-w-0 gap-2 overflow-x-auto sm:[justify-content:safe_end] xl:order-none xl:ml-auto xl:w-auto xl:flex-1">
             {visibleGroups.map((group) => (
+              <Fragment key={group.label}>
+              {group.label === tr("Отдел продаж") && yearBadge}
               <button key={group.label} type="button" title={group.label} aria-pressed={selected?.label === group.label}
                 onClick={() => setChosenGroup({ label: group.label, pathname })}
                 className={cn("flex min-h-12 shrink-0 items-center gap-2.5 rounded-xl px-4 py-3 text-base font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-sidebar-ring", selected?.label === group.label ? "bg-sidebar-accent text-sidebar-foreground" : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground")}>
                 <group.icon className="h-5 w-5 shrink-0" /><span>{shortLabels[group.label] ?? group.label}</span>
               </button>
+              </Fragment>
             ))}
           </nav>
           <div className="ml-auto flex max-w-full min-w-0 items-center gap-1 overflow-x-auto rounded-lg bg-background px-1 text-foreground">
@@ -519,7 +523,7 @@ export function AppSidebar({ horizontal = false, controls }: { horizontal?: bool
             {moreItems.map((item) => <DropdownMenuItem key={item.url} asChild><Link to={item.url} aria-current={isActive(item.url) ? "page" : undefined} onClick={() => setChosenGroup({ label: selected?.label ?? "", pathname: item.url })}><item.icon className="h-4 w-4" />{item.title}{item.newSince && <NewBadge since={item.newSince} durationHours={24} />}</Link></DropdownMenuItem>)}
           </DropdownMenuContent></DropdownMenu>}
         </nav>
-      </header>
+      </header>}</NewYearDecoration>
     );
   }
 

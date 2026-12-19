@@ -1,5 +1,9 @@
 # Roadmap
 
+## New Year decoration
+- [x] Falling snow without blocking clicks; gold 2026/7 badge immediately before Sales, calendar-based movement ending at Tajikistan midnight. Pause control and reduced-motion support.
+- [x] Three date-rule tests pass; signed-in temporary-user browser check with fictional company responses verifies badge before Sales, non-blocking snow, pause/resume, reduced motion, 390px without page overflow and the 2027 switch at Tajikistan midnight. No company data changed.
+
 ## Word-style template editor
 - [x] «Таҳрир дар барнома» on every template card opens a Word-style editor (menus, fonts, tables, images, page setup, rulers) for the company's own file or the built-in sample; tag panel inserts {{tags}} at the cursor; saving is owner-only and refused when a tag is broken; Word download of the current text. Added the two template fields missing in Cloud (schedule, expense receipt). Signed-in temporary-owner check passed: type → insert tag → save → reload → download → contract filled from the saved file (all 30 original tags kept) → schedule template opens → phone without page overflow → template removed. Temporary company, tariff, profile and file removed. Ten rule tests pass.
 - [ ] Editor buttons are in Russian only (no Tajik wording yet); on a phone the page is wider than the screen and scrolls sideways inside the editor. The owner's own Word files with stamps or complex layout were not tried — needs their real template. VPS needs the server update.
